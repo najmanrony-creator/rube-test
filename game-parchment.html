@@ -13,11 +13,12 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;color:#f6ecd2;touch-action:none;
  background:linear-gradient(rgba(20,10,2,.55),rgba(20,10,2,.65)),var(--wood) #3a2412;background-size:auto,300px}
-#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:520px;margin:0 auto;padding:env(safe-area-inset-top) 6px env(safe-area-inset-bottom)}
-header{display:flex;align-items:center;gap:8px;padding:8px 2px 4px}
-.plaque{flex:1;margin:0;text-align:center;font-size:18px;font-weight:800;letter-spacing:.3px;color:var(--ink);padding:7px 10px;border-radius:9px;
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:6px;padding:4px 6px 5px}
+header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px;border-radius:10px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
+.plaque{flex:1;margin:0;text-align:center;font-size:15px;font-weight:800;letter-spacing:.3px;color:var(--ink);padding:5px 8px;border-radius:9px;line-height:1.1;
  background:var(--rv),linear-gradient(#f9efd6,#e8d5a8);background-repeat:no-repeat;background-size:8px 8px,8px 8px,8px 8px,8px 8px,auto;background-position:left 5px top 5px,right 5px top 5px,left 5px bottom 5px,right 5px bottom 5px,0 0;
- border:3px solid var(--brass);box-shadow:0 0 0 1.5px var(--brassD),0 3px 6px rgba(0,0,0,.5),inset 0 0 8px rgba(120,80,20,.25);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+ border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brassD),0 2px 5px rgba(0,0,0,.5),inset 0 0 8px rgba(120,80,20,.25);text-shadow:0 1px 0 rgba(255,255,255,.5)}
 .btn{border:0;border-radius:12px;padding:9px 12px;font-weight:800;font-size:15px;font-family:inherit;color:#fbeed0;text-shadow:0 1px 2px rgba(0,0,0,.7);
  background:linear-gradient(rgba(255,220,160,.20),rgba(0,0,0,.28)),var(--wood) #9a6332;background-size:auto,220px;
  border:2.5px solid var(--brass);box-shadow:0 0 0 1px var(--brassD),0 4px 0 #3b2008,0 6px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
@@ -25,26 +26,26 @@ header{display:flex;align-items:center;gap:8px;padding:8px 2px 4px}
 .btn.brass{background:linear-gradient(#f6dc8a,#c8962f 55%,#a9781d);color:#3b2a08;text-shadow:0 1px 0 rgba(255,255,255,.55);border-color:#8f6a22;box-shadow:0 0 0 1px #5d4210,0 4px 0 #6b4b10,0 6px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.7)}
 .btn.go{background:linear-gradient(#7fd06e,#3f9a3a 55%,#2f7a2d);color:#fff;border-color:#d4a845}
 .btn.red,#start.running{background:linear-gradient(#e8805a,#c24a2c 55%,#9a3118);color:#fff}
-#hint{font-size:13px;line-height:1.3;padding:3px 8px 5px;text-align:center;min-height:36px;color:#f4e6c4;text-shadow:0 1px 2px rgba(0,0,0,.7)}
-#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-#frame{padding:9px;border-radius:14px;position:relative;
- background:linear-gradient(135deg,rgba(255,225,170,.28),rgba(0,0,0,.35)),var(--wood) #8a5428;background-size:auto,260px;
- box-shadow:0 0 0 2px #3d2210,0 0 0 4px var(--brass),0 0 0 5.5px var(--brassD),0 8px 18px rgba(0,0,0,.55),inset 0 2px 3px rgba(255,235,190,.45)}
-#frame:after{content:"";position:absolute;inset:6px;border-radius:9px;box-shadow:0 0 0 1.5px rgba(30,15,5,.85),inset 0 0 12px rgba(0,0,0,.55);pointer-events:none}
-body.th-darksteel #frame{padding:11px}
-#board{display:block;border-radius:6px;touch-action:none}
-#tray{display:flex;gap:6px;justify-content:center;overflow:visible;padding:14px 8px 8px;margin-top:6px;min-height:108px;border-radius:12px;
- background:linear-gradient(rgba(255,225,170,.18),rgba(0,0,0,.30)),var(--wood) #8a5428;background-size:auto,260px;
- box-shadow:0 0 0 2px #3d2210,0 0 0 3.5px var(--brass),0 4px 8px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,235,190,.4)}
-.chip{flex:1 1 0;min-width:0;max-width:78px;border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:4px 2px 3px;position:relative;touch-action:none;
+#hint{display:none;position:absolute;left:10px;right:10px;top:10px;z-index:30;font-size:14px;line-height:1.35;padding:10px 14px;text-align:center;color:#3b2412;border-radius:12px;
+ background:linear-gradient(#f9efd6,#e8d5a8);border:2.5px solid var(--brass);box-shadow:0 0 0 1px var(--brassD),0 6px 14px rgba(0,0,0,.55)}
+#hint.show{display:block}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#frame{padding:0;border-radius:0;position:relative;line-height:0;
+}
+
+#board{display:block;border-radius:0;touch-action:none}
+#dock{padding:11px 6px 6px;background:linear-gradient(rgba(255,225,170,.18),rgba(0,0,0,.30)),var(--wood) #8a5428;background-size:auto,260px;
+ box-shadow:0 -2px 0 #3d2210,0 -4px 0 var(--brass),0 -6px 10px rgba(0,0,0,.45),inset 0 2px 3px rgba(255,235,190,.4)}
+#tray{display:flex;gap:5px;justify-content:center;overflow:visible;padding:0;margin:0}
+.chip{flex:1 1 0;min-width:0;max-width:70px;border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:4px 2px 3px;position:relative;touch-action:none;
  background:linear-gradient(rgba(0,0,0,.50),rgba(0,0,0,.32));box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 1px 0 rgba(255,225,170,.35);border:1.5px solid rgba(20,10,2,.6)}
 .chip.empty{opacity:.38}
 .chip.nav{flex:0 0 30px;min-width:30px;justify-content:center;font-weight:900;color:#f6dc8a;font-size:20px;gap:2px}
 .chip.nav .pg{font-size:10px;color:#f6ecd2;font-weight:800}
 .chip .lb{font-size:10px;max-width:100%;overflow:hidden;white-space:normal;text-overflow:clip;font-weight:800;text-align:center;line-height:1.1;color:#f6ecd2;text-shadow:0 1px 1px #000}
 .chip .n{position:absolute;top:-8px;right:-5px;background:linear-gradient(#f6dc8a,#c8962f);color:#3b2a08;border:1.5px solid #6b4b10;border-radius:10px;font-size:11px;font-weight:900;padding:0 6px}
-#controls{display:flex;gap:10px;padding:8px 2px 8px}
-#controls .btn{flex:1;font-size:18px;padding:12px}
+#controls{display:flex;gap:8px;padding:7px 0 2px}
+#controls .btn{flex:1;font-size:14px;padding:6px;height:36px;border-width:2px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 16px) 14px 16px;overflow:auto;
  background:radial-gradient(rgba(0,0,0,0),rgba(10,4,0,.6)),linear-gradient(rgba(20,10,2,.45),rgba(20,10,2,.55)),var(--wood) #3a2412;background-size:auto,auto,300px}
 .screen.show{display:flex}
@@ -94,11 +95,10 @@ body.th-darksteel #frame{padding:11px}
 </style></head>
 <body>
 <div id="app">
-  <header><button class="btn" id="back">☰</button><h1 class="plaque" id="title">Level</h1><button class="btn brass" id="sound">🔊</button></header>
-  <div id="hint"></div>
-  <div id="stage"><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div></div></div>
-  <div id="tray"></div>
-  <div id="controls"><button class="btn" id="reset">↺ Reset</button><button class="btn go" id="start">▶ Start</button></div>
+  <header><button class="btn" id="back">☰</button><h1 class="plaque" id="title">Level</h1><button class="btn brass" id="help">?</button><button class="btn brass" id="sound">🔊</button></header>
+  <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div></div></div>
+  <div id="dock"><div id="tray"></div>
+  <div id="controls"><button class="btn" id="reset">↺ Reset</button><button class="btn go" id="start">▶ Start</button></div></div>
 </div>
 <div class="screen" id="select">
   <h2>⚙ Chain Reaction Workshop</h2>
@@ -146,11 +146,11 @@ var SPRING_ANG = [0, 0.7, -0.7], SPRING_V = 470, SPRING_VH = 390;
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
 var SEE = { L: 48, LIM: 0.42, I: 3800, WMAX: 14 };                      // seesaw: half length, tilt limit, inertia, max spin
-var TIE_MAX = 200;   // longest rope a player can tie (px)
 var PUL = { half: 34, X: 18, HW: 12, mid: 80, top: 14, rope: 1.0, MP: 0.6, wheelBot: 22, S: 1.6, R: 17.6 };   // X: platform centre offset = where the rope leaves the wheel, so the ropes hang vertically      // pulley: plate travel, plate x offset, plate half width, rest depth below the cell centre
 var DOM = { H: 28, T: 8, SP: 40 / 3, ALPHA: 38.6, MAXTH: 1.4 };         // dominoes: height, thickness, lattice spacing
 var CANDLE_T = 70;                                                    // steps of flame on a rope before it burns through
 var BELL_R = 12;
+var RB_LEN = 40, RB_SLACK = 15;   // balloon + rope: rope length, and how far the balloon starts below taut
 var HANG_L = 100;                                                     // free-play "rope + ball": rope length
 var SCIS = { cutY: -17, cutTol: 4.5, h1: [-10.6, 17.6], h2: [7.6, 18.4], hr: 8.5 };
 /* proto7b: scissors lie HORIZONTAL. Their origin (x,y) is the blade gap. Pivot screw is 19 to the handle side, handles span about 27..45 from the origin,
@@ -173,7 +173,6 @@ var PARTS = {
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
   fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
   battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
-  tie:      { label: 'Rope',         rots: 1, info: 'Ties a balloon: tap the balloon, then a spot on the wall, a pulley plate or a ball.', link: true },
   wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Passes turning to touching gears.' },
   scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
@@ -186,10 +185,11 @@ var PARTS = {
   bell:     { label: 'Bell',         rots: 1, info: 'Rings when hit. A goal or a trigger.' },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
   motor:    { label: 'Motor',        rots: 1, info: 'Powered by a battery, it turns touching gears. Free Play only.', free: true },
-  hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. Free Play only.', free: true }
+  hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
+  rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet',
-  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'tie'];
+  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'rballoon'];
 var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
 
@@ -527,8 +527,6 @@ function build(level, placed) {
         addBox(s, x - 14, y - 14, 28, 28, 'fan'); break;
       }
       case 'battery': s.batteries.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
-      case 'tie':   // a placed rope from a balloon to a wall spot, a pulley plate (side -1/1) or another loose body
-        ropes.push({ to: it.from, plat: it.side ? it.to : null, side: it.side, toAnchor: it.side ? null : it.to, anchor: it.anchor, tieId: it.ref, maxLen: TIE_MAX }); break;
       case 'wire': s.wires.push({ from: it.from, to: it.to, a: null, b: null, powered: false, fixed: it.fixed }); break;
       case 'gear': s.gears.push({ c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); break;
       case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
@@ -540,7 +538,11 @@ function build(level, placed) {
       case 'rope': ropes.push(it); break;
       case 'hang': {   // free play: a bowling ball on a rope from the top of the cell
         var hb = { kind: 'bowling', x: x, y: it.r * CELL + 3 + HANG_L, vx: 0, vy: 0, r: BODY.bowling.r, mass: BODY.bowling.mass, e: BODY.bowling.e, grav: 1, drag: 0, ang: 0, alive: true, fixed: it.fixed };
-        s.bodies.push(hb); ropes.push({ anchor: [x, it.r * CELL + 3], to: hb, direct: true }); break;
+        s.bodies.push(hb); ropes.push({ anchor: [x, it.r * CELL + 3], to: hb, direct: true, snap: true }); break;
+      }
+      case 'rballoon': {   // a balloon on a short rope; the rope end (cell centre) ties itself to what it was dropped on
+        var BB = BODY.balloon, rbb = { kind: 'balloon', x: x, y: y - RB_LEN + RB_SLACK, vx: 0, vy: 0, r: BB.r, mass: BB.mass, e: BB.e, grav: BB.grav, drag: BB.drag, ang: 0, alive: true, fixed: it.fixed };
+        s.bodies.push(rbb); ropes.push({ anchor: [x, y], to: rbb, direct: true, snap: true, bal: true }); break;
       }
       case 'spring': {
         var sa = SPRING_ANG[(it.rot || 0) % 3], snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
@@ -601,9 +603,24 @@ function build(level, placed) {
     } else if (it.toAnchor && ids[it.toAnchor]) rp.a2 = ids[it.toAnchor];   // tied to another loose body
     else if (it.anchor) { rp.ax = it.anchor[0]; rp.ay = it.anchor[1]; }
     else return;
+    if (it.snap && !rp.plat && !rp.a2) {   // a free-play rope ties itself to what its end was dropped on: a pulley plate, a ball, else the wall
+      var sx = rp.ax, sy = rp.ay, bestD = 1e9, tgt = null;
+      s.pulleys.forEach(function (pl) { [-1, 1].forEach(function (sd) {
+        var px = pl.x + sd * PUL.X, py = (sd < 0 ? pl.yl : pl.yr) - 3, d = Math.hypot(sx - px, sy - py);
+        if (Math.abs(sx - px) <= PUL.HW + 8 && Math.abs(sy - py) <= 30 && d < bestD) { bestD = d; tgt = { plat: { pl: pl, side: sd } }; }
+      }); });
+      if (!tgt) s.bodies.forEach(function (ob) {
+        if (ob === b || ob.kind === 'balloon' && ob.fixed) return;
+        var d = Math.hypot(ob.x - sx, ob.y - sy); if (d <= ob.r + 10 && d < bestD) { bestD = d; tgt = { a2: ob }; }
+      });
+      if (tgt && tgt.plat) rp.plat = tgt.plat; else if (tgt) rp.a2 = tgt.a2;
+    }
     ropeAnchor(rp);
     var dx = b.x - rp.ax, dy = b.y - rp.ay;
     rp.len = it.len != null ? it.len : Math.sqrt(dx * dx + dy * dy);
+    if (it.bal) {   // balloon + rope: start just above where the rope end ended up, a little slack, rope pulls taut as it floats up
+      var d0 = rp.a2 ? rp.a2.r + b.r + 2 : RB_LEN - RB_SLACK; b.x = rp.ax; b.y = rp.ay - d0; rp.len = d0 + RB_SLACK;
+    }
     s.ropes.push(rp);
   });
   var rowsD = {};
@@ -686,6 +703,7 @@ function shapesOf(it) {
       break;
     }
     case 'bouncy': case 'bowling': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
+    case 'rballoon': out.push(cap(x, y - RB_LEN + RB_SLACK, x, y - RB_LEN + RB_SLACK, BODY.balloon.r)); break;
     case 'hang': out.push(cap(x, it.r * CELL + 3 + HANG_L, x, it.r * CELL + 3 + HANG_L, BODY.bowling.r)); break;
     case 'battery': c2(-4, 0, 4, 0, 10.5); break;
     case 'motor': c2(-2, 0, 2, 0, 12.5); break;
@@ -731,8 +749,14 @@ function placeProblem(level, placed, p, skip) {
   if (fb.x0 < -2.5 || fb.y0 < -2.5 || fb.x1 > W + 2.5 || fb.y1 > H + 2.5) return 'out of grid';
   var mine = shapesOf(p);
   var sc = level.scenery;
-  for (var i = 0; i < sc.length; i++) if (shapesOverlap(mine, shapesOf(sc[i]))) return 'overlaps scenery ' + (sc[i].part || sc[i].t);
-  for (var j = 0; j < placed.length; j++) if (j !== skip && placed[j].c != null && shapesOverlap(mine, shapesOf(placed[j]))) return 'overlaps ' + placed[j].part;
+  for (var i = 0; i < sc.length; i++) if (shapesOverlap(mine, shapesOf(sc[i]))) {
+    if (p.part === 'rballoon' && (sc[i].part === 'pulley' || isBall(sc[i].part || sc[i].t))) continue;
+    return 'overlaps scenery ' + (sc[i].part || sc[i].t);
+  }
+  for (var j = 0; j < placed.length; j++) if (j !== skip && placed[j].c != null && shapesOverlap(mine, shapesOf(placed[j]))) {
+    if (p.part === 'rballoon' && (placed[j].part === 'pulley' || isBall(placed[j].part) || placed[j].part === 'hang')) continue;   // its rope end may tie to these
+    return 'overlaps ' + placed[j].part;
+  }
   if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
   return null;
 }
@@ -1047,11 +1071,6 @@ function validPlacement(level, placed) {
     if (counts[p.part] > (level.tray[p.part] || 0)) return 'too many ' + p.part;
     if (PARTS[p.part] && PARTS[p.part].link) {
       var ta = refs[p.from], tb = refs[p.to];
-      if (p.part === 'tie') {
-        if (ta !== 'balloon') return 'a rope must start at a balloon';
-        if (!p.anchor && !tb) return 'rope end missing';
-        continue;
-      }
       if (!ta || !tb) return 'wire end missing';
       if (!((ta === 'battery') !== (tb === 'battery')) || !/^(battery|fan|motor)$/.test(ta) || !/^(battery|fan|motor)$/.test(tb)) return 'wire must join a battery to a fan or motor';
       continue;
@@ -1086,7 +1105,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { TIE_MAX: TIE_MAX, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, cx: cx, cy: cy, key: key };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
@@ -1553,7 +1572,7 @@ var hitCool = 0;
 
 /* ---------- layout ---------- */
 function resize() {
-  var st = $('stage'), w = st.clientWidth - 12 - 2 * FRAME, h = st.clientHeight - 6 - 2 * FRAME;
+  var st = $('stage'), w = st.clientWidth, h = st.clientHeight;   // full-bleed board: the screen's left and right edges are the board's edges
   scale = Math.max(0.3, Math.min(w / RG.W, h / RG.H));
   var dpr = window.devicePixelRatio || 1;
   board.style.width = RG.W * scale + 'px'; board.style.height = RG.H * scale + 'px';
@@ -1563,6 +1582,8 @@ function resize() {
   render();
 }
 window.addEventListener('resize', function () { resize(); layoutSelButtons(); });
+$('help').onclick = function () { $('hint').classList.toggle('show'); };   // instructions live behind a small ? button
+$('hint').onclick = function () { $('hint').classList.remove('show'); };
 
 /* ---------- screens ---------- */
 function showSelect() {
@@ -1611,7 +1632,7 @@ function loadFree() {
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme(RG.CHAPTERS[0].theme);
   $('select').classList.remove('show'); $('win').classList.remove('show');
-  $('title').textContent = 'Free Play'; $('hint').textContent = level.hint;
+  $('title').textContent = 'Free Play'; $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
 }
 function loadLevel(i) {
@@ -1621,7 +1642,7 @@ function loadLevel(i) {
   setTheme(RG.CHAPTERS[level.chapter || 0].theme);
   $('select').classList.remove('show'); $('win').classList.remove('show');
   $('title').textContent = (i + 1) + '. ' + level.name;
-  $('hint').textContent = level.hint;
+  $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
 }
 function refresh() {
@@ -1646,7 +1667,7 @@ function buildTray() {
   if (level.free) { keys = RG.FREE_ORDER.slice(trayPage * 5, trayPage * 5 + 5); tr.appendChild(nav(-1, '◀')); }
   keys.forEach(function (k) {
     var d = document.createElement('div'); d.className = 'chip' + (c[k] <= 0 || mode !== 'build' ? ' empty' : '') + (tool && tool.part === k && mode === 'build' ? ' toolsel' : '');
-    var ic = document.createElement('canvas'); ic.width = ic.height = 112; ic.style.width = ic.style.height = '56px'; iconDraw(ic, k);
+    var ic = document.createElement('canvas'); ic.width = ic.height = 112; ic.style.width = ic.style.height = '46px'; iconDraw(ic, k);
     d.appendChild(ic);
     var lb = document.createElement('div'); lb.className = 'lb'; lb.textContent = RG.PARTS[k].label; d.appendChild(lb);
     var n = document.createElement('div'); n.className = 'n'; n.textContent = c[k] === Infinity ? '∞' : '×' + c[k]; d.appendChild(n);
@@ -1689,7 +1710,7 @@ function iconSpecial(c, k) {
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
-  if (k === 'tie') { drawArt(c, kindKey('balloon'), 31, 15, { scale: 0.72 }); drawRope(c, 30, 26, 17, 44, 3.4); return true; }
+  if (k === 'rballoon') { drawRope(c, 24, 28, 24, 45, 3.2); drawArt(c, kindKey('balloon'), 24, 17, { scale: 0.7 }); return true; }
   if (k === 'hang') { drawRope(c, 24, 3, 24, 22, 3.4); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
   return false;
 }
@@ -1702,7 +1723,7 @@ var trayPress = null;   // pointer down on a tray chip, not yet moved
 var hover = null;       // mouse position over the board (ghost for a selected tool)
 var dotCache = null;    // free snap points for the selected tool
 function clearSel() { sel = null; hideSelButtons(); }
-function clearTool() { tool = null; wireFrom = null; tieFrom = null; }
+function clearTool() { tool = null; wireFrom = null; }
 function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone -> bench parts sit on a surface just below, or hover (air)
   var sn = RG.snapCell(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1), out = { c: sn.c, r: sn.r, dy: 0, air: false };
   if (RG.isBench(part)) {
@@ -1754,51 +1775,7 @@ function placedAt(x, y) {   // the placed part under a point: nearest shape with
     if (p.part !== 'wire') return; var w = preview.wires[wi++]; var e = w && wireEnds(preview, w); if (!e) return;
     var q = cablePts(e); for (var t = 0; t <= 1.001; t += 0.05) { var pt = qAt(q, t), d = Math.hypot(pt[0] - x, pt[1] - y); if (d < bd) { bd = d; best = i; } }
   });
-  bd = 7; preview.ropes.forEach(function (rp) {   // a tied rope: along its line
-    if (!rp.tieId) return; var e = ropeEnd(rp), d = segD(x, y, rp.ax, rp.ay, e[0], e[1]);
-    if (d < bd) { bd = d; best = placed.findIndex(function (p) { return p.id === rp.tieId; }); }
-  });
   return best;
-}
-function ropeEnd(rp) { return [rp.b.x, rp.b.y + (rp.b.kind === 'balloon' ? 18 : 0)]; }
-function segD(x, y, ax, ay, bx, by) { var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
-// Rope tool: tap a balloon, then a wall spot (anchor), a pulley plate or a ball / another balloon
-var tieFrom = null;
-function tieTarget(x, y) {
-  if (!preview) return null; var best = null, bd = 1e9;
-  preview.bodies.forEach(function (b) { var d = Math.hypot(b.x - x, b.y - y); if (b.ref && d < b.r + 6 && d < bd) { bd = d; best = { kind: b.kind, ref: b.ref, x: b.x, y: b.y }; } });
-  if (best) return best;
-  preview.pulleys.forEach(function (pl) {
-    [-1, 1].forEach(function (sd) {
-      var px = pl.x + sd * RG.PUL.X, py = sd < 0 ? pl.yl : pl.yr;
-      if (Math.abs(x - px) < RG.PUL.HW + 4 && Math.abs(y - py) < 10) best = { kind: 'plate', ref: pl.ref, side: sd, x: px, y: py - 3 };
-    });
-  });
-  return best;
-}
-function tieTap(b) {
-  var t = tieTarget(b.x, b.y);
-  if (!tieFrom) { if (t && t.kind === 'balloon') { tieFrom = t; SFX.pick(); } else SFX.bad(); refresh(); return; }
-  var bal = tieFrom; tieFrom = null;
-  var old = placed.findIndex(function (p) { return p.part === 'tie' && p.from === bal.ref; });
-  if (t && t.ref === bal.ref) { if (old >= 0) { placed.splice(old, 1); SFX.remove(); } refresh(); return; }   // tap the balloon twice: untie it
-  var tx = t ? t.x : b.x, ty = t ? t.y : b.y;
-  if (Math.hypot(tx - bal.x, ty - bal.y - 18) > RG.TIE_MAX) { SFX.bad(); refresh(); return; }   // too far for the rope
-  var tie = { part: 'tie', from: bal.ref, id: newId() };
-  if (!t) tie.anchor = [Math.round(b.x), Math.round(b.y)];
-  else { tie.to = t.ref; if (t.side) tie.side = t.side; }
-  if (old >= 0) placed.splice(old, 1);   // one rope per balloon
-  placed.push(tie); SFX.place();
-  if (counts()[tool.part] <= 0) tool = null;
-  refresh();
-}
-function tieToolHints(s) {
-  var ring = function (x, y, r, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); ctx.restore(); };
-  s.bodies.forEach(function (b) { if (b.kind === 'balloon' && b.ref) ring(b.x, b.y, b.r + 5, tieFrom && tieFrom.ref === b.ref ? 'rgba(255,214,90,0.95)' : 'rgba(255,236,170,0.55)'); });
-  if (tieFrom && hover) { var hb = toBoard({ clientX: hover.x, clientY: hover.y }); ctx.save(); ctx.globalAlpha = 0.6; drawRope(ctx, tieFrom.x, tieFrom.y + 18, hb.x, hb.y, 3.4); ctx.restore(); }
-  ctx.save(); ctx.fillStyle = 'rgba(20,14,6,0.72)'; rr(ctx, RG.W / 2 - 100, 4, 200, 17, 8); ctx.fill();
-  ctx.fillStyle = '#ffe9b0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText(tieFrom ? 'Now tap the wall, a pulley plate or a ball' : 'Rope: tap a balloon to tie it', RG.W / 2, 15.5); ctx.restore();
 }
 function elecAt(x, y) {   // battery / fan / motor under a point (scenery or placed)
   if (!preview) return null; var best = null, bd = 26;
@@ -1838,10 +1815,6 @@ function trashSelected() {
 }
 function hideSelButtons() { ['selRot', 'selTrash'].forEach(function (id) { var b = $(id); if (b) b.style.display = 'none'; }); }
 function selPos(p) {   // world centre of a placed part (a wire: middle of its cable)
-  if (p.part === 'tie') {
-    var rp = preview && preview.ropes.filter(function (q) { return q.tieId === p.id; })[0]; if (!rp) return { x: RG.W / 2, y: RG.H / 2 };
-    var e = ropeEnd(rp); return { x: (rp.ax + e[0]) / 2, y: (rp.ay + e[1]) / 2 };
-  }
   if (p.from != null) {
     var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length, at = null; placed.forEach(function (q) { if (q.part === 'wire') { if (q === p) at = wi; wi++; } });
     var w = preview && preview.wires[at], e = w && wireEnds(preview, w); if (!e) return { x: RG.W / 2, y: RG.H / 2 };
@@ -1931,11 +1904,12 @@ board.addEventListener('pointerdown', function (e) {
   audio();
   if (mode !== 'build') return;
   var b = toBoard(e), c = cellAt(b.x, b.y);
-  if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; tieFrom = null; refresh(); return; } if (tool.part === 'tie') tieTap(b); else wireTap(b); return; }
+  if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; refresh(); return; } wireTap(b); return; }
   var i = placedAt(b.x, b.y);
   if (tool) {   // tap-to-place
     e.preventDefault(); clearSel();
-    if (i >= 0 || !b.inside) { tool = null; refresh(); return; }   // tapped a part: just cancel the tool
+    var tiesOn = tool.part === 'rballoon' || tool.part === 'hang';   // a rope end may be dropped right on a pulley plate or a ball
+    if ((i >= 0 && !tiesOn) || !b.inside) { tool = null; refresh(); return; }   // tapped a part: just cancel the tool
     var q = snapFor(tool.part, c.c, c.r, tool.rot);
     if (!canPlace({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: q.dy })) { tool = null; refresh(); return; }
     placed.push({ part: tool.part, c: q.c, r: q.r, ac: q.ac, ar: q.ar, rot: tool.rot, dy: RG.isBench(tool.part) ? q.dy : ((RG.isBall(tool.part) || tool.part === 'dominoes') && q.dy ? q.dy : undefined), id: newId() }); SFX.place();
@@ -1964,7 +1938,7 @@ window.addEventListener('pointerup', function (e) {
   if (tp.dragging) return;   // it became a drag; endDrag handles the drop
   // tap on a tray chip: select that tool (tap again to deselect)
   clearSel();
-  wireFrom = null; tieFrom = null;
+  wireFrom = null;
   if (tool && tool.part === tp.part) tool = null; else tool = { part: tp.part, rot: 0 };
   refresh();
 });
@@ -2086,6 +2060,7 @@ function drawNewPart(c, k, x, y, rot) {
   if (k === 'candle') { drawArt(c, 'candle', x, y, {}); return true; }
   if (k === 'bell') { drawArt(c, 'bell', x, y, {}); return true; }
   if (k === 'bucket') { drawArt(c, 'basket', x, y + 18, { scale: RG.bGeom('bowling').k }); return true; }
+  if (k === 'rballoon') { drawRope(c, x, y - 5, x, y + 18, 3.4); drawArt(c, kindKey('balloon'), x, y - 22, {}); return true; }
   if (k === 'hang') { drawRope(c, x, y - 18, x, y + 6, 3.6); drawArt(c, kindKey('bowling'), x, y + 12, {}); return true; }
   if (k === 'motor') { drawArt(c, 'motor', x, y, {}); drawArt(c, 'gear', x, y, { scale: 0.5, noShadow: true }); return true; }
   return false;
@@ -2317,7 +2292,7 @@ function render0() {
   });
   // wires: stretchy cables from a battery to the part it powers; they follow both ends
   s.wires.forEach(function (w) { var e = wireEnds(s, w); if (e) cableCurve(cablePts(e), w.powered && mode === 'run', w.powered); });
-  if (mode === 'build' && tool && RG.PARTS[tool.part].link) { if (tool.part === 'tie') tieToolHints(s); else wireToolHints(s); }
+  if (mode === 'build' && tool && RG.PARTS[tool.part].link) wireToolHints(s);
   s.planks.forEach(function (p) { drawPart(ctx, { part: 'plank', rot: p.rot, x: p.x, y: p.y }); });
   (s.curves || []).forEach(function (p) { drawCurve(ctx, p.x, p.y, p.rot); });
   // ropes
@@ -2555,6 +2530,7 @@ function devShot() {
   }
   return true;
 }
+window.__sim = function () { return sim; };   // test hook
 document.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
 setTheme(RG.CHAPTERS[0].theme);
 if (!devShot()) showSelect();
