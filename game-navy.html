@@ -209,7 +209,7 @@ function bGeom(ballKind) {
 }
 /* Scissors (sprite rotated so the open blades point up). Offsets from the pivot screw. */
 /* ---- parts added in proto6 ---- */
-var SPRING_ANG = [0, 0.7, -0.7], SPRING_V = 470, SPRING_VH = 390;
+var SPRING_ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4], SPRING_V = 470, SPRING_VH = 390;
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
 var SEE = { L: 48, LIM: 0.42, I: 3800, WMAX: 14 };                      // seesaw: half length, tilt limit, inertia, max spin
@@ -245,7 +245,8 @@ var PARTS = {
   wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Passes turning to touching gears.' },
   scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
-  spring:   { label: 'Spring',       rots: 3, info: 'Launches what lands on it. Tap to aim: up, up-right, up-left.' },
+  spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
+  square:   { label: 'Square Block', rots: 1, info: 'A small plywood square bolted to the wall through its centre. Solid: things rest on it, lean against it and bounce off it.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
   magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the steel ball and holds a spring beside it compressed. Scissors and bell are iron but stay put. Rotate to aim it.' },
   dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor; near another domino it snaps to a good gap for a chain.' },
@@ -257,7 +258,7 @@ var PARTS = {
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
-var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
+var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'square', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
   'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'rballoon'];
 var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
@@ -293,10 +294,12 @@ function addSeg(s, ax, ay, bx, by, o) {
   s.segs.push(sg); return sg;
 }
 function addBox(s, x, y, w, h, kind, owner) {
-  addSeg(s, x, y, x + w, y, { hw: 2, kind: kind, owner: owner });
-  addSeg(s, x + w, y, x + w, y + h, { hw: 2, kind: kind, owner: owner });
-  addSeg(s, x + w, y + h, x, y + h, { hw: 2, kind: kind, owner: owner });
-  addSeg(s, x, y + h, x, y, { hw: 2, kind: kind, owner: owner });
+  // the 4 edges stop balls; a box (block, battery, motor, fan head, magnet) is also solid inside for rigid parts resting on it (boxRef)
+  var bref = { x: x + w / 2, y: y + h / 2, hw: w / 2, hh: h / 2, th: 0 };
+  addSeg(s, x, y, x + w, y, { hw: 2, kind: kind, owner: owner }).boxRef = bref;
+  addSeg(s, x + w, y, x + w, y + h, { hw: 2, kind: kind, owner: owner }).boxRef = bref;
+  addSeg(s, x + w, y + h, x, y + h, { hw: 2, kind: kind, owner: owner }).boxRef = bref;
+  addSeg(s, x, y + h, x, y, { hw: 2, kind: kind, owner: owner }).boxRef = bref;
 }
 
 /* Cells the player can't build on (scenery). */
@@ -402,6 +405,12 @@ function updateKin(s) {
       if (Math.abs(b.x - (pl.x - PUL.X)) < PUL.HW + b.r * 0.5 && gl > -4 && gl < 3 && b.vy >= pl.pv - 20) mL += b.mass;
       if (Math.abs(b.x - (pl.x + PUL.X)) < PUL.HW + b.r * 0.5 && gr > -4 && gr < 3 && b.vy >= -pl.pv - 20) mR += b.mass;
     }
+    (s.rigid || []).forEach(function (rb) {   // boxes (parts, dominoes, candles) riding a plate add their weight too
+      if (!rb.alive) return; var cs = rbCorners(rb), yb = Math.max(cs[0][1], cs[1][1], cs[2][1], cs[3][1]);
+      var gl = (pl.yl - 3) - yb, gr = (pl.yr - 3) - yb;
+      if (Math.abs(rb.x - (pl.x - PUL.X)) < PUL.HW + rb.hw * 0.5 && gl > -4 && gl < 3) mL += rb.m;
+      if (Math.abs(rb.x - (pl.x + PUL.X)) < PUL.HW + rb.hw * 0.5 && gr > -4 && gr < 3) mR += rb.m;
+    });
     // ropes tied to a platform are solved as distance constraints in the rope pass (substep), not as forces here
     pl.M = mL + mR;
     pl.load = [mL, mR];
@@ -457,12 +466,107 @@ function collideKin(s, b, k) {
   b.contact = true;
 }
 
+/* ---------- proto7e: loose bench parts are real rigid bodies ----------
+   A battery, motor, fan, bucket, bell, spring or scissors that the player placed is a rigid box (for resting on / sliding along / tipping off
+   whatever is under it) carrying its own detailed colliders (which balls hit). It rides seesaws and pulley plates, slides down slopes steeper
+   than its friction angle, tips when its centre of mass passes the edge of its base, and can be knocked over by a fast ball.
+   Friction is Coulomb with a coefficient per pair of materials. Scenery and pinned parts stay fixed. */
+var BENCH_MASS = { battery: 2, motor: 3, fan: 2.5, bucket: 1.5, bell: 2, spring: 2, scissors: 0.6 };
+var BENCH_MAT = { battery: 'plastic', motor: 'steel', fan: 'rubber', bucket: 'steel', bell: 'steel', spring: 'steel', scissors: 'steel' };   // material of the part's base (fan: rubber feet)
+var MU = { 'rubber|wood': 0.8, 'rubber|steel': 0.7, 'rubber|plastic': 0.7, 'rubber|glass': 0.7, 'rubber|rubber': 1.0, 'rubber|wax': 0.6,
+  'plastic|wood': 0.4, 'plastic|steel': 0.35, 'plastic|plastic': 0.35, 'plastic|glass': 0.3, 'plastic|wax': 0.35,
+  'steel|wood': 0.35, 'steel|steel': 0.25, 'steel|glass': 0.2, 'steel|wax': 0.3,
+  'wood|wood': 0.5, 'wood|glass': 0.35, 'wood|wax': 0.45, 'glass|glass': 0.3, 'glass|wax': 0.3, 'wax|wax': 0.4 };
+function mu(a, b) { var v = MU[a + '|' + b]; if (v == null) v = MU[b + '|' + a]; return v == null ? 0.45 : v; }
+var SEG_MAT = { plank: 'wood', shelf: 'wood', block: 'wood', square: 'wood', wedge: 'wood', bound: 'wood', wall: 'wood', glass: 'glass', basket: 'steel', battery: 'plastic', motor: 'steel', fan: 'plastic',
+  gear: 'steel', magnet: 'steel', springpad: 'steel', springbody: 'steel', scissors: 'steel', blade: 'steel', pulleywheel: 'steel', pulleybrace: 'steel', belt: 'rubber', candle: 'wax' };
+function segMat(sg) { return sg.mat || SEG_MAT[sg.kind] || 'wood'; }
+function benchBox(it, t, x, y) {   // the part's body box (centre, half sizes), matching its drawn outline and its base (BENCH)
+  if (t === 'battery') return [x, y, 15, 11];
+  if (t === 'motor') return [x, y, 15, 13];
+  if (t === 'fan') return [x, y + 11.5, 14, 25.5];
+  if (t === 'bell') return [x, y + 1.5, 12, 15.5];
+  if (t === 'scissors') { var sd = scisDir(it); return [x - sd * 24, y - 4.35, 21, 16.05]; }   // handles + pivot: where the steel (and the mass) is; the thin blades only stop balls
+  if (t === 'spring') return [x, y + 1, 14, 17];   // coil + plate, built upright; a rotated spring is turned about (x,y) afterwards (makeBenchBody)
+  if (t === 'bucket') { var G2 = bGeom('bowling'), by = it.r * CELL + CELL - 2 + (it.dy || 0); return [cx(it.c), by - G2.yTop / 2, (G2.sw / 2 - 3) * 0.92, G2.yTop / 2]; }
+  return null;
+}
+function makeBenchBody(s, it, t, x, y, capt) {
+  var bx = benchBox(it, t, x, y); if (!bx) return;
+  var rb = rbMake('bench', bx[0], bx[1], bx[2], bx[3], BENCH_MASS[t]);
+  rb.part = t; rb.mat = BENCH_MAT[t]; rb.compound = true; rb.e = 0.12; rb.it = it;
+  var segs = s.segs.filter(function (g) { return g.mover === capt; });
+  segs.forEach(function (g) { if (g.boxRef && !g.boxRef.body) { g.boxRef.body = rb; g.boxRef.lx = g.boxRef.x - rb.x; g.boxRef.ly = g.boxRef.y - rb.y; }
+    g.mover = null; g.body = rb; if (g.kind !== 'wedge') g.mat = rb.mat === 'rubber' ? SEG_MAT[g.kind] || 'plastic' : rb.mat; g.l = [g.ax - rb.x, g.ay - rb.y, g.bx - rb.x, g.by - rb.y]; });
+  var all = [].concat(s.batteries, s.fans, s.motors, s.springs, s.bells, s.baskets, s.scissors), obj = null;
+  all.forEach(function (o) { if (o._it === it) obj = o; });
+  if (obj) {
+    obj.body = rb; obj.lx = obj.x - rb.x; obj.ly = obj.y - rb.y; obj.th = 0; obj.px = rb.x; obj.py = rb.y;
+    if (obj.wedge) { obj.wedge.lx = obj.wedge.x - rb.x; obj.wedge.ly = obj.wedge.y - rb.y; }
+    if (obj.cx != null && obj.cy != null) { obj.lcx = obj.cx - rb.x; obj.lcy = obj.cy - rb.y; }
+    if (obj.ang != null && obj.nx != null) obj.ang0 = obj.ang;
+  }
+  s.rigid.push(rb); (s.bench = s.bench || []).push({ rb: rb, segs: segs, obj: obj });
+  if (t === 'spring' && it._sa) {   // rotated in the editor: turn the upright body about the spring's centre
+    var ca = Math.cos(it._sa), sa3 = Math.sin(it._sa), ox = rb.x - x, oy = rb.y - y;
+    rb.x = x + ox * ca - oy * sa3; rb.y = y + ox * sa3 + oy * ca; rb.th = it._sa;
+  }
+  if (t !== 'spring' || !it._sa) seatOnSlope(s, rb);
+}
+// a part set down on a sloped plank or curve is seated flat on it (as you'd put it there), not balanced on one corner
+function seatOnSlope(s, rb) {
+  var bx = rb.x, by = rb.y + rb.hh, best = null;
+  s.segs.forEach(function (g) {
+    if (g.broken || g.body || g.kind === 'bound' || g.hw < 2) return;
+    var dx = g.bx - g.ax, dy = g.by - g.ay, L2 = dx * dx + dy * dy; if (L2 < 100) return;
+    var t = ((bx - g.ax) * dx + (by - g.ay) * dy) / L2; if (t <= 0 || t >= 1) return;
+    var a = Math.atan2(dy, dx); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+    if (Math.abs(a) < 0.03 || Math.abs(a) > 0.8) return;
+    var qx = g.ax + t * dx, qy = g.ay + t * dy; if (qy < by - 2) return;   // the surface must be under the part
+    var d = Math.hypot(bx - qx, by - qy) - g.hw;
+    if (d < rb.hw * Math.abs(Math.tan(a)) + 4 && (!best || d < best.d)) best = { d: d, a: a, qx: qx, qy: qy, hw: g.hw };
+  });
+  if (!best) return;
+  var nx = Math.sin(best.a), ny = -Math.cos(best.a);   // the slope's upward normal
+  var sx = best.qx + nx * best.hw, sy = best.qy + ny * best.hw;
+  rb.th = best.a; rb.x = sx + nx * (rb.hh + 0.3); rb.y = sy + ny * (rb.hh + 0.3);
+}
+function syncBench(s) {
+  if (!s.bench) return;
+  s.bench.forEach(function (e) {
+    var rb = e.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th), o = e.obj;
+    if (!rb.alive) { e.segs.forEach(function (g) { g.broken = true; }); if (o) o.gone = true; return; }
+    e.segs.forEach(function (g) { if (g.boxRef) { var B = g.boxRef; B.x = rb.x + B.lx * c - B.ly * sn; B.y = rb.y + B.lx * sn + B.ly * c; B.th = rb.th; }
+      var l = g.l; g.ax = rb.x + l[0] * c - l[1] * sn; g.ay = rb.y + l[0] * sn + l[1] * c; g.bx = rb.x + l[2] * c - l[3] * sn; g.by = rb.y + l[2] * sn + l[3] * c; });
+    if (!o) return;
+    o.x = rb.x + o.lx * c - o.ly * sn; o.y = rb.y + o.lx * sn + o.ly * c; o.th = rb.th; o.px = rb.x; o.py = rb.y;
+    if (o.wedge) { o.wedge.x = rb.x + o.wedge.lx * c - o.wedge.ly * sn; o.wedge.y = rb.y + o.wedge.lx * sn + o.wedge.ly * c; }
+    if (o.lcx != null) { o.cx = rb.x + o.lcx * c - o.lcy * sn; o.cy = rb.y + o.lcx * sn + o.lcy * c; }
+    if (o.ang0 != null) { o.nx = Math.sin(o.ang0 + rb.th); o.ny = -Math.cos(o.ang0 + rb.th); }
+  });
+}
+// a ball hitting a part that is a rigid body: impulse with the reduced mass of the pair, so the part is pushed (or knocked over) in return
+function bodyHit(s, b, rb, nx, ny, pen, qx, qy, e) {
+  var imb = 1 / b.mass;
+  b.x += nx * pen; b.y += ny * pen;   // the ball moves out; the part only gets the impulse (its own contacts, e.g. the floor under it, are solved in stepRigid)
+  var vq = rbVelAt(rb, qx, qy), vn = (b.vx - vq[0]) * nx + (b.vy - vq[1]) * ny;
+  if (vn < 0) {
+    var rn = (qx - rb.x) * ny - (qy - rb.y) * nx, j = -(1 + e) * vn / (imb + rb.im + rb.iI * rn * rn);
+    b.vx += j * nx * imb; b.vy += j * ny * imb; rbApplyImp(rb, null, qx, qy, -j * nx, -j * ny);
+  }
+  b.contact = true;
+  return vn;
+}
 /* ---------- proto7: wall parts are pinned, bench parts rest on a surface ---------- */
 var BENCH = { battery: 11, motor: 13, fan: 37, bucket: 18, candle: 16, bell: 17, spring: 18, scissors: 11.7 };   // distance from the part centre down to its base
 var SUPTOP = { battery: [-11, 16], motor: [-13, 16], fan: [-25, 14], gear: [-20, 20], magnet: [-12, 12], wire: [-6, 20] };   // [top offset, half width] of parts that can carry a bench part
-var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5;
+var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5, SQ = 40;
 function isBench(t) { return BENCH[t] != null; }
-function benchB(it) { var t = it.part || it.t; if (t === 'spring') { var a = Math.abs(SPRING_ANG[(it.rot || 0) % 3]); return a ? 11 + 18 * Math.cos(a) : 18; } return BENCH[t]; }
+function benchB(it) {   // spring: the lowest corner of its (rotated) coil+plate box
+  var t = it.part || it.t;
+  if (t === 'spring') { var a = SPRING_ANG[(it.rot || 0) % 8], c = Math.cos(a), s = Math.sin(a), m = -1e9; [[-14, -16], [14, -16], [14, 18], [-14, 18]].forEach(function (p) { m = Math.max(m, p[0] * s + p[1] * c); }); return m; }
+  return BENCH[t];
+}
 function supportsOf(items, skip) {
   var out = [];
   items.forEach(function (o) {
@@ -472,6 +576,7 @@ function supportsOf(items, skip) {
     if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 40, x2: x + 40, top: y - 7, plank: true }); }
     else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : SHELF_HW) }); }
     else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y });
+    else if (t === 'square') out.push({ x1: x - SQ / 2, x2: x + SQ / 2, top: y - SQ / 2 });
     else if (SUPTOP[t]) out.push({ x1: x - SUPTOP[t][1], x2: x + SUPTOP[t][1], top: y + SUPTOP[t][0] });
   });
   return out;
@@ -563,6 +668,7 @@ function restSurfaces(level, placed, skip) {
     if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 44, x2: x + 44, top: y - 7 }); }
     else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : 6) }); }
     else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y - 2 });
+    else if (t === 'square') out.push({ x1: x - SQ / 2, x2: x + SQ / 2, top: y - SQ / 2 - 2 });
     else if (t === 'pulley') { var py = y + 2 + PUL.mid - 3; out.push({ x1: x - PUL.X - PUL.HW, x2: x - PUL.X + PUL.HW, top: py }); out.push({ x1: x + PUL.X - PUL.HW, x2: x + PUL.X + PUL.HW, top: py }); }
   });
   out.push({ x1: -50, x2: W + 50, top: FLOOR_TOP });
@@ -595,8 +701,9 @@ function build(level, placed) {
   var ids = {}, ropes = [];
   items.forEach(function (it) {
     var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
-    CAP_MOVER = it.fallD > 0 && (it.part || it.t) !== 'candle' ? { it: it, left: it.fallD, v: 0, objs: [], segs: [] } : null;
-    if (CAP_MOVER) s.fallers.push(CAP_MOVER);
+    var dynB = isBench(t) && t !== 'candle' && !it.fixed && !it.pin && BENCH_MASS[t] != null;   // a loose bench part: rigid body (see makeBenchBody)
+    CAP_MOVER = dynB ? { body: true, it: it } : it.fallD > 0 && t !== 'candle' ? { it: it, left: it.fallD, v: 0, objs: [], segs: [] } : null;
+    if (CAP_MOVER && !CAP_MOVER.body) s.fallers.push(CAP_MOVER);
     switch (t) {
       case 'seg': addSeg(s, it.a[0], it.a[1], it.b[0], it.b[1], { hw: it.glass ? 3 : SHELF_HW, glass: it.glass, kind: it.glass ? 'glass' : 'shelf', e: it.glass ? 0.3 : 0.5 }); break;
       case 'block': addBox(s, it.x, it.y, it.w, it.h, 'block'); s.blocks = (s.blocks || []).concat([it]); break;
@@ -622,11 +729,16 @@ function build(level, placed) {
           var u0 = g.a0 + (g.a1 - g.a0) * co / N, u1 = g.a0 + (g.a1 - g.a0) * (co + 1) / N;
           cs.push(addSeg(s, g.cx + ro * Math.cos(u0), g.cy + ro * Math.sin(u0), g.cx + ro * Math.cos(u1), g.cy + ro * Math.sin(u1), { hw: CURVE.hw, kind: 'plank', e: 0.3 }));
         }
-        [g.a0, g.a1].forEach(function (ae) {   // end caps
-          cs.push(addSeg(s, g.cx + rc * Math.cos(ae), g.cy + rc * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
+        [g.a0, g.a1].forEach(function (ae) {   // end caps, starting below the rolling surface so a ball crossing a flush joint between two curves never catches on one
+          var rcap = rc + CURVE.hw + 1;
+          cs.push(addSeg(s, g.cx + rcap * Math.cos(ae), g.cy + rcap * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
         });
         s.curves.push({ x: x, y: y, rot: (it.rot || 0) % 4, fixed: it.fixed, segs: cs });
         break;
+      }
+      case 'square': {   // plywood square bolted through its centre: solid box (balls hit its edges, rigid parts rest on / lean against it)
+        s.squares = s.squares || []; s.squares.push({ x: x, y: y, fixed: true });
+        addBox(s, x - SQ / 2, y - SQ / 2, SQ, SQ, 'square'); break;
       }
       case 'plank': {
         var e = plankEnds(x, y, it.rot || 0);
@@ -654,8 +766,9 @@ function build(level, placed) {
       }
       case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         (function (sd) {   // solid: the two handle rings (a little inside the trigger radius, so touching a handle still snips), the pivot arm and the blades
-          [SCISH.h1, SCISH.h2].forEach(function (h) { addSeg(s, x + sd * h[0], y + h[1] - 0.5, x + sd * h[0], y + h[1] + 0.5, { hw: SCISH.hr - 1.5, kind: 'scissors', e: 0.3 }); });
-          addSeg(s, x - sd * 28, y - 2, x - sd * 9, y, { hw: 4, kind: 'scissors', e: 0.3 });
+          var so = s.scissors[s.scissors.length - 1];   // touching a handle ring or the pivot arm presses the scissors shut (snip), even if they are knocked away
+          [SCISH.h1, SCISH.h2].forEach(function (h) { var g = addSeg(s, x + sd * h[0], y + h[1] - 0.5, x + sd * h[0], y + h[1] + 0.5, { hw: SCISH.hr - 1.5, kind: 'scissors', e: 0.3 }); g.sc = so; });
+          addSeg(s, x - sd * 28, y - 2, x - sd * 9, y, { hw: 4, kind: 'scissors', e: 0.3 }).sc = so;
         })(scisDir(it));
         SCIS_BLADES.forEach(function (bl) { addSeg(s, x + scisDir(it) * bl[0], y + bl[1], x + scisDir(it) * bl[2], y + bl[3], { hw: 2.5, kind: 'blade', e: 0.3 }); });
         break;   // the solid handle side (the open blades and the rope gap stay clear)
@@ -669,13 +782,15 @@ function build(level, placed) {
         s.bodies.push(rbb); ropes.push({ anchor: [x, y], to: rbb, direct: true, snap: true, bal: true }); break;
       }
       case 'spring': {
-        var sa = SPRING_ANG[(it.rot || 0) % 3], snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
+        // no wooden base: just a coil and a top plate. A loose spring is built upright and turned to its rotation as a rigid body (makeBenchBody)
+        var saR = SPRING_ANG[(it.rot || 0) % 8], sa = dynB ? 0 : saR; it._sa = dynB ? saR : 0;
+        var snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
         var ssg = addSeg(s, ppx + sny * 14, ppy - snx * 14, ppx - sny * 14, ppy + snx * 14, { hw: 3, kind: 'springpad', e: 0.1 });
         var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it };
         ssg.spring = sp0; s.springs.push(sp0);
         addSeg(s, x + snx * 1, y + sny * 1, x - snx * 9, y - sny * 9, { hw: 8.5, kind: 'springbody', e: 0.2 });   // the coil under the pad is solid
-        if (sa !== 0) {   // a tilted spring stands on a wooden wedge that rests on the surface
-          var wsy = y + benchB(it), wxx = x - 18 * Math.sin(sa), wh = WEDGE_W * Math.tan(Math.abs(sa)), sgn = sa > 0 ? 1 : -1;
+        if (false) {
+          var wsy = 0, wxx = 0, wh = 0, sgn = 1;
           addSeg(s, wxx - WEDGE_W / 2, sgn > 0 ? wsy - wh : wsy, wxx + WEDGE_W / 2, sgn > 0 ? wsy : wsy - wh, { hw: 2, kind: 'wedge', e: 0.1 });
           sp0.wedge = { x: wxx, y: wsy, w: WEDGE_W, h: wh, sgn: sgn };
         }
@@ -705,7 +820,8 @@ function build(level, placed) {
         var ss = { c: it.c, r: it.r, x: x, y: y + 2, th: 0, w: 0, fixed: it.fixed, hitAt: -1 };
         var mk = function (hw) { return { ax: 0, ay: 0, bx: 0, by: 0, hw: hw, e: 0.15, md: 0, fric: 0.012, owner: ss }; };
         ss.main = mk(4); ss.lipL = mk(2); ss.lipR = mk(2); ss.lipL.lip = -1; ss.lipR.lip = 1;
-        [ss.main, ss.lipL, ss.lipR].forEach(function (k) { k.vf = seeVel(ss); k.react = seeReact(ss); s.kins.push(k); });
+        // no end lips: they were invisible posts that held balls at the low end; a ball now rolls off the end like off a real board
+        [ss.main].forEach(function (k) { k.vf = seeVel(ss); k.react = seeReact(ss); s.kins.push(k); });
         seeGeom(ss); s.seesaws.push(ss); break;
       }
       case 'pulley': {
@@ -722,8 +838,9 @@ function build(level, placed) {
         pl.rl = mkr(-1); pl.rr = mkr(1); pulGeom(pl); break;
       }
     }
+    if (CAP_MOVER && CAP_MOVER.body) makeBenchBody(s, it, t, x, y, CAP_MOVER);
   });
-  CAP_MOVER = null;
+  CAP_MOVER = null; syncBench(s);
   var allObjs = [].concat(s.batteries, s.fans, s.motors, s.springs, s.candles, s.bells, s.baskets, s.scissors);
   s.fallers.forEach(function (f) { f.segs = s.segs.filter(function (g) { return g.mover === f; }); f.objs = allObjs.filter(function (o) { return o._it === f.it; }); });
   ropes.forEach(function (it) {
@@ -826,25 +943,31 @@ function shapesOf(it) {
     case 'basket': case 'bucket': {
       var G2 = bGeom(it.ball || (t === 'bucket' ? 'bowling' : 'bouncy')), by = it.r * CELL + CELL - 2 + (t === 'bucket' ? (it.dy || 0) : 0), hw = G2.sw / 2 - 3;
       out.push(cap(x - hw, by - G2.yTop, x - hw * 0.85, by - 3, 3), cap(x + hw, by - G2.yTop, x + hw * 0.85, by - 3, 3), cap(x - hw * 0.85, by - 3, x + hw * 0.85, by - 3, 3));
+      if (t === 'bucket') { var bb2 = benchBox(it, 'bucket', x, y); if (bb2) { out.push(cap(bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, 2.5), cap(bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, 2.5)); } }   // rim corners of its rigid box
       break;
     }
     case 'belt': out.push(cap(it.c1 * CELL + 6, cy(it.r), (it.c2 + 1) * CELL - 6, cy(it.r), 8)); break;
     case 'plank': { var e = plankEnds(x, y, rot); out.push(cap(e[0], e[1], e[2], e[3], 7)); break; }
     case 'curve': {
-      var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8;
-      for (var i = 0; i < n; i++) { var a0 = g.a0 + (g.a1 - g.a0) * i / n, a1 = g.a0 + (g.a1 - g.a0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
+      // the band's square ends sit exactly at the arc ends, so the capsules stop one radius short (their round caps reach the end, no further): two curves, or a curve and a plank, can sit flush
+      var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8, sg2 = g.a1 > g.a0 ? 1 : -1, da = sg2 * (CURVE.t / 2) / rm, b0 = g.a0 + da, b1 = g.a1 - da;
+      for (var i = 0; i < n; i++) { var a0 = b0 + (b1 - b0) * i / n, a1 = b0 + (b1 - b0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
       break;
     }
     case 'bouncy': case 'bowling': case 'steel': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
     case 'rballoon': out.push(cap(x, y - RB_LEN + RB_SLACK, x, y - RB_LEN + RB_SLACK, BODY.balloon.r)); break;
     case 'hang': out.push(cap(x, it.r * CELL + 3 + HANG_L, x, it.r * CELL + 3 + HANG_L, BODY.bowling.r)); break;
-    case 'battery': c2(-4, 0, 4, 0, 10.5); break;
-    case 'motor': c2(-2, 0, 2, 0, 12.5); break;
-    case 'fan': c2(0, -8, 0, 22, 14); break;
+    // shapes cover the rigid box a loose part becomes (corners within ~2 px), so a part can't be placed with a corner inside its neighbour
+    case 'battery': c2(-10, -5, 10, -5, 6); c2(-10, 5, 10, 5, 6); break;
+    case 'motor': c2(-9, -6, 9, -6, 7); c2(-9, 6, 9, 6, 7); break;
+    case 'fan': c2(0, -8, 0, 22, 14); c2(-10.5, 33.5, 10.5, 33.5, 3.5); break;
     case 'gear': c2(0, 0, 0, 0, 17); break;
     case 'magnet': c2(0, -1, 0, 1, 11); break;
     case 'scissors': { var sd = scisDir(it); c2(sd * SCISH.h1[0], SCISH.h1[1], sd * SCISH.h1[0], SCISH.h1[1], SCISH.hr); c2(sd * SCISH.h2[0], SCISH.h2[1], sd * SCISH.h2[0], SCISH.h2[1], SCISH.hr); c2(-sd * 28, -2, -sd * 9, 0, 4); c2(-sd * 8, 1, sd * 11, 1, 5); break; }   // handle rings, pivot arm, blades (as the colliders)
-    case 'spring': { c2(0, -8, 0, 8, 9.5); var sa2 = SPRING_ANG[rot % 3], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
+    case 'square': c2(-10, -10, 10, -10, 10); c2(-10, 10, 10, 10, 10); break;   // 40x40, corners rounded by 10
+    case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
+      c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
+      var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); break;
     case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
@@ -905,15 +1028,26 @@ function collideSeg(s, b, sg) {
   var d = Math.sqrt(d2), nx, ny;
   if (d < 1e-6) { var L = Math.sqrt(L2); nx = -dy / L; ny = dx / L; d = 0; } else { nx = px / d; ny = py / d; }
   var vn = b.vx * nx + b.vy * ny;
+  if (sg.sc && b.kind !== 'balloon') sg.sc.touch = b;
   if (sg.glass && b.mass >= 3 && vn < -150) { sg.broken = true; s.events.push({ type: 'break', x: b.x, y: b.y }); return; }
   if (sg.spring && !sg.spring.latched && vn < -25 && nx * sg.spring.nx + ny * sg.spring.ny > 0.3) {   // spring pad: launch along the pad's direction
+    var ovx0 = b.vx, ovy0 = b.vy, qx0 = b.x - px, qy0 = b.y - py;
     var sp1 = sg.spring, V = b.kind === 'balloon' ? 330 : b.mass >= 3 ? SPRING_VH : SPRING_V, tgx = -sp1.ny, tgy = sp1.nx, vtg = b.vx * tgx + b.vy * tgy;
     b.x += nx * (R - d); b.y += ny * (R - d);
     // the spring never adds energy: the rebound along its axis is the incoming speed times a restitution below 1 (capped at the old launch speed)
     var vin = -vn, eS = b.kind === 'balloon' ? SPRING_E_LIGHT : b.mass >= 3 ? SPRING_E_HEAVY : SPRING_E_LIGHT;
     var vout = Math.min(V, eS * vin); if (vin < SPRING_MIN_IN) vout = 0;   // gentle touches just rest on the pad
     b.vx = sp1.nx * vout + tgx * vtg * 0.25; b.vy = sp1.ny * vout + tgy * vtg * 0.25; sp1.comp = 12; b.contact = false;
-    s.events.push({ type: 'spring', x: sp1.x, y: sp1.y }); return;
+    s.events.push({ type: 'spring', x: sp1.x, y: sp1.y });
+    if (sg.body) rbApplyImp(sg.body, null, qx0, qy0, -(b.vx - ovx0) * b.mass, -(b.vy - ovy0) * b.mass);   // the spring is pushed back as hard as it pushes
+    return;
+  }
+  if (sg.body) {   // a loose part: it is pushed back
+    var bq = b.x - px, cq = b.y - py, ee = b.kind === 'bouncy' ? 0.82 * Math.min(1, sg.e / 0.5) : b.e * sg.e * 1.25; if (ee > 0.9) ee = 0.9;
+    var vnb = bodyHit(s, b, sg.body, nx, ny, R - d, bq, cq, vn < -40 ? ee : 0);
+    if (vnb < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vnb, surf: sg.kind });
+    var tvx = -ny, tvy = nx, vtb = b.vx * tvx + b.vy * tvy; b.vx -= tvx * vtb * sg.fric; b.vy -= tvy * vtb * sg.fric;
+    return;
   }
   b.x += nx * (R - d); b.y += ny * (R - d);
   if (vn < 0) {
@@ -933,6 +1067,11 @@ function collideBell(s, b, bl) {
   var dx = b.x - bl.cx, dy = b.y - bl.cy, R = b.r + BELL_R, d2 = dx * dx + dy * dy;
   if (d2 >= R * R || d2 < 1e-9) return;
   var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, vn = b.vx * nx + b.vy * ny;
+  if (bl.body) {
+    var vq = rbVelAt(bl.body, bl.cx + nx * BELL_R, bl.cy + ny * BELL_R), vr = (b.vx - vq[0]) * nx + (b.vy - vq[1]) * ny;
+    if (vr < 0 && -vr >= (b.kind === 'balloon' ? 20 : 40)) { bl.ring = 44; bl.rings++; bl.ringAt = s.t; s.events.push({ type: 'bell', x: bl.x, y: bl.y }); }
+    bodyHit(s, b, bl.body, nx, ny, R - d, bl.cx + nx * BELL_R, bl.cy + ny * BELL_R, vr < -40 ? 0.35 : 0); return;
+  }
   b.x += nx * (R - d); b.y += ny * (R - d);
   if (vn < 0) {
     if (-vn >= (b.kind === 'balloon' ? 20 : 40)) { bl.ring = 44; bl.rings++; bl.ringAt = s.t; s.events.push({ type: 'bell', x: bl.x, y: bl.y }); }
@@ -1056,6 +1195,7 @@ function substep(s) {
       // only the handle loops trigger a snip
       var hit = false;
       [SCISH.h1, SCISH.h2].forEach(function (h) { var ex = b.x - (sc2.x + sd * h[0]), ey = b.y - (sc2.y + h[1]); if (ex * ex + ey * ey < (SCISH.hr + b.r) * (SCISH.hr + b.r)) hit = true; });
+      if (sc2.touch === b) hit = true;
       if (!hit) continue;
       sc2.fired = true; sc2.snap = 16; s.events.push({ type: 'snip' });
       // the cut happens only where a rope runs through the gap between the open blades (beyond the shelf edge)
@@ -1064,8 +1204,10 @@ function substep(s) {
       });
       break;
     }
+    sc2.touch = null;
   }
   stepRigid(s);
+  syncBench(s);
 }
 
 
@@ -1156,6 +1298,16 @@ function step(s) {
     if (vm > 810000) { var DT0 = DT; DT = DT0 / 2; substep(s); substep(s); DT = DT0; } else substep(s);
   }
   s.t++;
+  // post-step guard: a fast ball pressed more than 1.5 px into a fixed collider (a bucket wall, a blade, a part's box) is pushed back out
+  for (var dq = 0; dq < s.bodies.length; dq++) {
+    var db = s.bodies[dq]; if (!db.alive || db.kind === 'balloon') continue;
+    for (var dj = 0; dj < s.segs.length; dj++) {
+      var dg = s.segs[dj]; if (dg.broken || dg.mover || dg.kind === 'pulleybrace' || dg.kind === 'bound') continue;
+      var ddx = dg.bx - dg.ax, ddy = dg.by - dg.ay, dL = ddx * ddx + ddy * ddy, dt = dL ? ((db.x - dg.ax) * ddx + (db.y - dg.ay) * ddy) / dL : 0; dt = dt < 0 ? 0 : dt > 1 ? 1 : dt;
+      var dpx = db.x - dg.ax - dt * ddx, dpy = db.y - dg.ay - dt * ddy, dd = Math.sqrt(dpx * dpx + dpy * dpy), dpen = db.r + dg.hw - dd;
+      if (dpen > 1.5 && dd > 1e-6) { var dnx = dpx / dd, dny = dpy / dd; db.x += dnx * (dpen - 0.5); db.y += dny * (dpen - 0.5); var dvn = db.vx * dnx + db.vy * dny; if (dvn < 0) { db.vx -= dvn * dnx; db.vy -= dvn * dny; } }
+    }
+  }
   var spin = 1 / 60;
   s.fans.forEach(function (f) { if (f.powered) f.ang += 14 * spin; });
   s.gears.forEach(function (g) { g.ang += g.dir * 3 * spin; });
@@ -1269,8 +1421,8 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
 root.RG = { MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
-  build: build, step: step, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
-  plankEnds: plankEnds, cx: cx, cy: cy, key: key };
+  build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
+  plankEnds: plankEnds, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
 var RB = { DOM_M: 0.3, CANDLE_M: 0.9, E_DOM: 0.12, E_CANDLE: 0.05, FRIC: 0.45, SLEEP_V: 6, SLEEP_W: 0.25 };
 function rbInertia(m, hw, hh) { return m * (4 * hw * hw + 4 * hh * hh) / 12; }
@@ -1340,7 +1492,8 @@ function rbSegContacts(b, sg) {
     if (d > 1e-6) { nx = -dx / d; ny = -dy / d; pen = sg.hw - d; }
     else { // endpoint inside box: push out along least penetration axis
       var ox = b.hw - Math.abs(lx), oy = b.hh - Math.abs(ly);
-      if (ox < oy) { nx = lx > 0 ? 1 : -1; ny = 0; pen = ox + sg.hw; } else { nx = 0; ny = ly > 0 ? 1 : -1; pen = oy + sg.hw; }
+      // (the box moves away from the endpoint: an endpoint in the box's right half pushes it left)
+      if (ox < oy) { nx = lx > 0 ? -1 : 1; ny = 0; pen = ox + sg.hw; } else { nx = 0; ny = ly > 0 ? -1 : 1; pen = oy + sg.hw; }
     }
     // normal in local -> world; normal points from segment toward box = opposite of from box to endpoint
     var wx = nx * c - ny * s, wy = nx * s + ny * c;
@@ -1425,7 +1578,9 @@ function rbSolve(list, iters) {
     var sep = (c.b.x - c.bx0) * c.nx + (c.b.y - c.by0) * c.ny - (c.o ? (c.o.x - c.ox0) * c.nx + (c.o.y - c.oy0) * c.ny : 0);
     var corr = Math.min(2, Math.max(c.pen - sep - 0.02, 0) * 0.8), kc = c.b.im + (c.o ? c.o.im : 0);
     if (corr > 0 && kc > 0) {
-      c.b.x += c.nx * corr * c.b.im / kc; c.b.y += c.ny * corr * c.b.im / kc;
+      // a loose part resting on a slope is pushed straight up out of it, not along the normal (which crept it downhill a little every step)
+      if (c.b.compound && !c.o && c.ny < -0.5) c.b.y -= corr / -c.ny * c.b.im / kc;
+      else { c.b.x += c.nx * corr * c.b.im / kc; c.b.y += c.ny * corr * c.b.im / kc; }
       if (c.o) { c.o.x -= c.nx * corr * c.o.im / kc; c.o.y -= c.ny * corr * c.o.im / kc; }
     }
   }
@@ -1451,14 +1606,30 @@ function stepRigid1(s) {
   function add(b, o, cts, e, fr) { cts.forEach(function (ct) { ct.b = b; ct.o = o; ct.e = e; ct.fr = fr; list.push(ct); }); }
   for (i = 0; i < R.length; i++) {
     b = R[i]; if (!b.alive) continue;
+    var seenBox = [];
     for (j = 0; j < s.segs.length; j++) {
-      var sg = s.segs[j]; if (sg.broken || sg.kind === 'dominobase') continue;
-      add(b, null, rbSegContacts(b, sg), Math.min(b.e, sg.e), Math.max(b.fr, sg.fric || 0.3));
+      var sg = s.segs[j]; if (sg.broken || sg.kind === 'dominobase' || sg.body === b) continue;
+      if (b.compound && sg.boxRef) {   // a solid box (block, battery...): box against box, so a part seated on its top edge can't sink through that thin edge
+        if (seenBox.indexOf(sg.boxRef) < 0) { seenBox.push(sg.boxRef); add(b, sg.boxRef.body || null, rbBoxContacts(b, sg.boxRef), Math.min(b.e, sg.e), mu(b.mat, segMat(sg))); }
+        continue;
+      }
+      if (b.compound && sg.kind === 'pulleybrace') continue;
+      // a loose part's colliders belong to its body: whatever touches them pushes that body back
+      // the floor: loose parts stand on the board's floor line (FLOOR_TOP, where the editor seats them), 2 px into the ball floor collider
+      if (b.compound && sg.kind === 'bound') { add(b, null, rbSegContacts(b, { ax: sg.ax - 40, ay: FLOOR_TOP + 30, bx: sg.bx + 40, by: FLOOR_TOP + 30, hw: 30 }), Math.min(b.e, sg.e), mu(b.mat, 'wood')); continue; }
+      add(b, sg.body || null, rbSegContacts(b, sg), Math.min(b.e, sg.e), b.compound ? mu(b.mat, segMat(sg)) : Math.max(b.fr, sg.fric || 0.3));
     }
     for (j = 0; j < s.kins.length; j++) {
       var kk = s.kins[j];
-      add(b, null, rbSegContacts(b, kk), b.e, b.fr);
+      if (!b.compound) { add(b, null, rbSegContacts(b, kk), b.e, b.fr); continue; }
+      if (kk.balloonRope) continue;
+      // moving support (seesaw board, pulley plate): the contact carries the support's velocity, and the support feels the part's weight
+      rbSegContacts(b, kk).forEach(function (ct) {
+        var v = kk.vf ? kk.vf(ct.px, ct.py) : [0, 0];
+        ct.kin = kk; add(b, { im: 0, vx: v[0], vy: v[1], x: ct.px, y: ct.py }, [ct], Math.min(b.e, kk.e || 0.1), mu(b.mat, 'wood'));
+      });
     }
+    if (b.compound) continue;   // balls hit a loose part's own colliders (collideSeg / collideBell), not its box
     for (j = 0; j < s.bodies.length; j++) {
       var o = s.bodies[j]; if (!o.alive) continue;
       if (b.kind === 'candle' && o.kind === 'balloon') continue;   // balloons drift through a candle so they can reach the flame
@@ -1467,9 +1638,11 @@ function stepRigid1(s) {
   }
   for (i = 0; i < R.length; i++) for (j = i + 1; j < R.length; j++) {
     var A = R[i], B = R[j]; if (!A.alive || !B.alive) continue;
-    add(A, B, rbBoxContacts(A, B), Math.min(A.e, B.e), RB.FRIC);
+    if (A.compound && B.compound) continue;   // two parts touch through each other's colliders (above)
+    add(A, B, rbBoxContacts(A, B), Math.min(A.e, B.e), A.compound || B.compound ? mu(A.mat || 'wood', B.mat || (B.kind === 'candle' ? 'wax' : 'wood')) : RB.FRIC);
   }
   rbSolve(list, 8);
+  for (i = 0; i < list.length; i++) { var cc = list[i]; if (cc.kin && cc.kin.react) cc.kin.react(cc.b, cc.jn * cc.nx + cc.jt * cc.tx, cc.jn * cc.ny + cc.jt * cc.ty, cc.px, cc.py); }
   for (i = 0; i < R.length; i++) {
     b = R[i]; if (!b.alive) continue;
     if (b.x + 40 < 0 || b.x - 40 > W || b.y - 40 > H + 200) b.alive = false;
@@ -1852,11 +2025,11 @@ var MOD = {
   },
   wirecoil: function (c) { for (var i = 0; i < 5; i++) { braid(c, function () { c.beginPath(); c.ellipse(i * 1.4 - 2.8, i * 0.6, 20 - i * 0.8, 12 - i * 0.5, -0.12, 0, 6.2832); }, 2.6); } },
   wireNode: function (c) { c.fillStyle = '#1d1e21'; rr(c, -4, -5, 8, 11, 2); c.fill(); noSh(c); c.fillStyle = chrome(c, -2, -9, 2, -5); c.fillRect(-1.6, -9, 3.2, 4.4); c.fillStyle = '#e8762a'; c.fillRect(-4, 3, 8, 1.4); },
-  spring: function (c) {   // chrome coil spring between a base plate and a black rubber pad
-    c.fillStyle = '#26272b'; rr(c, -10.5, 15, 21, 3, 1); c.fill(); noSh(c);
-    var turns = 7, y0 = -14, y1 = 15, h = (y1 - y0) / turns;
+  spring: function (c) {   // chrome coil spring under a black rubber top plate (no base: the coil stands on whatever is under it)
+    var turns = 7, y0 = -14, y1 = 17.5, h = (y1 - y0) / turns;
     c.lineCap = 'round';
     for (var i = 0; i < turns; i++) { var y = y0 + i * h; c.strokeStyle = '#5c636b'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(9, y); c.quadraticCurveTo(0, y + h * 0.15, -9, y + h * 0.5); c.stroke(); }
+    noSh(c);
     for (i = 0; i < turns; i++) { var yy = y0 + i * h; c.strokeStyle = chrome(c, 0, yy, 0, yy + h); c.lineWidth = 2.6; c.beginPath(); c.moveTo(-9, yy + h * 0.5); c.quadraticCurveTo(0, yy + h * 1.1, 9, yy + h); c.stroke(); c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 0.7; c.stroke(); }
     var pg = c.createLinearGradient(0, -18, 0, -14); pg.addColorStop(0, '#3b3d42'); pg.addColorStop(1, '#141517'); c.fillStyle = pg; rr(c, -11, -18, 22, 4, 1.5); c.fill();
   },
@@ -2293,6 +2466,7 @@ function iconSpecial(c, k) {
   if (k === 'bell') { drawArt(c, 'bell', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
+  if (k === 'square') { drawSquare(c, 24, 24); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
   if (k === 'steel') { drawArt(c, 'steel', 24, 25, { scale: 1.9 }); return true; }
   if (k === 'rballoon') { drawRope(c, 24, 28, 24, 45, 3.2); drawArt(c, kindKey('balloon'), 24, 17, { scale: 0.7 }); return true; }
@@ -2411,6 +2585,7 @@ function partExtent(p) {   // rough half-size (world px) of a placed part, for p
   if (p.from != null) return 8;
   if (p.part === 'curve') return 44;
   if (p.part === 'plank') return 40;
+  if (p.part === 'square') return 22;
   return 24;
 }
 function layoutSelButtons() {
@@ -2646,6 +2821,19 @@ function drawCurve(c, x, y, rot) {
   c.beginPath(); c.arc(g.cx, g.cy, ri + 1.2, g.a0, g.a1, true); c.stroke();
   c.restore();
 }
+function drawSquare(c, x, y) {   // Square Block: a plywood square bolted to the wall through its centre
+  var h = 20;
+  c.save(); shadowOn(c); c.beginPath(); c.rect(x - h, y - h, 2 * h, 2 * h);
+  c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c);
+  c.clip();
+  c.strokeStyle = 'rgba(120,70,25,0.22)'; c.lineWidth = 0.8;   // grain
+  for (var i = 0; i < 6; i++) { var gy = y - h + 4 + i * 6.5; c.beginPath(); c.moveTo(x - h, gy); c.bezierCurveTo(x - 8, gy + 2.2, x + 6, gy - 2, x + h, gy + 0.8); c.stroke(); }
+  c.fillStyle = 'rgba(255,240,205,0.35)'; c.fillRect(x - h, y - h, 2 * h, 2);          // lit top edge
+  c.fillStyle = 'rgba(70,40,10,0.22)'; c.fillRect(x - h, y + h - 2.5, 2 * h, 2.5);      // shaded bottom edge
+  c.restore();
+  c.save(); c.strokeStyle = OUTC(); c.lineWidth = 1.4; c.strokeRect(x - h + 0.7, y - h + 0.7, 2 * h - 1.4, 2 * h - 1.4); c.restore();
+  steelScrew(c, x, y, 3.2);
+}
 function drawPart(c, o) {
   var k = o.part;
   if (drawNewPart(c, k, o.x, o.y, o.rot || 0)) return;
@@ -2659,7 +2847,8 @@ function drawPart(c, o) {
 }
 var MAG_ANG = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];
 function drawNewPart(c, k, x, y, rot) {
-  if (k === 'spring') { drawArt(c, 'spring', x, y, { ang: RG.SPRING_ANG[rot % 3] }); return true; }
+  if (k === 'spring') { drawArt(c, 'spring', x, y, { ang: RG.SPRING_ANG[rot % 8] }); return true; }
+  if (k === 'square') { drawSquare(c, x, y); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAG_ANG[rot % 4] }); return true; }
   if (k === 'seesaw') { drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, {}); return true; }
   if (k === 'pulley') { drawPulleyAt(c, x, y + 2, 0); return true; }
@@ -2869,13 +3058,13 @@ function render0() {
       else drawArt(ctx, 'gear', RG.cx(c), y, { ang: b.ang, scale: 0.36, noShadow: true });
     }
   });
-  s.motors.forEach(function (m) {
+  s.motors.forEach(function (m0) { tilt(ctx, m0, function (m) {
     drawArt(ctx, 'motor', m.x, m.y, {});
     drawArt(ctx, 'gear', m.x, m.y, { ang: m.ang, scale: 0.5, noShadow: true });
     ctx.fillStyle = m.powered ? '#ffd34d' : '#5a4a30'; ctx.beginPath(); ctx.arc(m.x + 12, m.y - 12, 2.4, 0, 6.2832); ctx.fill();
-  });
+  }); });
   s.gears.forEach(function (g) { drawArt(ctx, 'gear', g.x, g.y, { ang: g.ang + (g.c + g.r) % 2 * 0.31 }); });
-  s.batteries.forEach(function (b) { drawArt(ctx, 'battery', b.x, b.y, {}); });
+  s.batteries.forEach(function (b0) { tilt(ctx, b0, function (b) { drawArt(ctx, 'battery', b.x, b.y, {}); }); });
   // shelves + glass
   s.segs.forEach(function (g) {
     if (g.broken) return;
@@ -2894,7 +3083,7 @@ function render0() {
     }
   });
   drawNewParts(ctx, s);
-  s.fans.forEach(function (f) {
+  s.fans.forEach(function (f0) { tilt(ctx, f0, function (f) {
     if (f.powered && mode === 'run') {   // 3 faint wavy air lines in front of the cage, drifting out in the blow direction
       var dir = f.dx >= 0 ? 1 : -1, x0 = f.x + dir * 24;
       ctx.save(); ctx.strokeStyle = (SKIN === 'modern' || TH.name === 'parchment') ? 'rgba(43,85,163,' : 'rgba(255,255,255,'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
@@ -2908,11 +3097,12 @@ function render0() {
       ctx.restore();
     }
     drawPart(ctx, { part: 'fan', rot: f.rot, x: f.x, y: f.y, powered: f.powered, spin: f.ang });
-  });
+  }); });
   // wires: stretchy cables from a battery to the part it powers; they follow both ends
   s.wires.forEach(function (w) { var e = wireEnds(s, w); if (e) cableCurve(cablePts(e), w.powered && mode === 'run', w.powered); });
   if (mode === 'build' && tool && RG.PARTS[tool.part].link) wireToolHints(s);
   s.planks.forEach(function (p) { drawPart(ctx, { part: 'plank', rot: p.rot, x: p.x, y: p.y }); });
+  (s.squares || []).forEach(function (q) { drawSquare(ctx, q.x, q.y); });
   (s.curves || []).forEach(function (p) { drawCurve(ctx, p.x, p.y, p.rot); });
   // ropes
   s.ropes.forEach(function (rp) {
@@ -2925,7 +3115,7 @@ function render0() {
     ctx.restore();
     if (!rp.plat && !rp.a2) steelScrew(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3.5 : rp.ay > RG.H - 10 ? -3.5 : 0), 3.2);   // wall anchor
   });
-  s.scissors.forEach(function (sc) {
+  s.scissors.forEach(function (sc0) { tilt(ctx, sc0, function (sc) {
     drawScissorsH(ctx, sc.x, sc.y, sc.dir || 1, sc.fired);
     if (sc.snap > 0) { // visible snip: a little burst at the blade crossing; a miss shows no spark
       var k = sc.snap / 16, cx0 = sc.x, cy0 = sc.y;
@@ -2933,17 +3123,17 @@ function render0() {
       for (var q = 0; q < 6; q++) { var a = q * 1.0472 + 0.3, r1 = 4 + (1 - k) * 10, r2 = r1 + 5; ctx.beginPath(); ctx.moveTo(cx0 + Math.cos(a) * r1, cy0 + Math.sin(a) * r1); ctx.lineTo(cx0 + Math.cos(a) * r2, cy0 + Math.sin(a) * r2); ctx.stroke(); }
       ctx.restore();
     }
-  });
+  }); });
   // balls and balloons
-  s.baskets.forEach(function (bk) { drawBucket(ctx, s, bk); });
+  s.baskets.forEach(function (bk0) { tilt(ctx, bk0, function (bk) { drawBucket(ctx, s, bk); }); });
   // layers: bucket (back) -> ball -> bucket front wall + front rim + side rims over the ball
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
     var inB = s.baskets.some(function (bk) { var h = bk.y - b.y; return Math.abs(b.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 14 && h > 0; });
     drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' ? 0 : b.ang, noShadow: inB, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
   });
-  s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) drawBucketFront(ctx, s, bk); });
-  s.baskets.forEach(function (bk) { bucketFx(ctx, s, bk); });
+  s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) tilt(ctx, bk, function (bk1) { drawBucketFront(ctx, s, bk1); }); });
+  s.baskets.forEach(function (bk0) { tilt(ctx, bk0, function (bk) { bucketFx(ctx, s, bk); }); });
   particles.forEach(function (p) { ctx.fillStyle = (p.col || 'rgba(170,215,250,') + Math.max(0, Math.min(1, p.life)) + ')'; ctx.fillRect(p.x, p.y, p.sz || 4, p.sz ? p.sz * 0.8 : 3); });
   ctx.textAlign = 'center';
   if (s.jam) { ctx.fillStyle = '#ff6a55'; ctx.font = 'bold 10px system-ui'; ctx.fillText('Gears are jammed!', RG.W / 2, 16); }
@@ -2951,22 +3141,35 @@ function render0() {
     ctx.fillStyle = SKIN === 'modern' ? '#2a2c30' : TH.text; ctx.font = 'bold 8.5px system-ui'; ctx.fillText('Not quite — tap Reset and try a change', RG.W / 2, 16);
   }
 }
+/* a loose bench part is a rigid body: draw it in its own frame, tipped by th about its body centre (px,py); a part that fell off the board is not drawn */
+function tilt(c, o, fn) {
+  if (!o || o.gone) return;
+  if (!o.th) { fn(o); return; }
+  var keys = ['x', 'y', 'cx', 'cy', 'nx', 'ny'], sv = {}, w = o.wedge, wv = w ? [w.x, w.y] : null;
+  keys.forEach(function (k) { sv[k] = o[k]; });
+  c.save(); c.translate(o.px, o.py); c.rotate(o.th); c.translate(-o.px, -o.py);
+  o.x = o.px + o.lx; o.y = o.py + o.ly;
+  if (o.lcx != null) { o.cx = o.px + o.lcx; o.cy = o.py + o.lcy; }
+  if (o.ang0 != null) { o.nx = Math.sin(o.ang0); o.ny = -Math.cos(o.ang0); }
+  if (w && w.lx != null) { w.x = o.px + w.lx; w.y = o.py + w.ly; }
+  try { fn(o); } finally { keys.forEach(function (k) { o[k] = sv[k]; }); if (wv) { w.x = wv[0]; w.y = wv[1]; } c.restore(); }
+}
 function drawNewParts(c, s) {
   s.dominoes.forEach(function (d) { if (d.alive) drawArt(c, 'domino', d.x, d.y, { ang: d.th }); });
   s.seesaws.forEach(function (q) { drawArt(c, 'seesawBase', q.x, q.y, {}); drawArt(c, 'seesawBoard', q.x, q.y, { ang: q.th }); });
   s.pulleys.forEach(function (p) { drawPulleyAt(c, p.x, p.y, p.off); });
-  s.springs.forEach(function (sp) {
-    var w = sp.wedge; if (!w) return;
+  s.springs.forEach(function (sp0) { tilt(c, sp0, function (sp) {
+    var w = sp.wedge; if (!w || true) return;
     c.save(); shadowOn(c); c.beginPath();
     if (w.sgn > 0) { c.moveTo(w.x - w.w / 2, w.y - w.h); c.lineTo(w.x + w.w / 2, w.y); c.lineTo(w.x - w.w / 2, w.y); }
     else { c.moveTo(w.x + w.w / 2, w.y - w.h); c.lineTo(w.x - w.w / 2, w.y); c.lineTo(w.x + w.w / 2, w.y); }
     c.closePath(); c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c);
     c.strokeStyle = OUTC(); c.lineWidth = 1.6; c.lineJoin = 'round'; c.stroke(); c.restore();
-  });
-  s.springs.forEach(function (sp) {
-    c.save(); c.translate(sp.x, sp.y); c.rotate(sp.ang); var sq = 1 - 0.26 * Math.sin(Math.min(1, sp.comp / 12) * Math.PI);
+  }); });
+  s.springs.forEach(function (sp0) { tilt(c, sp0, function (sp) {
+    c.save(); c.translate(sp.x, sp.y); c.rotate(sp.ang0 != null ? sp.ang0 : sp.ang); var sq = 1 - 0.26 * Math.sin(Math.min(1, sp.comp / 12) * Math.PI);
     c.translate(0, 18); c.scale(1, sq); c.translate(0, -18); drawArt(c, 'spring', 0, 0, {}); c.restore();
-  });
+  }); });
   s.magnets.forEach(function (m) {
     var on = s.t - (m.act == null ? -99 : m.act) < 4;
     if (mode === 'build' && !drag) { // reach hint
@@ -3004,7 +3207,7 @@ function drawNewParts(c, s) {
     c.fillStyle = g; c.beginPath(); c.arc(cd.fx, cd.fy, 22, 0, 6.2832); c.fill();
     if (cd.burn > 0 && !(cd.cutAt >= 0)) { c.save(); c.strokeStyle = 'rgba(255,120,30,0.9)'; c.lineWidth = 2; c.beginPath(); c.arc(cd.fx, cd.fy - 1, 9, -1.5708, -1.5708 + 6.2832 * Math.min(1, cd.burn / RG.CANDLE_T)); c.stroke(); c.restore(); }
   });
-  s.bells.forEach(function (b) {
+  s.bells.forEach(function (b0) { tilt(c, b0, function (b) {
     var k = b.ring / 44, ang = b.ring > 0 ? Math.sin(b.ring * 0.9) * 0.3 * k : 0;
     c.save(); c.translate(b.x, b.y - 16); c.rotate(ang); drawArt(c, 'bell', 0, 16, {}); c.restore();
     if (b.ring > 0) {
@@ -3012,7 +3215,7 @@ function drawNewParts(c, s) {
       for (var i = 0; i < 2; i++) { var rr1 = 20 + (1 - k) * 22 + i * 8; [-1, 1].forEach(function (sd) { c.beginPath(); c.arc(b.x, b.y + 2, rr1, sd > 0 ? -0.7 : Math.PI - 0.7 + 0.0, sd > 0 ? 0.7 : Math.PI + 0.7); c.stroke(); }); }
       c.restore();
     }
-  });
+  }); });
 }
 /* bucket: sprite scaled to its ball, wobble + glow after a score */
 function drawBucket(c, s, bk) {
