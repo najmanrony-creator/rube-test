@@ -300,6 +300,10 @@ function pulGeom(pl) {
   pl.yl = yl; pl.yr = yr;
   pl.kl.ax = pl.x - PUL.X - PUL.HW; pl.kl.bx = pl.x - PUL.X + PUL.HW; pl.kl.ay = pl.kl.by = yl;
   pl.kr.ax = pl.x + PUL.X - PUL.HW; pl.kr.bx = pl.x + PUL.X + PUL.HW; pl.kr.ay = pl.kr.by = yr;
+  if (pl.rl) {   // balloon-only rope solids from the wheel's sides down to the plates
+    pl.rl.ax = pl.rl.bx = pl.x - PUL.R; pl.rl.ay = pl.y + 3; pl.rl.by = yl - 3;
+    pl.rr.ax = pl.rr.bx = pl.x + PUL.R; pl.rr.ay = pl.y + 3; pl.rr.by = yr - 3;
+  }
 }
 function updateKin(s) {
   var i, j, b;
@@ -356,6 +360,7 @@ function ropeAnchor(rp) {
   else if (rp.a2) { rp.ax = rp.a2.x; rp.ay = rp.a2.y; }
 }
 function collideKin(s, b, k) {
+  if (k.balloonRope && b.kind !== 'balloon') return;
   var dx = k.bx - k.ax, dy = k.by - k.ay, L2 = dx * dx + dy * dy, t = L2 ? ((b.x - k.ax) * dx + (b.y - k.ay) * dy) / L2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
   var qx = k.ax + t * dx, qy = k.ay + t * dy, px = b.x - qx, py = b.y - qy, d2 = px * px + py * py, R = b.r + k.hw;
@@ -586,7 +591,15 @@ function build(level, placed) {
       case 'pulley': {
         var pl = { ref: it.ref || it.id, c: it.c, r: it.r, x: x, y: y + 2, off: 0, pv: 0, fixed: it.fixed, load: [0, 0] };
         var mkp = function (side) { var k = { ax: 0, ay: 0, bx: 0, by: 0, hw: 3, e: 0.05, md: 0, fric: 0.02, owner: pl, side: side, plate: true }; k.vf = function () { return [0, side * pl.pv]; }; s.kins.push(k); return k; };
-        pl.kl = mkp(1); pl.kr = mkp(-1); pulGeom(pl); s.pulleys.push(pl); break;
+        pl.kl = mkp(1); pl.kr = mkp(-1); pulGeom(pl); s.pulleys.push(pl);
+        // the wheel and its bracket are solid: circles stacked along the bracket
+        var mkc = function (dy, r) { s.segs.push({ ax: pl.x, ay: pl.y + dy - 0.5, bx: pl.x, by: pl.y + dy + 0.5, hw: r, e: 0.2, fric: 0.05, kind: 'pulleywheel' }); };
+        mkc(4.3, 17.4); mkc(-15, 6.5); mkc(-25, 4.5); mkc(-34, 3.2);
+        // balloon-only solids: the bracket's diagonal braces and the two ropes between wheel and plates
+        var mkb = function (x0, y0, x1, y1, hw) { s.segs.push({ ax: pl.x + x0, ay: pl.y + y0, bx: pl.x + x1, by: pl.y + y1, hw: hw, e: 0.2, fric: 0.05, kind: 'pulleybrace' }); };
+        mkb(-7, -21, -15, -4, 4.5); mkb(4, -21, 12, -4, 4.5);
+        var mkr = function (side) { var k = { ax: 0, ay: 0, bx: 0, by: 0, hw: 2.2, e: 0.2, fric: 0.05, owner: pl, side: side, balloonRope: true }; k.vf = function () { return [0, 0]; }; s.kins.push(k); return k; };
+        pl.rl = mkr(-1); pl.rr = mkr(1); pulGeom(pl); break;
       }
     }
   });
@@ -762,9 +775,10 @@ function placeProblem(level, placed, p, skip) {
 }
 
 function collideSeg(s, b, sg) {
-  if (sg.kind === 'candle' && b.kind === 'balloon') return;   // balloons drift through a candle so the flame can reach them
+  if (sg.kind === 'candle' && b.kind === 'balloon') return;
+  if (sg.kind === 'pulleybrace' && b.kind !== 'balloon') return;   // balloons drift through a candle so the flame can reach them
   var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, L2 = dx * dx + dy * dy;
-  var t = ((b.x - sg.ax) * dx + (b.y - sg.ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  var t = L2 < 1e-9 ? 0 : ((b.x - sg.ax) * dx + (b.y - sg.ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
   var px = b.x - (sg.ax + t * dx), py = b.y - (sg.ay + t * dy), d2 = px * px + py * py, R = b.r + sg.hw;
   if (d2 >= R * R) return;
   var d = Math.sqrt(d2), nx, ny;
