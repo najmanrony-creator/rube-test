@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,system-
  background:linear-gradient(rgba(20,10,2,.55),rgba(20,10,2,.65)),var(--wood) #3a2412;background-size:auto,300px}
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:6px;padding:3px 6px 3px}
-header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px;border-radius:10px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
+header .btn{padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:16px;border-width:2px;border-radius:10px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
 .plaque{flex:1;margin:0;text-align:center;font-size:15px;font-weight:800;letter-spacing:.3px;color:var(--ink);padding:5px 8px;border-radius:9px;line-height:1.1;
  background:var(--rv),linear-gradient(#f9efd6,#e8d5a8);background-repeat:no-repeat;background-size:8px 8px,8px 8px,8px 8px,8px 8px,auto;background-position:left 5px top 5px,right 5px top 5px,left 5px bottom 5px,right 5px bottom 5px,0 0;
  border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brassD),0 2px 5px rgba(0,0,0,.5),inset 0 0 8px rgba(120,80,20,.25);text-shadow:0 1px 0 rgba(255,255,255,.5)}
@@ -476,12 +476,54 @@ function supportsOf(items, skip) {
   });
   return out;
 }
+/* proto7d: a falling bench part lands on the FIRST solid its shape touches: tilted planks, curves, seesaws, pulley plates, other parts...
+   (supportsOf only knows flat tops). Sweeps the part's shape straight down; returns how far it can drop before touching something. */
+var GRAZE = 1.8;
+var SWEEP_SKIP = { wire: 1, rope: 1, hang: 1, rballoon: 1, bouncy: 1, bowling: 1, steel: 1, balloon: 1, star: 1, belt: 0 };
+function obstacleShapes(items, it) {
+  var out = [];
+  items.forEach(function (o) {
+    if (o === it) return; var t = o.part || o.t;
+    if (SWEEP_SKIP[t]) return;
+    if (isBench(t) && !o.fixed && !o._s) return;              // not settled yet (parts settle bottom-up)
+    var q = o; if (o.fallD > 0) { q = {}; for (var k in o) q[k] = o[k]; q.dy = (o.dy || 0) + o.fallD; }   // a falling part counts where it will land
+    shapesOf(q).forEach(function (c) { out.push(c); });
+  });
+  return out;
+}
+function penAt(mine, obs, d) {   // deepest overlap of my shapes moved down by d against each obstacle shape
+  var worst = -1e9;
+  for (var i = 0; i < mine.length; i++) { var a = mine[i], m = cap(a.ax, a.ay + d, a.bx, a.by + d, a.r);
+    for (var j = 0; j < obs.length; j++) { var p = m.r + obs[j].r - capDist(m, obs[j]); if (p > worst) worst = p; } }
+  return worst;
+}
+function sweepDrop(items, it, maxD) {
+  var q = { part: it.part, c: it.c, r: it.r, rot: it.rot || 0, dy: it.dy || 0, dx: it.dx }, mine = shapesOf(q), all = obstacleShapes(items, it);
+  if (!mine.length || !all.length || maxD <= 0) return maxD;
+  var x0 = 1e9, x1 = -1e9, y1 = -1e9; mine.forEach(function (c) { x0 = Math.min(x0, c.ax - c.r, c.bx - c.r); x1 = Math.max(x1, c.ax + c.r, c.bx + c.r); });
+  var obs = all.filter(function (c) { return Math.max(c.ax, c.bx) + c.r > x0 && Math.min(c.ax, c.bx) - c.r < x1; });
+  // obstacles it already touches at the start (allowed placement overlap) only stop it if it would sink deeper into them
+  var base = obs.map(function (c) { return Math.max(0, penAt(mine, [c], 0)); });
+  // a glancing touch (shapes overlapping less than GRAZE, as the editor allows) is not a landing: a part whose centre is past a plank end slides off it
+  var best = maxD;
+  for (var j = 0; j < obs.length; j++) {
+    var one = [obs[j]], lim = base[j] + GRAZE, d = 0, found = -1;
+    while (d < best) { var nd = Math.min(best, d + 2); if (penAt(mine, one, nd) > lim) { found = nd; break; } d = nd; }
+    if (found < 0) continue;
+    var lo = 0, hi = found; for (var k = 0; k < 10; k++) { var md = (lo + hi) / 2; if (penAt(mine, one, md) > base[j] + 0.3) hi = md; else lo = md; }
+    if (lo < best) best = lo;
+  }
+  return best;
+}
 function benchX(it) { var t = it.part || it.t; return cx(it.c) + (it.dx || 0) + (t === 'scissors' ? scisDir(it) * -34 : 0); }
 function scisDir(it) { return ((it.rot || 0) % 2) ? -1 : 1; }
 function benchLanding(items, it, B) {
   var x = benchX(it), base = cy(it.r) + (it.dy || 0) + B, best = FLOOR_TOP;
   var plank = false;
   supportsOf(items, it).forEach(function (s) { if (x >= s.x1 && x <= s.x2 && s.top >= base - 8 && s.top < best) { best = s.top; plank = !!s.plank; } });   // the base centre must be over the support, or it tips off
+  // anything else in the way (tilted plank, curve, seesaw, another part) stops it first: nothing falls through a solid
+  var sw = base + sweepDrop(items, it, best - base);
+  if (sw < best - 1.5) best = sw;
   // the drawn plank's top edge is ~2 px above its collider top (y - 6): scissors sit on the drawn edge
   // plank collider top now matches the drawn plank top (hw 7)
   return best;
@@ -598,17 +640,25 @@ function build(level, placed) {
       case 'fan': {
         var d = FAN_DIRS[(it.rot || 0) % 2];
         s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 2, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
-        addBox(s, x - 14, y - 14, 28, 28, 'fan'); break;
+        addBox(s, x - 14, y - 14, 28, 28, 'fan');
+        addSeg(s, x, y + 14, x, y + 30, { hw: 3, kind: 'fan' }); addSeg(s, x - 12, y + 34, x + 12, y + 34, { hw: 3, kind: 'fan' });   // stand and foot are solid too
+        break;
       }
       case 'battery': s.batteries.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
       case 'wire': s.wires.push({ from: it.from, to: it.to, a: null, b: null, powered: false, fixed: it.fixed }); break;
-      case 'gear': s.gears.push({ c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); break;
+      case 'gear': s.gears.push({ c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); addSeg(s, x, y - 0.5, x, y + 0.5, { hw: 16.5, kind: 'gear', e: 0.3, fric: 0.02 }); break;   // a solid steel gear
       case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
       case 'belt': {
         var yy = cy(it.r), sg = addSeg(s, it.c1 * CELL + 6, yy, (it.c2 + 1) * CELL - 6, yy, { hw: 8, kind: 'belt', e: 0.1 });
         s.belts.push({ c1: it.c1, c2: it.c2, r: it.r, drive: it.drive, seg: sg, dir: 0, ang: 0 }); break;
       }
-      case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
+      case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
+        (function (sd) {   // solid: the two handle rings (a little inside the trigger radius, so touching a handle still snips), the pivot arm and the blades
+          [SCISH.h1, SCISH.h2].forEach(function (h) { addSeg(s, x + sd * h[0], y + h[1] - 0.5, x + sd * h[0], y + h[1] + 0.5, { hw: SCISH.hr - 1.5, kind: 'scissors', e: 0.3 }); });
+          addSeg(s, x - sd * 28, y - 2, x - sd * 9, y, { hw: 4, kind: 'scissors', e: 0.3 });
+        })(scisDir(it));
+        SCIS_BLADES.forEach(function (bl) { addSeg(s, x + scisDir(it) * bl[0], y + bl[1], x + scisDir(it) * bl[2], y + bl[3], { hw: 2.5, kind: 'blade', e: 0.3 }); });
+        break;   // the solid handle side (the open blades and the rope gap stay clear)
       case 'rope': ropes.push(it); break;
       case 'hang': {   // free play: a bowling ball on a rope from the top of the cell
         var hb = { kind: 'bowling', x: x, y: it.r * CELL + 3 + HANG_L, vx: 0, vy: 0, r: BODY.bowling.r, mass: BODY.bowling.mass, e: BODY.bowling.e, grav: 1, drag: 0, ang: 0, alive: true, fixed: it.fixed };
@@ -623,6 +673,7 @@ function build(level, placed) {
         var ssg = addSeg(s, ppx + sny * 14, ppy - snx * 14, ppx - sny * 14, ppy + snx * 14, { hw: 3, kind: 'springpad', e: 0.1 });
         var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it };
         ssg.spring = sp0; s.springs.push(sp0);
+        addSeg(s, x + snx * 1, y + sny * 1, x - snx * 9, y - sny * 9, { hw: 8.5, kind: 'springbody', e: 0.2 });   // the coil under the pad is solid
         if (sa !== 0) {   // a tilted spring stands on a wooden wedge that rests on the surface
           var wsy = y + benchB(it), wxx = x - 18 * Math.sin(sa), wh = WEDGE_W * Math.tan(Math.abs(sa)), sgn = sa > 0 ? 1 : -1;
           addSeg(s, wxx - WEDGE_W / 2, sgn > 0 ? wsy - wh : wsy, wxx + WEDGE_W / 2, sgn > 0 ? wsy : wsy - wh, { hw: 2, kind: 'wedge', e: 0.1 });
@@ -792,13 +843,13 @@ function shapesOf(it) {
     case 'fan': c2(0, -8, 0, 22, 14); break;
     case 'gear': c2(0, 0, 0, 0, 17); break;
     case 'magnet': c2(0, -1, 0, 1, 11); break;
-    case 'scissors': { var sd = scisDir(it); c2(-sd * 42, 3, sd * 2, 3, 8.5); break; }
-    case 'spring': c2(0, -8, 0, 8, 9.5); break;
+    case 'scissors': { var sd = scisDir(it); c2(sd * SCISH.h1[0], SCISH.h1[1], sd * SCISH.h1[0], SCISH.h1[1], SCISH.hr); c2(sd * SCISH.h2[0], SCISH.h2[1], sd * SCISH.h2[0], SCISH.h2[1], SCISH.hr); c2(-sd * 28, -2, -sd * 9, 0, 4); c2(-sd * 8, 1, sd * 11, 1, 5); break; }   // handle rings, pivot arm, blades (as the colliders)
+    case 'spring': { c2(0, -8, 0, 8, 9.5); var sa2 = SPRING_ANG[rot % 3], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); break;
     case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
     case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
-    case 'pulley': c2(0, 3, 0, 3, 18.5); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
+    case 'pulley': c2(0, 3, 0, 3, 18.5); c2(0, -13, 0, -13, 6.5); c2(0, -23, 0, -23, 4.5); c2(0, -32, 0, -32, 3.2); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
   }
   return out;
 }
@@ -845,7 +896,8 @@ function placeProblem(level, placed, p, skip) {
 
 function collideSeg(s, b, sg) {
   if (sg.kind === 'candle' && b.kind === 'balloon') return;
-  if (sg.kind === 'pulleybrace' && b.kind !== 'balloon') return;   // balloons drift through a candle so the flame can reach them
+  if (sg.kind === 'pulleybrace' && b.kind !== 'balloon') return;
+  if (sg.kind === 'blade' && b.kind === 'balloon') return;   // a balloon pops on a blade (see substep) instead of bouncing off it   // balloons drift through a candle so the flame can reach them
   var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, L2 = dx * dx + dy * dy;
   var t = L2 < 1e-9 ? 0 : ((b.x - sg.ax) * dx + (b.y - sg.ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
   var px = b.x - (sg.ax + t * dx), py = b.y - (sg.ay + t * dy), d2 = px * px + py * py, R = b.r + sg.hw;
@@ -1061,11 +1113,29 @@ function isGoalObject(s, b) {
   return g.who === b.kind;
 }
 /* Unsupported bench parts (spring, battery, bucket, fan...) fall under the same gravity, from the first tick of the run. */
+// how far a falling bench part can move down this frame before its shape touches a loose body (ball, domino, candle)
+function fallerBlock(s, f, d) {
+  var q = {}, k; for (k in f.it) q[k] = f.it[k]; q.dy = (f.it.dy || 0) + (f.it.fallD - f.left);
+  var mine = f.segs.length ? f.segs.map(function (g) { return cap(g.ax, g.ay, g.bx, g.by, g.hw); }) : shapesOf(q), obs = [];   // its real colliders
+  if (f.objs.some(function (o) { return o.cx != null && o.cy != null; })) f.objs.forEach(function (o) { if (o.cy != null) mine.push(cap(o.cx, o.cy, o.cx, o.cy, BELL_R)); });
+  s.bodies.forEach(function (b) { if (b.alive) obs.push(cap(b.x, b.y, b.x, b.y, b.r)); });
+  s.rigid.forEach(function (rb) { if (rb.alive === false) return; var cs = Math.cos(rb.th), sn = Math.sin(rb.th);   // the box outline
+    var P = [[-rb.hw, -rb.hh], [rb.hw, -rb.hh], [rb.hw, rb.hh], [-rb.hw, rb.hh]].map(function (p) { return [rb.x + p[0] * cs - p[1] * sn, rb.y + p[0] * sn + p[1] * cs]; });
+    for (var e = 0; e < 4; e++) obs.push(cap(P[e][0], P[e][1], P[(e + 1) % 4][0], P[(e + 1) % 4][1], 0.5)); });
+  if (!obs.length || !mine.length) return d;
+  function hit(dd) { return penAt(mine, obs, dd) > -0.3; }   // no creeping into a body it already touches
+  if (!hit(d)) return d;
+  var lo = 0, hi = d; if (hit(0)) return 0;
+  for (var i = 0; i < 8; i++) { var m = (lo + hi) / 2; if (hit(m)) hi = m; else lo = m; }
+  return lo;
+}
 function stepFallers(s) {
   if (!s.fallers) return;
   s.fallers.forEach(function (f) {
     if (f.left <= 0) return;
-    f.v += G / 60; var d = Math.min(f.left, f.v / 60); f.left -= d;
+    f.v += G / 60; var d = Math.min(f.left, f.v / 60);
+    var dB = fallerBlock(s, f, d); if (dB < d) { d = dB; f.v = 0; }   // resting on a ball or a domino: wait until it moves away
+    f.left -= d;
     f.segs.forEach(function (g) { g.ay += d; g.by += d; });
     f.objs.forEach(function (o) { o.y += d; if (o.wedge) o.wedge.y += d; if (o.cy != null && o.cx != null) o.cy += d;  });
   });
@@ -1079,7 +1149,12 @@ function popBalloon(s, b) {
 }
 function step(s) {
   stepFallers(s);
-  for (var i = 0; i < SUBSTEPS; i++) substep(s);
+  for (var i = 0; i < SUBSTEPS; i++) {
+    // continuous-collision guard: a very fast ball (over ~900 px/s, e.g. a launched steel ball) takes half steps, so it never moves more
+    // than ~2 px between collision checks. Normal play (falls from the top of the board stay under ~800 px/s) is unchanged.
+    var vm = 0; for (var q = 0; q < s.bodies.length; q++) { var bq = s.bodies[q]; if (bq.alive) vm = Math.max(vm, bq.vx * bq.vx + bq.vy * bq.vy); }
+    if (vm > 810000) { var DT0 = DT; DT = DT0 / 2; substep(s); substep(s); DT = DT0; } else substep(s);
+  }
   s.t++;
   var spin = 1 / 60;
   s.fans.forEach(function (f) { if (f.powered) f.ang += 14 * spin; });
@@ -1342,9 +1417,13 @@ function rbSolve(list, iters) {
     c.jt = Math.max(-mx, Math.min(mx, oldt + djt)); djt = c.jt - oldt;
     rbApplyImp(c.b, c.o, c.px, c.py, djt * c.tx, djt * c.ty);
   }
-  for (i = 0; i < list.length; i++) {
+  // position correction: a few Gauss-Seidel passes that track how far each contact has already been pushed apart, so a box squeezed
+  // between a heavy ball and the floor ends up out of both (one pass let the heavy ball press it into the floor)
+  for (i = 0; i < list.length; i++) { c = list[i]; c.bx0 = c.b.x; c.by0 = c.b.y; if (c.o) { c.ox0 = c.o.x; c.oy0 = c.o.y; } }
+  for (var pass = 0; pass < 8; pass++) for (i = 0; i < list.length; i++) {
     c = list[i];
-    var corr = Math.max(c.pen - 0.02, 0) * 0.4, kc = c.b.im + (c.o ? c.o.im : 0);
+    var sep = (c.b.x - c.bx0) * c.nx + (c.b.y - c.by0) * c.ny - (c.o ? (c.o.x - c.ox0) * c.nx + (c.o.y - c.oy0) * c.ny : 0);
+    var corr = Math.min(2, Math.max(c.pen - sep - 0.02, 0) * 0.8), kc = c.b.im + (c.o ? c.o.im : 0);
     if (corr > 0 && kc > 0) {
       c.b.x += c.nx * corr * c.b.im / kc; c.b.y += c.ny * corr * c.b.im / kc;
       if (c.o) { c.o.x -= c.nx * corr * c.o.im / kc; c.o.y -= c.ny * corr * c.o.im / kc; }
@@ -1352,8 +1431,17 @@ function rbSolve(list, iters) {
   }
   for (i = 0; i < list.length; i++) { c = list[i]; if (c.o && c.o.src) { c.o.src.vx = c.o.vx; c.o.src.vy = c.o.vy; c.o.src.x = c.o.x; c.o.src.y = c.o.y; } }
 }
+// fast boxes take two half steps, so a corner can't skip across a thin collider (blade, bucket wall) in one substep
 function stepRigid(s) {
   var R = s.rigid; if (!R || !R.length) return;
+  var vmax = 0; for (var q = 0; q < R.length; q++) if (R[q].alive) vmax = Math.max(vmax, Math.hypot(R[q].vx, R[q].vy) + Math.abs(R[q].w) * 16);
+  if (vmax * DT <= 1.2) { stepRigid1(s); return; }
+  var DT0 = DT, n = Math.min(4, Math.ceil(vmax * DT0 / 1.2)); DT = DT0 / n;
+  for (var k = 0; k < n; k++) stepRigid1(s);
+  DT = DT0;
+}
+function stepRigid1(s) {
+  var R = s.rigid;
   var i, j, b;
   for (i = 0; i < R.length; i++) {
     b = R[i]; if (!b.alive) continue;
