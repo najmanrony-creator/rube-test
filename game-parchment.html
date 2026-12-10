@@ -142,10 +142,12 @@ function bGeom(ballKind) {
 }
 /* Scissors (sprite rotated so the open blades point up). Offsets from the pivot screw. */
 /* ---- parts added in proto6 ---- */
-var SPRING_ANG = [0, 0.7, -0.7], SPRING_V = 470, SPRING_VH = 390;      // launch direction (from vertical) per rotation; speeds for light / heavy balls
+var SPRING_ANG = [0, 0.7, -0.7], SPRING_V = 470, SPRING_VH = 390;
+var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
 var SEE = { L: 48, LIM: 0.42, I: 3800, WMAX: 14 };                      // seesaw: half length, tilt limit, inertia, max spin
-var PUL = { half: 34, X: 40, HW: 12, mid: 48, top: 14, rope: 1.0 };      // pulley: plate travel, plate x offset, plate half width, rest depth below the cell centre
+var TIE_MAX = 200;   // longest rope a player can tie (px)
+var PUL = { half: 34, X: 18, HW: 12, mid: 80, top: 14, rope: 1.0, MP: 0.6, wheelBot: 22, S: 1.6, R: 17.6 };   // X: platform centre offset = where the rope leaves the wheel, so the ropes hang vertically      // pulley: plate travel, plate x offset, plate half width, rest depth below the cell centre
 var DOM = { H: 28, T: 8, SP: 40 / 3, ALPHA: 38.6, MAXTH: 1.4 };         // dominoes: height, thickness, lattice spacing
 var CANDLE_T = 70;                                                    // steps of flame on a rope before it burns through
 var BELL_R = 12;
@@ -153,6 +155,7 @@ var HANG_L = 100;                                                     // free-pl
 var SCIS = { cutY: -17, cutTol: 4.5, h1: [-10.6, 17.6], h2: [7.6, 18.4], hr: 8.5 };
 /* proto7b: scissors lie HORIZONTAL. Their origin (x,y) is the blade gap. Pivot screw is 19 to the handle side, handles span about 27..45 from the origin,
    their bottom is 14.5 below the origin. rot 0 = blades point right (handles left), rot 1 = blades point left (handles right). */
+var SCIS_BLADES = [[-8, -1, 9, -5], [-8, 1.5, 13, 7]];   // blade centrelines (pivot side -> tip), blades to the right
 var SCISH = { piv: 19, gap: 19, base: 14.5, h1: [-35.7, -11.9], h2: [-36.5, 4.9], hr: 8.5, gapTol: 6 };
 
 var BODY = {
@@ -170,13 +173,14 @@ var PARTS = {
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
   fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
   battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
+  tie:      { label: 'Rope',         rots: 1, info: 'Ties a balloon: tap the balloon, then a spot on the wall, a pulley plate or a ball.', link: true },
   wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Passes turning to touching gears.' },
   scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
   spring:   { label: 'Spring',       rots: 3, info: 'Launches what lands on it. Tap to aim: up, up-right, up-left.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
   magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the bowling ball. Use the rotate button to turn it.' },
-  dominoes: { label: 'Dominoes',     rots: 1, info: 'A row that topples when hit. Put cells side by side.' },
+  dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor; near another domino it snaps to a good gap for a chain.' },
   seesaw:   { label: 'Seesaw',       rots: 1, info: 'A weight on one end launches what sits on the other.' },
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
   bell:     { label: 'Bell',         rots: 1, info: 'Rings when hit. A goal or a trigger.' },
@@ -185,7 +189,7 @@ var PARTS = {
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. Free Play only.', free: true }
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet',
-  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang'];
+  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'tie'];
 var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
 
@@ -212,9 +216,10 @@ function segDist(px, py, ax, ay, bx, by) {
   return Math.sqrt(qx * qx + qy * qy);
 }
 
+var CAP_MOVER = null;   // bench part whose collider segments are being created (so a falling part can carry them)
 function addSeg(s, ax, ay, bx, by, o) {
   o = o || {};
-  var sg = { ax: ax, ay: ay, bx: bx, by: by, hw: o.hw || 4, e: o.e == null ? 0.55 : o.e,
+  var sg = { mover: CAP_MOVER, ax: ax, ay: ay, bx: bx, by: by, hw: o.hw || 4, e: o.e == null ? 0.55 : o.e,
     fric: o.fric == null ? 0.004 : o.fric, kind: o.kind || 'wall', glass: !!o.glass, broken: false, belt: 0, owner: o.owner || null };
   s.segs.push(sg); return sg;
 }
@@ -298,7 +303,7 @@ function pulGeom(pl) {
 }
 function updateKin(s) {
   var i, j, b;
-  for (i = 0; i < s.dominoes.length; i++) {
+  for (i = 0; i < 0; i++) {   // dominoes are dynamic rigid boxes now (see rigid.js)
     var d = s.dominoes[i]; if (d.st !== 1) continue;
     d.w += DOM.ALPHA * Math.sin(d.th + 0.05) * DT; d.th += d.w * DT;
     var nb = d.dir > 0 ? d.nxt : d.prv;
@@ -316,20 +321,39 @@ function updateKin(s) {
     seeGeom(ss);
   }
   for (i = 0; i < s.pulleys.length; i++) {
-    var pl = s.pulleys[i], mL = 0, mR = 0;
+    var pl = s.pulleys[i], mL = PUL.MP, mR = PUL.MP;
     for (j = 0; j < s.bodies.length; j++) {
-      b = s.bodies[j]; if (!b.alive) continue;
+      b = s.bodies[j]; if (!b.alive || b.grav < 0) continue;
       var gl = (pl.yl - 3) - (b.y + b.r), gr = (pl.yr - 3) - (b.y + b.r);
-      if (Math.abs(b.x - (pl.x - PUL.X)) < PUL.HW + b.r * 0.5 && gl > -4 && gl < 5) mL += b.mass;
-      if (Math.abs(b.x - (pl.x + PUL.X)) < PUL.HW + b.r * 0.5 && gr > -4 && gr < 5) mR += b.mass;
+      // riding: resting on the platform (small gap) and not moving away from it upward
+      if (Math.abs(b.x - (pl.x - PUL.X)) < PUL.HW + b.r * 0.5 && gl > -4 && gl < 3 && b.vy >= pl.pv - 20) mL += b.mass;
+      if (Math.abs(b.x - (pl.x + PUL.X)) < PUL.HW + b.r * 0.5 && gr > -4 && gr < 3 && b.vy >= -pl.pv - 20) mR += b.mass;
     }
-    pl.load = [mL, mR]; var net = mL - mR;
-    if (net !== 0) pl.pv += G * net / (mL + mR + 2) * DT;
-    pl.pv *= (1 - (net === 0 ? 3 : 0.4) * DT);
+    // ropes tied to a platform are solved as distance constraints in the rope pass (substep), not as forces here
+    pl.M = mL + mR;
+    pl.load = [mL, mR];
+    var acc = G * (mL - mR) / (mL + mR);          // Atwood: a = (m1 - m2) / (m1 + m2) * g
+    pl.pv += acc * DT;
+    pl.pv *= (1 - 1.2 * DT);                       // axle friction: balanced platforms coast only briefly
     pl.off += pl.pv * DT;
-    if (pl.off > PUL.half) { pl.off = PUL.half; pl.pv = 0; } if (pl.off < -PUL.half) { pl.off = -PUL.half; pl.pv = 0; }
+    var lim = pulleyLimits(pl);
+    if (pl.off > lim[1]) { pl.off = lim[1]; if (pl.pv > 0) pl.pv = 0; }   // hard stop: heavy side reaches the floor / light platform reaches the wheel
+    if (pl.off < lim[0]) { pl.off = lim[0]; if (pl.pv < 0) pl.pv = 0; }
     pulGeom(pl);
   }
+}
+// [min off, max off]: a platform stops on the floor going down; the rising platform stops when it reaches the wheel (its rope is used up)
+function pulleyLimits(pl) {
+  var rest = pl.y + PUL.mid;
+  var down = (FLOOR_TOP - 3) - rest;                          // falling platform meets the floor
+  var up = rest - (pl.y + PUL.wheelBot - (-3)) - 1;           // rising platform meets the bottom of the wheel
+  var lim = Math.max(0, Math.min(down, up));
+  return [-lim, lim];
+}
+// world position of a rope's anchor: fixed point, pulley platform (top centre) or another body
+function ropeAnchor(rp) {
+  if (rp.plat) { var pl = rp.plat.pl, sd = rp.plat.side; rp.ax = pl.x + sd * PUL.X; rp.ay = (sd < 0 ? pl.yl : pl.yr) - 3; }
+  else if (rp.a2) { rp.ax = rp.a2.x; rp.ay = rp.a2.y; }
 }
 function collideKin(s, b, k) {
   var dx = k.bx - k.ax, dy = k.by - k.ay, L2 = dx * dx + dy * dy, t = L2 ? ((b.x - k.ax) * dx + (b.y - k.ay) * dy) / L2 : 0;
@@ -371,7 +395,7 @@ function supportsOf(items, skip) {
     if (o === skip) return; var t = o.part || o.t;
     if (isBench(t) && !o.fixed && !o._s) return;
     var x = o.c != null ? cx(o.c) : 0, y = o.r != null ? cy(o.r) + (o.dy || 0) : 0;
-    if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 40, x2: x + 40, top: y - 6, plank: true }); }
+    if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 40, x2: x + 40, top: y - 7, plank: true }); }
     else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : SHELF_HW) }); }
     else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y });
     else if (SUPTOP[t]) out.push({ x1: x - SUPTOP[t][1], x2: x + SUPTOP[t][1], top: y + SUPTOP[t][0] });
@@ -385,7 +409,7 @@ function benchLanding(items, it, B) {
   var plank = false;
   supportsOf(items, it).forEach(function (s) { if (x >= s.x1 && x <= s.x2 && s.top >= base - 8 && s.top < best) { best = s.top; plank = !!s.plank; } });   // the base centre must be over the support, or it tips off
   // the drawn plank's top edge is ~2 px above its collider top (y - 6): scissors sit on the drawn edge
-  if (plank && (it.part || it.t) === 'scissors') best -= 2;
+  // plank collider top now matches the drawn plank top (hw 7)
   return best;
 }
 /* Settles every placed bench part onto the nearest surface below it. A part with no stored dy is snapped (as the editor does).
@@ -395,12 +419,13 @@ function settleBench(items, edit) {
   list.forEach(function (o) { if (o.pin) o._s = true; });
   list.filter(function (o) { return !o.pin; }).sort(function (a, b) { return (cy(b.r) + (b.dy || 0) + benchB(b)) - (cy(a.r) + (a.dy || 0) + benchB(a)); }).forEach(function (o) {
     var B = benchB(o), L = benchLanding(items, o, B), start = cy(o.r) + (o.dy || 0) + B, d = L - start, auto = (o.dy === undefined);
-    if (!(edit && !auto)) { o.dy = L - B - cy(o.r); if (!auto && !edit && d >= 8) o.fallD = d; }
+    if (!edit && !auto && d >= 8) { o.fallD = d; }   // run: stays where it was put and falls during the run (see stepFallers)
+    else if (!(edit && !auto)) { o.dy = L - B - cy(o.r); }
     o._s = true;
   });
 }
 function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; q.ref = o.id || ('s' + i); return q; }); }
-function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to }; }).filter(Boolean); }
+function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, dx: o.dx, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor }; }).filter(Boolean); }
 function benchSnap(level, placed, p, skip, zone) {
   var B = benchB(p); if (B == null) return { c: p.c, r: p.r, dy: p.dy || 0 };
   var items = sceneryCopy(level).concat(placedCopy(placed, skip));
@@ -411,22 +436,51 @@ function benchSnap(level, placed, p, skip, zone) {
   if (L - start <= SNAP * CELL + 0.01 && L - start >= -SNAP * CELL / 2) return { c: p.c, r: p.r, dy: L - B - cy(p.r), air: false };
   return { c: p.c, r: p.r, dy: 0, air: true, fall: L - start };
 }
+function isBall(t) { return t === 'bouncy' || t === 'bowling' || t === 'balloon'; }
+// distance from a ball's centre to its bottom, and to a domino's bottom (drawn size == physics size)
+function restBottom(part) { if (isBall(part)) return BODY[part].r; if (part === 'dominoes') return -6; return null; }
+// horizontal surfaces under the board that a ball / domino can rest on: planks (flat), shelves, blocks, floor, pulley platforms
+function restSurfaces(level, placed, skip) {
+  var out = [];
+  sceneryCopy(level).concat(placedCopy(placed, skip)).forEach(function (o) {
+    var t = o.part || o.t, x = o.c != null ? cx(o.c) + (o.dx || 0) : 0, y = o.r != null ? cy(o.r) + (o.dy || 0) : 0;
+    if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 44, x2: x + 44, top: y - 7 }); }
+    else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : 6) }); }
+    else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y - 2 });
+    else if (t === 'pulley') { var py = y + 2 + PUL.mid - 3; out.push({ x1: x - PUL.X - PUL.HW, x2: x - PUL.X + PUL.HW, top: py }); out.push({ x1: x + PUL.X - PUL.HW, x2: x + PUL.X + PUL.HW, top: py }); }
+  });
+  out.push({ x1: -50, x2: W + 50, top: FLOOR_TOP });
+  return out;
+}
+// a ball (or domino) dropped close above a surface: sit its bottom exactly on that surface. Returns null if nothing close below.
+function restSnap(level, placed, p, skip) {
+  var B = restBottom(p.part); if (B == null) return null;
+  var x = cx(p.c) + (p.dx || 0), bottom = cy(p.r) + B, best = null;
+  restSurfaces(level, placed, skip == null ? -1 : skip).forEach(function (s) {
+    if (x < s.x1 || x > s.x2) return;
+    var gap = s.top - bottom;                      // >0: surface below the object
+    if (gap >= -SNAP * CELL * 0.6 && gap <= SNAP * CELL + 0.01 && (best == null || s.top < best)) best = s.top;
+  });
+  if (best == null) return null;
+  return { dy: best - B - cy(p.r) };
+}
 function benchGap(level, it) { var items = sceneryCopy(level); return benchLanding(items, it, benchB(it)) - (cy(it.r) + (it.dy || 0) + benchB(it)); }
 
 function build(level, placed) {
   var s = { t: 0, bodies: [], segs: [], ropes: [], fans: [], scissors: [], gears: [], wires: [], batteries: [],
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
-    springs: [], pulleys: [], magnets: [], dominoes: [], seesaws: [], candles: [], bells: [], kins: [],
+    springs: [], pulleys: [], magnets: [], dominoes: [], rigid: [], seesaws: [], candles: [], bells: [], kins: [],
     goal: level.goal, jam: false, level: level };
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
   // proto7: no invisible left, right or top walls; loose objects that fully leave those edges are lost (see loseOffBoard)
   var items = sceneryCopy(level).concat(placedCopy(placed, -1));
   settleBench(items, !!arguments[2]);
-  var maxFall = 0; items.forEach(function (o) { if (o.fallD > maxFall) maxFall = o.fallD; });
-  s.settle = maxFall > 0 ? Math.ceil(Math.sqrt(2 * maxFall / G) * 60) + 8 : 0; s.settleDone = 0;
+  s.settle = 0; s.settleDone = 0; s.fallers = [];   // no settle phase: unsupported bench parts fall in the same physics ticks as everything else
   var ids = {}, ropes = [];
   items.forEach(function (it) {
     var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
+    CAP_MOVER = it.fallD > 0 && (it.part || it.t) !== 'candle' ? { it: it, left: it.fallD, v: 0, objs: [], segs: [] } : null;
+    if (CAP_MOVER) s.fallers.push(CAP_MOVER);
     switch (t) {
       case 'seg': addSeg(s, it.a[0], it.a[1], it.b[0], it.b[1], { hw: it.glass ? 3 : SHELF_HW, glass: it.glass, kind: it.glass ? 'glass' : 'shelf', e: it.glass ? 0.3 : 0.5 }); break;
       case 'block': addBox(s, it.x, it.y, it.w, it.h, 'block'); s.blocks = (s.blocks || []).concat([it]); break;
@@ -438,7 +492,7 @@ function build(level, placed) {
           addSeg(s, bx + sd * (hO + 2), by - G2.yTop, bx + sd * (hO + 0.5), by - 8 * G2.k, { hw: 2, kind: 'basket', e: 0.2 });
         });
         addSeg(s, bx - hO - 0.5, by - G2.floor, bx + hO + 0.5, by - G2.floor, { hw: 2, kind: 'basket', e: 0.1, fric: 0.05 });
-        s.baskets.push({ x: bx, y: by, g: G2, hitAt: -1, winAt: -1, fixed: it.fixed, fallD: it.fallD || 0 }); break;
+        s.baskets.push({ x: bx, y: by, g: G2, hitAt: -1, winAt: -1, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
       }
       case 'star': s.stars.push({ x: x, y: y }); break;
       case 'curve': {
@@ -460,27 +514,29 @@ function build(level, placed) {
       }
       case 'plank': {
         var e = plankEnds(x, y, it.rot || 0);
-        s.planks.push({ x: x, y: y, rot: it.rot || 0, fixed: it.fixed, seg: addSeg(s, e[0], e[1], e[2], e[3], { hw: 6, kind: 'plank', e: 0.55 }) });
+        s.planks.push({ x: x, y: y, rot: it.rot || 0, fixed: it.fixed, seg: addSeg(s, e[0], e[1], e[2], e[3], { hw: 7, kind: 'plank', e: 0.55 }) });
         break;
       }
       case 'bouncy': case 'bowling': case 'balloon': {
         var p = BODY[t], b = { kind: t, x: x, y: y, vx: 0, vy: 0, r: p.r, mass: p.mass, e: p.e, grav: p.grav, drag: p.drag, ang: 0, alive: true, fixed: it.fixed };
-        s.bodies.push(b); if (it.id) ids[it.id] = b; break;
+        b.ref = it.id || it.ref; s.bodies.push(b); if (b.ref) ids[b.ref] = b; break;
       }
       case 'fan': {
         var d = FAN_DIRS[(it.rot || 0) % 2];
-        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 2, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0 });
+        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 2, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         addBox(s, x - 14, y - 14, 28, 28, 'fan'); break;
       }
-      case 'battery': s.batteries.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
+      case 'battery': s.batteries.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
+      case 'tie':   // a placed rope from a balloon to a wall spot, a pulley plate (side -1/1) or another loose body
+        ropes.push({ to: it.from, plat: it.side ? it.to : null, side: it.side, toAnchor: it.side ? null : it.to, anchor: it.anchor, tieId: it.ref, maxLen: TIE_MAX }); break;
       case 'wire': s.wires.push({ from: it.from, to: it.to, a: null, b: null, powered: false, fixed: it.fixed }); break;
       case 'gear': s.gears.push({ c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); break;
-      case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
+      case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
       case 'belt': {
         var yy = cy(it.r), sg = addSeg(s, it.c1 * CELL + 6, yy, (it.c2 + 1) * CELL - 6, yy, { hw: 8, kind: 'belt', e: 0.1 });
         s.belts.push({ c1: it.c1, c2: it.c2, r: it.r, drive: it.drive, seg: sg, dir: 0, ang: 0 }); break;
       }
-      case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0 }); break;
+      case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
       case 'rope': ropes.push(it); break;
       case 'hang': {   // free play: a bowling ball on a rope from the top of the cell
         var hb = { kind: 'bowling', x: x, y: it.r * CELL + 3 + HANG_L, vx: 0, vy: 0, r: BODY.bowling.r, mass: BODY.bowling.mass, e: BODY.bowling.e, grav: 1, drag: 0, ang: 0, alive: true, fixed: it.fixed };
@@ -489,7 +545,7 @@ function build(level, placed) {
       case 'spring': {
         var sa = SPRING_ANG[(it.rot || 0) % 3], snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
         var ssg = addSeg(s, ppx + sny * 14, ppy - snx * 14, ppx - sny * 14, ppy + snx * 14, { hw: 3, kind: 'springpad', e: 0.1 });
-        var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0 };
+        var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it };
         ssg.spring = sp0; s.springs.push(sp0);
         if (sa !== 0) {   // a tilted spring stands on a wooden wedge that rests on the surface
           var wsy = y + benchB(it), wxx = x - 18 * Math.sin(sa), wh = WEDGE_W * Math.tan(Math.abs(sa)), sgn = sa > 0 ? 1 : -1;
@@ -504,19 +560,18 @@ function build(level, placed) {
         addBox(s, x - 11, y - 12, 22, 24, 'magnet'); break;
       }
       case 'candle': {
-        s.candles.push({ c: it.c, r: it.r, x: x, y: y, fx: x, fy: y - 11, burn: 0, hot: false, fixed: it.fixed, fallD: it.fallD || 0 });
-        addSeg(s, x, y + 12, x, y - 4, { hw: 5, kind: 'candle', e: 0.3 });
-        addSeg(s, x - 12, y + 13, x + 12, y + 13, { hw: 3, kind: 'candle', e: 0.3 }); break;
+        var cnd = { c: it.c, r: it.r, x: x, y: y, fx: x, fy: y - 11, burn: 0, hot: false, fixed: it.fixed, fallD: 0, _it: it, lit: true, th: 0, smoke: 0, flick: 0, blow: 0 };
+        // dynamic candle: rigid box (dish 24 wide, candle + flame up to ~14 above the centre); it can be knocked over
+        if (it.pin) {   // wall-mounted (pinned) candle: static
+          addSeg(s, x, y + 12, x, y - 4, { hw: 5, kind: 'candle', e: 0.3 });
+          addSeg(s, x - 12, y + 13, x + 12, y + 13, { hw: 3, kind: 'candle', e: 0.3 });
+        } else { var crb = rbMake('candle', x, y + 1, 12, 15, RB.CANDLE_M); crb.candle = cnd; cnd.rb = crb; s.rigid.push(crb); }
+        s.candles.push(cnd); break;
       }
-      case 'bell': s.bells.push({ c: it.c, r: it.r, x: x, y: y, cx: x, cy: y + 4, ring: 0, rings: 0, ringAt: -1, fixed: it.fixed, fallD: it.fallD || 0 }); break;
-      case 'dominoes': {
-        var by0 = y - 6;
-        addSeg(s, x - 20, y - 3, x + 20, y - 3, { hw: 3, kind: 'dominobase', e: 0.3 });
-        for (var dk = -1; dk <= 1; dk++) {
-          var dm = { c: it.c, r: it.r, x: x + dk * DOM.SP, by: by0, st: 0, th: 0, w: 0, dir: 0, fixed: it.fixed, fall: -1 };
-          dm.k = { ax: dm.x, ay: by0, bx: dm.x, by: by0 - DOM.H, hw: DOM.T / 2, e: 0.1, md: 0.35, fric: 0.01, owner: dm };
-          dm.k.vf = domVel(dm); dm.k.pre = domPre; s.dominoes.push(dm); s.kins.push(dm.k);
-        }
+      case 'bell': s.bells.push({ c: it.c, r: it.r, x: x, y: y, cx: x, cy: y + 4, ring: 0, rings: 0, ringAt: -1, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
+      case 'dominoes': {   // one domino = a dynamic rigid box (rotation, restitution, friction); it stands on whatever is below
+        var rb = rbMake('domino', x, y - 6 - DOM.H / 2, DOM.T / 2, DOM.H / 2, RB.DOM_M);
+        rb.c = it.c; rb.r = it.r; rb.fixed = it.fixed; s.rigid.push(rb); s.dominoes.push(rb);
         break;
       }
       case 'seesaw': {
@@ -527,15 +582,29 @@ function build(level, placed) {
         seeGeom(ss); s.seesaws.push(ss); break;
       }
       case 'pulley': {
-        var pl = { c: it.c, r: it.r, x: x, y: y + 2, off: 0, pv: 0, fixed: it.fixed, load: [0, 0] };
+        var pl = { ref: it.ref || it.id, c: it.c, r: it.r, x: x, y: y + 2, off: 0, pv: 0, fixed: it.fixed, load: [0, 0] };
         var mkp = function (side) { var k = { ax: 0, ay: 0, bx: 0, by: 0, hw: 3, e: 0.05, md: 0, fric: 0.02, owner: pl, side: side, plate: true }; k.vf = function () { return [0, side * pl.pv]; }; s.kins.push(k); return k; };
         pl.kl = mkp(1); pl.kr = mkp(-1); pulGeom(pl); s.pulleys.push(pl); break;
       }
     }
   });
+  CAP_MOVER = null;
+  var allObjs = [].concat(s.batteries, s.fans, s.motors, s.springs, s.candles, s.bells, s.baskets, s.scissors);
+  s.fallers.forEach(function (f) { f.segs = s.segs.filter(function (g) { return g.mover === f; }); f.objs = allObjs.filter(function (o) { return o._it === f.it; }); });
   ropes.forEach(function (it) {
-    var b = it.direct ? it.to : ids[it.to], dx = b.x - it.anchor[0], dy = b.y - it.anchor[1];
-    s.ropes.push({ ax: it.anchor[0], ay: it.anchor[1], b: b, len: Math.sqrt(dx * dx + dy * dy), cut: false });
+    var b = it.direct ? it.to : ids[it.to];
+    if (!b) return;
+    var rp = { b: b, cut: false, plat: null, a2: null, tieId: it.tieId };
+    if (it.plat) {   // tied to a pulley platform: side -1 left, +1 right
+      var pl = s.pulleys.filter(function (q) { return q.ref === it.plat; })[0];
+      if (!pl) return; rp.plat = { pl: pl, side: it.side || -1 };
+    } else if (it.toAnchor && ids[it.toAnchor]) rp.a2 = ids[it.toAnchor];   // tied to another loose body
+    else if (it.anchor) { rp.ax = it.anchor[0]; rp.ay = it.anchor[1]; }
+    else return;
+    ropeAnchor(rp);
+    var dx = b.x - rp.ax, dy = b.y - rp.ay;
+    rp.len = it.len != null ? it.len : Math.sqrt(dx * dx + dy * dy);
+    s.ropes.push(rp);
   });
   var rowsD = {};
   s.dominoes.forEach(function (d) { (rowsD[d.r] = rowsD[d.r] || []).push(d); });
@@ -543,7 +612,7 @@ function build(level, placed) {
     var row = rowsD[rk].sort(function (a, b) { return a.x - b.x; });
     for (var q = 0; q + 1 < row.length; q++) if (row[q + 1].x - row[q].x <= DOM.SP + 1.5) { row[q].nxt = row[q + 1]; row[q + 1].prv = row[q]; }
   });
-  s.dominoes.forEach(domGeom);
+  // dominoes are rigid boxes: no kinematic geometry
   computePower(s);
   return s;
 }
@@ -610,7 +679,7 @@ function shapesOf(it) {
       break;
     }
     case 'belt': out.push(cap(it.c1 * CELL + 6, cy(it.r), (it.c2 + 1) * CELL - 6, cy(it.r), 8)); break;
-    case 'plank': { var e = plankEnds(x, y, rot); out.push(cap(e[0], e[1], e[2], e[3], 6)); break; }
+    case 'plank': { var e = plankEnds(x, y, rot); out.push(cap(e[0], e[1], e[2], e[3], 7)); break; }
     case 'curve': {
       var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8;
       for (var i = 0; i < n; i++) { var a0 = g.a0 + (g.a1 - g.a0) * i / n, a1 = g.a0 + (g.a1 - g.a0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
@@ -629,7 +698,7 @@ function shapesOf(it) {
     case 'bell': c2(0, 3, 0, 3, 13); break;
     case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
     case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
-    case 'pulley': c2(0, 2, 0, 2, 13); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
+    case 'pulley': c2(0, 3, 0, 3, 18.5); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
   }
   return out;
 }
@@ -638,10 +707,28 @@ function shapesOverlap(A, B) {
   for (var i = 0; i < A.length; i++) for (var j = 0; j < B.length; j++) if (capDist(A[i], B[j]) < A[i].r + B[j].r - OVERLAP_TOL) return true;
   return false;
 }
+// axis-aligned bounds of a part's visible shape (world px)
+function footprint(p) {
+  var sh = shapesOf(p), x = p.c != null ? cx(p.c) + (p.dx || 0) : 0, y = p.r != null ? cy(p.r) + (p.dy || 0) : 0;
+  if (!sh.length) return { x0: x - 6, y0: y - 6, x1: x + 6, y1: y + 6 };
+  var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  sh.forEach(function (c) { x0 = Math.min(x0, c.ax - c.r, c.bx - c.r); x1 = Math.max(x1, c.ax + c.r, c.bx + c.r); y0 = Math.min(y0, c.ay - c.r, c.by - c.r); y1 = Math.max(y1, c.ay + c.r, c.by + c.r); });
+  return { x0: x0, y0: y0, x1: x1, y1: y1 };
+}
+// nearest SNAP-grid position (in cells) for a part, then pushed in just enough that its footprint stays on the board
+function clampToBoard(p) {
+  var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy, dx: p.dx };
+  var fb = footprint(q), ex = [0, 0];
+  if (fb.x0 < 0) ex[0] = -fb.x0; else if (fb.x1 > W) ex[0] = W - fb.x1;
+  if (fb.y0 < 0) ex[1] = -fb.y0; else if (fb.y1 > H) ex[1] = H - fb.y1;
+  return { c: q.c + ex[0] / CELL, r: q.r + ex[1] / CELL };
+}
 /* Can a part go here? It must be on the board and its shape must not overlap any scenery or other placed part. */
 function placeProblem(level, placed, p, skip) {
   if (PARTS[p.part] && PARTS[p.part].link) return null;
-  if (p.c < -0.01 || p.r < -0.01 || p.c > COLS - 1 + 0.01 || p.r > ROWS - 1 + 0.01) return 'out of grid';
+  if (p.c == null || p.r == null) return 'out of grid';
+  var fb = footprint(p);   // clamp on the rotated visible footprint, so a piece can sit flush with the board edge
+  if (fb.x0 < -2.5 || fb.y0 < -2.5 || fb.x1 > W + 2.5 || fb.y1 > H + 2.5) return 'out of grid';
   var mine = shapesOf(p);
   var sc = level.scenery;
   for (var i = 0; i < sc.length; i++) if (shapesOverlap(mine, shapesOf(sc[i]))) return 'overlaps scenery ' + (sc[i].part || sc[i].t);
@@ -663,7 +750,10 @@ function collideSeg(s, b, sg) {
   if (sg.spring && vn < -25 && nx * sg.spring.nx + ny * sg.spring.ny > 0.3) {   // spring pad: launch along the pad's direction
     var sp1 = sg.spring, V = b.kind === 'balloon' ? 330 : b.mass >= 3 ? SPRING_VH : SPRING_V, tgx = -sp1.ny, tgy = sp1.nx, vtg = b.vx * tgx + b.vy * tgy;
     b.x += nx * (R - d); b.y += ny * (R - d);
-    b.vx = sp1.nx * V + tgx * vtg * 0.25; b.vy = sp1.ny * V + tgy * vtg * 0.25; sp1.comp = 12; b.contact = false;
+    // the spring never adds energy: the rebound along its axis is the incoming speed times a restitution below 1 (capped at the old launch speed)
+    var vin = -vn, eS = b.kind === 'balloon' ? SPRING_E_LIGHT : b.mass >= 3 ? SPRING_E_HEAVY : SPRING_E_LIGHT;
+    var vout = Math.min(V, eS * vin); if (vin < SPRING_MIN_IN) vout = 0;   // gentle touches just rest on the pad
+    b.vx = sp1.nx * vout + tgx * vtg * 0.25; b.vy = sp1.ny * vout + tgy * vtg * 0.25; sp1.comp = 12; b.contact = false;
     s.events.push({ type: 'spring', x: sp1.x, y: sp1.y }); return;
   }
   b.x += nx * (R - d); b.y += ny * (R - d);
@@ -726,11 +816,41 @@ function substep(s) {
     b.contact = false;
   }
   for (i = 0; i < s.ropes.length; i++) {
-    var rp = s.ropes[i]; if (rp.cut || !rp.b.alive) continue; b = rp.b;
+    var rp = s.ropes[i]; if (rp.cut || !rp.b.alive || (rp.a2 && !rp.a2.alive)) { rp.taut = false; continue; } b = rp.b;
+    ropeAnchor(rp);
     var rdx = b.x - rp.ax, rdy = b.y - rp.ay, rd = Math.sqrt(rdx * rdx + rdy * rdy);
+    rp.taut = rd >= rp.len - 1.0;   // ~1 px slack tolerance for drawing / tests
     if (rd > rp.len) {
-      var nx = rdx / rd, ny = rdy / rd; b.x = rp.ax + nx * rp.len; b.y = rp.ay + ny * rp.len;
-      var vr = b.vx * nx + b.vy * ny; if (vr > 0) { b.vx -= vr * nx; b.vy -= vr * ny; }
+      var nx = rdx / rd, ny = rdy / rd;
+      if (rp.a2) {   // two loose bodies: share the correction by inverse mass
+        var ia = 1 / b.mass, ib = 1 / rp.a2.mass, ex = (rd - rp.len) / (ia + ib);
+        b.x -= nx * ex * ia; b.y -= ny * ex * ia; rp.a2.x += nx * ex * ib; rp.a2.y += ny * ex * ib;
+        var vr2 = ((b.vx - rp.a2.vx) * nx + (b.vy - rp.a2.vy) * ny);
+        if (vr2 > 0) { var jj = vr2 / (ia + ib); b.vx -= jj * ia * nx; b.vy -= jj * ia * ny; rp.a2.vx += jj * ib * nx; rp.a2.vy += jj * ib * ny; }
+      } else {
+        if (rp.plat) {
+          // one-sided distance constraint between the body and the pulley system (generalised coordinate: off).
+          // The anchor moves vertically by -side * d(off); the pulley's inertia is the total mass it carries (pl.M).
+          var pl2 = rp.plat.pl, sg2 = -rp.plat.side, Mp = pl2.M || 2 * PUL.MP, im = 1 / b.mass, ga = sg2 * ny, K = im + ga * ga / Mp;
+          var ex2 = rd - rp.len, lam = ex2 / K;
+          b.x -= nx * lam * im; b.y -= ny * lam * im;
+          var lim2 = pulleyLimits(pl2), no = pl2.off + lam * ga / Mp;
+          if (no > lim2[1]) no = lim2[1]; if (no < lim2[0]) no = lim2[0];
+          if (no !== pl2.off) { pl2.off = no; pulGeom(pl2); ropeAnchor(rp); }
+          var dxr = b.x - rp.ax, dyr = b.y - rp.ay, dr2 = Math.sqrt(dxr * dxr + dyr * dyr);   // re-seat the body if the platform hit a stop
+          if (dr2 > rp.len) { b.x = rp.ax + dxr / dr2 * rp.len; b.y = rp.ay + dyr / dr2 * rp.len; }
+          var atStop = (pl2.off <= lim2[0] + 1e-6 && ga < 0) || (pl2.off >= lim2[1] - 1e-6 && ga > 0);   // only blocked if the pull drives it into the stop
+          var vrel = b.vx * nx + b.vy * ny - (sg2 * pl2.pv) * ny;          // separation speed along the rope
+          if (vrel > 0) {
+            var Ke = atStop ? im : K, jn = vrel / Ke;
+            b.vx -= jn * im * nx; b.vy -= jn * im * ny;
+            if (!atStop) pl2.pv += jn * ga / Mp;
+          }
+        } else {
+          b.x = rp.ax + nx * rp.len; b.y = rp.ay + ny * rp.len;
+          var vr = b.vx * nx + b.vy * ny; if (vr > 0) { b.vx -= vr * nx; b.vy -= vr * ny; }
+        }
+      }
       b.vx *= 0.998; b.vy *= 0.998;
     }
   }
@@ -753,6 +873,18 @@ function substep(s) {
       if (vn2 < -90) s.events.push({ type: 'clack' });
     }
   }
+  // a balloon touching a sharp blade edge or tip of the scissors pops (handles and rounded parts do not)
+  for (i = 0; i < s.scissors.length; i++) {
+    var scb = s.scissors[i], sdir = scb.dir || 1;
+    for (j = 0; j < bs.length; j++) {
+      b = bs[j]; if (b.kind !== 'balloon' || !b.alive) continue;
+      var popped = false;
+      SCIS_BLADES.forEach(function (bl) {
+        if (segDist(b.x, b.y, scb.x + sdir * bl[0], scb.y + bl[1], scb.x + sdir * bl[2], scb.y + bl[3]) < b.r + 1.5) popped = true;
+      });
+      if (popped) popBalloon(s, b);
+    }
+  }
   for (i = 0; i < s.scissors.length; i++) {
     var sc2 = s.scissors[i]; if (sc2.fired) continue;
     var cpx = sc2.x, cpy = sc2.y, sd = sc2.dir || 1;   // origin = blade gap
@@ -773,7 +905,9 @@ function substep(s) {
       break;
     }
   }
+  stepRigid(s);
 }
+
 
 function checkGoal(s) {
   if (s.won) return;
@@ -818,8 +952,25 @@ function isGoalObject(s, b) {
   if (g.who === 'ball') return b.kind !== 'balloon';
   return g.who === b.kind;
 }
+/* Unsupported bench parts (spring, battery, bucket, fan...) fall under the same gravity, from the first tick of the run. */
+function stepFallers(s) {
+  if (!s.fallers) return;
+  s.fallers.forEach(function (f) {
+    if (f.left <= 0) return;
+    f.v += G / 60; var d = Math.min(f.left, f.v / 60); f.left -= d;
+    f.segs.forEach(function (g) { g.ay += d; g.by += d; });
+    f.objs.forEach(function (o) { o.y += d; if (o.wedge) o.wedge.y += d; if (o.cy != null && o.cx != null) o.cy += d;  });
+  });
+}
+function extinguish(s, cd) { if (!cd.lit) return; cd.lit = false; cd.smoke = 50; s.events.push({ type: 'smoke', x: cd.fx, y: cd.fy }); }
+// pop a balloon: it is removed, and any rope tied to it or from it is released so whatever it held falls
+function popBalloon(s, b) {
+  if (!b.alive) return;
+  b.alive = false; b.poppedAt = s.t; s.events.push({ type: 'pop', x: b.x, y: b.y });
+  s.ropes.forEach(function (rp) { if (rp.b === b || rp.a2 === b) { rp.cut = true; rp.cutAt = { x: b.x, y: b.y }; rp.taut = false; } });
+}
 function step(s) {
-  if (s.settleDone < s.settle) { s.settleDone++; return; }   // bench parts without a shelf drop first; everything else waits
+  stepFallers(s);
   for (var i = 0; i < SUBSTEPS; i++) substep(s);
   s.t++;
   var spin = 1 / 60;
@@ -831,7 +982,28 @@ function step(s) {
   s.springs.forEach(function (c) { if (c.comp > 0) c.comp--; });
   s.bells.forEach(function (c) { if (c.ring > 0) c.ring--; });
   s.candles.forEach(function (cd) {
+    var rb = cd.rb;
+    if (rb) {   // follow the rigid body; flame sits 11 above the centre along the candle's axis
+      cd.x = rb.x; cd.y = rb.y - 1; cd.th = rb.th;
+      var cs = Math.cos(rb.th), sn = Math.sin(rb.th);
+      cd.fx = rb.x - (-12) * sn; cd.fy = rb.y + (-12) * cs;
+      var tilt = Math.abs(Math.atan2(Math.sin(rb.th), Math.cos(rb.th)));
+      if (cd.lit && (tilt > 0.9 || !rb.alive)) extinguish(s, cd);
+    }
+    // fan airflow at the flame
+    if (cd.lit) {
+      var strength = 0, dir = 0;
+      s.fans.forEach(function (f) {
+        if (!f.powered) return;
+        var rx = cd.fx - f.x, ry = cd.fy - f.y, along = rx * f.dx + ry * f.dy, perp = Math.abs(-rx * f.dy + ry * f.dx);
+        if (along > 10 && along < FAN_RANGE && perp < FAN_HALF + 6) { var st = 1 - 0.6 * along / FAN_RANGE; if (st > strength) { strength = st; dir = f.dx; } }
+      });
+      if (strength > 0) { cd.flick = dir; cd.blow += strength / 60; if (strength > 0.55 && cd.blow > 0.7) extinguish(s, cd); }
+      else { cd.flick = 0; cd.blow = Math.max(0, cd.blow - 1 / 60); }
+    }
+    if (cd.smoke > 0) cd.smoke--;
     var near = false;
+    if (!cd.lit) { cd.hot = false; return; }
     s.ropes.forEach(function (rp) {
       if (rp.cut || !rp.b.alive) return;
       if (segDist(cd.fx, cd.fy, rp.ax, rp.ay, rp.b.x, rp.b.y) < 9) {
@@ -843,7 +1015,7 @@ function step(s) {
     s.bodies.forEach(function (b) {
       if (b.kind !== 'balloon' || !b.alive) return;
       var ddx = b.x - cd.fx, ddy = b.y - cd.fy;
-      if (ddx * ddx + ddy * ddy < (b.r + 4) * (b.r + 4)) { b.alive = false; b.poppedAt = s.t; s.events.push({ type: 'pop', x: b.x, y: b.y }); }
+      if (ddx * ddx + ddy * ddy < (b.r + 4) * (b.r + 4)) popBalloon(s, b);
     });
   });
   s.bodies.forEach(function (b) { if (b.kind !== 'balloon' && b.contact) b.ang += b.vx / b.r * spin; });
@@ -875,6 +1047,11 @@ function validPlacement(level, placed) {
     if (counts[p.part] > (level.tray[p.part] || 0)) return 'too many ' + p.part;
     if (PARTS[p.part] && PARTS[p.part].link) {
       var ta = refs[p.from], tb = refs[p.to];
+      if (p.part === 'tie') {
+        if (ta !== 'balloon') return 'a rope must start at a balloon';
+        if (!p.anchor && !tb) return 'rope end missing';
+        continue;
+      }
       if (!ta || !tb) return 'wire end missing';
       if (!((ta === 'battery') !== (tb === 'battery')) || !/^(battery|fan|motor)$/.test(ta) || !/^(battery|fan|motor)$/.test(tb)) return 'wire must join a battery to a fan or motor';
       continue;
@@ -909,9 +1086,201 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { TIE_MAX: TIE_MAX, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, cx: cx, cy: cy, key: key };
+/* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
+var RB = { DOM_M: 0.3, CANDLE_M: 0.9, E_DOM: 0.12, E_CANDLE: 0.05, FRIC: 0.45, SLEEP_V: 6, SLEEP_W: 0.25 };
+function rbInertia(m, hw, hh) { return m * (4 * hw * hw + 4 * hh * hh) / 12; }
+function rbMake(kind, x, y, hw, hh, mass) {
+  return { kind: kind, x: x, y: y, th: 0, vx: 0, vy: 0, w: 0, hw: hw, hh: hh, m: mass, im: 1 / mass, I: rbInertia(mass, hw, hh), iI: 1 / rbInertia(mass, hw, hh),
+    e: kind === 'candle' ? RB.E_CANDLE : RB.E_DOM, fr: RB.FRIC, asleep: false, still: 0, alive: true };
+}
+function rbCorners(b) {
+  var c = Math.cos(b.th), s = Math.sin(b.th), out = [];
+  [[-b.hw, -b.hh], [b.hw, -b.hh], [b.hw, b.hh], [-b.hw, b.hh]].forEach(function (p) { out.push([b.x + p[0] * c - p[1] * s, b.y + p[0] * s + p[1] * c]); });
+  return out;
+}
+function rbVelAt(b, px, py) { var rx = px - b.x, ry = py - b.y; return [b.vx - b.w * ry, b.vy + b.w * rx]; }
+// contacts: {px, py, nx, ny, pen} normal points from the other shape toward the box (direction to push the box)
+function rbApply(b, ct, other, e, fr) {
+  // other: null = static, or another rigid box, or a ball {im, vx, vy, noRot}
+  var rx = ct.px - b.x, ry = ct.py - b.y, rn = rx * ct.ny - ry * ct.nx;
+  var io = other ? other.im : 0, ioI = other && other.iI ? other.iI : 0, rox = 0, roy = 0, ron = 0;
+  if (other && other.iI) { rox = ct.px - other.x; roy = ct.py - other.y; ron = rox * ct.ny - roy * ct.nx; }
+  var km = b.im + b.iI * rn * rn + io + ioI * ron * ron;
+  var vb = rbVelAt(b, ct.px, ct.py), vo = [0, 0];
+  if (other) vo = other.iI ? rbVelAt(other, ct.px, ct.py) : [other.vx, other.vy];
+  var rvx = vb[0] - vo[0], rvy = vb[1] - vo[1], vn = rvx * ct.nx + rvy * ct.ny;
+  if (vn < 0) {
+    var ee = -vn > 30 ? e : 0;
+    var j = -(1 + ee) * vn / km;
+    b.vx += j * ct.nx * b.im; b.vy += j * ct.ny * b.im; b.w += j * rn * b.iI;
+    if (other) { other.vx -= j * ct.nx * io; other.vy -= j * ct.ny * io; if (other.iI) other.w -= j * ron * ioI; }
+    // friction
+    var tx = -ct.ny, ty = ct.nx, rt = rx * ty - ry * tx, rot = other && other.iI ? rox * ty - roy * tx : 0;
+    var kt = b.im + b.iI * rt * rt + io + ioI * rot * rot;
+    vb = rbVelAt(b, ct.px, ct.py); vo = other ? (other.iI ? rbVelAt(other, ct.px, ct.py) : [other.vx, other.vy]) : [0, 0];
+    var vt = (vb[0] - vo[0]) * tx + (vb[1] - vo[1]) * ty;
+    var jt = -vt / kt, mx = fr * j; if (jt > mx) jt = mx; if (jt < -mx) jt = -mx;
+    b.vx += jt * tx * b.im; b.vy += jt * ty * b.im; b.w += jt * rt * b.iI;
+    if (other) { other.vx -= jt * tx * io; other.vy -= jt * ty * io; if (other.iI) other.w -= jt * rot * ioI; }
+  }
+  // positional correction
+  var corr = Math.max(ct.pen - 0.05, 0) * 0.6, kc = b.im + io;
+  if (kc > 0 && corr > 0) {
+    b.x += ct.nx * corr * b.im / kc; b.y += ct.ny * corr * b.im / kc;
+    if (other) { other.x -= ct.nx * corr * io / kc; other.y -= ct.ny * corr * io / kc; }
+  }
+}
+function closestOnSeg(px, py, ax, ay, bx, by) {
+  var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy, t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t; return [ax + t * dx, ay + t * dy];
+}
+// box vs static capsule (segment + radius hw)
+function rbSegContacts(b, sg) {
+  var out = [], cs = rbCorners(b), i;
+  for (i = 0; i < 4; i++) {
+    var q = closestOnSeg(cs[i][0], cs[i][1], sg.ax, sg.ay, sg.bx, sg.by);
+    var dx = cs[i][0] - q[0], dy = cs[i][1] - q[1], d = Math.hypot(dx, dy);
+    if (d < sg.hw) {
+      var nx, ny; if (d < 1e-6) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
+      out.push({ px: cs[i][0], py: cs[i][1], nx: nx, ny: ny, pen: sg.hw - d });
+    }
+  }
+  // segment endpoints inside the box (expanded by hw): circle vs OBB
+  [[sg.ax, sg.ay], [sg.bx, sg.by]].forEach(function (p) {
+    var c = Math.cos(b.th), s = Math.sin(b.th), lx = (p[0] - b.x) * c + (p[1] - b.y) * s, ly = -(p[0] - b.x) * s + (p[1] - b.y) * c;
+    var qx = Math.max(-b.hw, Math.min(b.hw, lx)), qy = Math.max(-b.hh, Math.min(b.hh, ly));
+    var dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy);
+    if (d >= sg.hw) return;
+    var nx, ny, pen;
+    if (d > 1e-6) { nx = -dx / d; ny = -dy / d; pen = sg.hw - d; }
+    else { // endpoint inside box: push out along least penetration axis
+      var ox = b.hw - Math.abs(lx), oy = b.hh - Math.abs(ly);
+      if (ox < oy) { nx = lx > 0 ? 1 : -1; ny = 0; pen = ox + sg.hw; } else { nx = 0; ny = ly > 0 ? 1 : -1; pen = oy + sg.hw; }
+    }
+    // normal in local -> world; normal points from segment toward box = opposite of from box to endpoint
+    var wx = nx * c - ny * s, wy = nx * s + ny * c;
+    var cpx = b.x + qx * c - qy * s, cpy = b.y + qx * s + qy * c;
+    out.push({ px: cpx, py: cpy, nx: wx, ny: wy, pen: pen });
+  });
+  return out;
+}
+function rbCircleContacts(b, o) {
+  var c = Math.cos(b.th), s = Math.sin(b.th), lx = (o.x - b.x) * c + (o.y - b.y) * s, ly = -(o.x - b.x) * s + (o.y - b.y) * c;
+  var qx = Math.max(-b.hw, Math.min(b.hw, lx)), qy = Math.max(-b.hh, Math.min(b.hh, ly));
+  var dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy), nx, ny, pen;
+  if (d >= o.r) return [];
+  if (d > 1e-6) { nx = -dx / d; ny = -dy / d; pen = o.r - d; }
+  else { var ox = b.hw - Math.abs(lx), oy = b.hh - Math.abs(ly); if (ox < oy) { nx = lx > 0 ? 1 : -1; ny = 0; pen = ox + o.r; } else { nx = 0; ny = ly > 0 ? 1 : -1; pen = oy + o.r; } }
+  var wx = nx * c - ny * s, wy = nx * s + ny * c;
+  return [{ px: b.x + qx * c - qy * s, py: b.y + qx * s + qy * c, nx: wx, ny: wy, pen: pen }];
+}
+// OBB vs OBB via SAT, returns contacts with normal from B toward A
+function rbBoxContacts(A, B) {
+  var ca = Math.cos(A.th), sa = Math.sin(A.th), cb = Math.cos(B.th), sb = Math.sin(B.th);
+  var axes = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
+  var best = 1e9, bn = null;
+  for (var i = 0; i < 4; i++) {
+    var ax = axes[i][0], ay = axes[i][1];
+    var rA = A.hw * Math.abs(ax * ca + ay * sa) + A.hh * Math.abs(-ax * sa + ay * ca);
+    var rB = B.hw * Math.abs(ax * cb + ay * sb) + B.hh * Math.abs(-ax * sb + ay * cb);
+    var dx = A.x - B.x, dy = A.y - B.y, dist = dx * ax + dy * ay;
+    var o = rA + rB - Math.abs(dist);
+    if (o <= 0) return [];
+    if (o < best) { best = o; var sgn = dist < 0 ? -1 : 1; bn = [ax * sgn, ay * sgn]; }
+  }
+  // contact points: corners of each inside the other (approx) -> use all corners of both within penetration
+  var pts = [], all = rbCorners(A).map(function (p) { return [p, B]; }).concat(rbCorners(B).map(function (p) { return [p, A]; }));
+  all.forEach(function (pair) {
+    var p = pair[0], O = pair[1], c = Math.cos(O.th), s = Math.sin(O.th);
+    var lx = (p[0] - O.x) * c + (p[1] - O.y) * s, ly = -(p[0] - O.x) * s + (p[1] - O.y) * c;
+    if (lx >= -O.hw - 0.5 && lx <= O.hw + 0.5 && ly >= -O.hh - 0.5 && ly <= O.hh + 0.5) pts.push(p);
+  });
+  if (!pts.length) pts.push([(A.x + B.x) / 2, (A.y + B.y) / 2]);
+  return pts.map(function (p) { return { px: p[0], py: p[1], nx: bn[0], ny: bn[1], pen: best }; });
+}
+// ---- contact solver: accumulated sequential impulses, restitution from pre-solve approach speed ----
+function rbOtherVel(o, px, py) { if (!o) return [0, 0]; return o.iI ? rbVelAt(o, px, py) : [o.vx, o.vy]; }
+function rbApplyImp(b, o, px, py, ix, iy) {   // impulse (ix,iy) on b, opposite on o
+  b.vx += ix * b.im; b.vy += iy * b.im; b.w += ((px - b.x) * iy - (py - b.y) * ix) * b.iI;
+  if (o) { o.vx -= ix * o.im; o.vy -= iy * o.im; if (o.iI) o.w -= ((px - o.x) * iy - (py - o.y) * ix) * o.iI; }
+}
+function rbKM(b, o, px, py, nx, ny) {
+  var rn = (px - b.x) * ny - (py - b.y) * nx, k = b.im + b.iI * rn * rn;
+  if (o) { k += o.im; if (o.iI) { var ro = (px - o.x) * ny - (py - o.y) * nx; k += o.iI * ro * ro; } }
+  return k;
+}
+function rbSolve(list, iters) {
+  var i, c;
+  for (i = 0; i < list.length; i++) {
+    c = list[i]; var vb = rbVelAt(c.b, c.px, c.py), vo = rbOtherVel(c.o, c.px, c.py);
+    var vn = (vb[0] - vo[0]) * c.nx + (vb[1] - vo[1]) * c.ny;
+    c.bias = vn < -40 ? c.e * -vn : 0; c.jn = 0; c.jt = 0; c.tx = -c.ny; c.ty = c.nx;
+  }
+  for (var it = 0; it < iters; it++) for (i = 0; i < list.length; i++) {
+    c = list[i];
+    vb = rbVelAt(c.b, c.px, c.py); vo = rbOtherVel(c.o, c.px, c.py);
+    vn = (vb[0] - vo[0]) * c.nx + (vb[1] - vo[1]) * c.ny;
+    var dj = -(vn + c.bias) / rbKM(c.b, c.o, c.px, c.py, c.nx, c.ny), old = c.jn;
+    c.jn = Math.max(old + dj, 0); dj = c.jn - old;
+    rbApplyImp(c.b, c.o, c.px, c.py, dj * c.nx, dj * c.ny);
+  }
+  for (it = 0; it < iters; it++) for (i = 0; i < list.length; i++) {
+    c = list[i];
+    vb = rbVelAt(c.b, c.px, c.py); vo = rbOtherVel(c.o, c.px, c.py);
+    var vt = (vb[0] - vo[0]) * c.tx + (vb[1] - vo[1]) * c.ty;
+    var djt = -vt / rbKM(c.b, c.o, c.px, c.py, c.tx, c.ty), oldt = c.jt, mx = c.fr * c.jn;
+    c.jt = Math.max(-mx, Math.min(mx, oldt + djt)); djt = c.jt - oldt;
+    rbApplyImp(c.b, c.o, c.px, c.py, djt * c.tx, djt * c.ty);
+  }
+  for (i = 0; i < list.length; i++) {
+    c = list[i];
+    var corr = Math.max(c.pen - 0.02, 0) * 0.4, kc = c.b.im + (c.o ? c.o.im : 0);
+    if (corr > 0 && kc > 0) {
+      c.b.x += c.nx * corr * c.b.im / kc; c.b.y += c.ny * corr * c.b.im / kc;
+      if (c.o) { c.o.x -= c.nx * corr * c.o.im / kc; c.o.y -= c.ny * corr * c.o.im / kc; }
+    }
+  }
+  for (i = 0; i < list.length; i++) { c = list[i]; if (c.o && c.o.src) { c.o.src.vx = c.o.vx; c.o.src.vy = c.o.vy; c.o.src.x = c.o.x; c.o.src.y = c.o.y; } }
+}
+function stepRigid(s) {
+  var R = s.rigid; if (!R || !R.length) return;
+  var i, j, b;
+  for (i = 0; i < R.length; i++) {
+    b = R[i]; if (!b.alive) continue;
+    b.vy += G * DT; b.x += b.vx * DT; b.y += b.vy * DT; b.th += b.w * DT;
+  }
+  var list = [];
+  function add(b, o, cts, e, fr) { cts.forEach(function (ct) { ct.b = b; ct.o = o; ct.e = e; ct.fr = fr; list.push(ct); }); }
+  for (i = 0; i < R.length; i++) {
+    b = R[i]; if (!b.alive) continue;
+    for (j = 0; j < s.segs.length; j++) {
+      var sg = s.segs[j]; if (sg.broken || sg.kind === 'dominobase') continue;
+      add(b, null, rbSegContacts(b, sg), Math.min(b.e, sg.e), Math.max(b.fr, sg.fric || 0.3));
+    }
+    for (j = 0; j < s.kins.length; j++) {
+      var kk = s.kins[j];
+      add(b, null, rbSegContacts(b, kk), b.e, b.fr);
+    }
+    for (j = 0; j < s.bodies.length; j++) {
+      var o = s.bodies[j]; if (!o.alive) continue;
+      if (b.kind === 'candle' && o.kind === 'balloon') continue;   // balloons drift through a candle so they can reach the flame
+      add(b, { im: 1 / o.mass, vx: o.vx, vy: o.vy, x: o.x, y: o.y, src: o }, rbCircleContacts(b, o), Math.min(b.e + 0.05, o.e), 0.3);
+    }
+  }
+  for (i = 0; i < R.length; i++) for (j = i + 1; j < R.length; j++) {
+    var A = R[i], B = R[j]; if (!A.alive || !B.alive) continue;
+    add(A, B, rbBoxContacts(A, B), Math.min(A.e, B.e), RB.FRIC);
+  }
+  rbSolve(list, 8);
+  for (i = 0; i < R.length; i++) {
+    b = R[i]; if (!b.alive) continue;
+    if (b.x + 40 < 0 || b.x - 40 > W || b.y - 40 > H + 200) b.alive = false;
+  }
+}
+
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ===== LEVELS (grid is 7 x 11 cells of 40px; c = column, r = row) ===== */
@@ -964,17 +1333,17 @@ RG.LEVELS = [
   goal: { kind: 'basket', who: 'ball' },
   tray: { fan: 1, wire: 1 },
   scenery: [
-    { t: 'seg', a: [40, 128], b: [150, 128] },
-    { part: 'bouncy', c: 1, r: 2, dy: 10 },
+    { t: 'seg', a: [62, 128], b: [150, 128] },
+    { part: 'bouncy', c: 1, r: 2, dx: 8, dy: 10 },
     { part: 'battery', c: 0, r: 7, id: 'bat' },
     { t: 'block', x: 0, y: 311, w: 60, h: 12 },
-    { t: 'block', x: 0, y: 137, w: 36, h: 9 },
+    { t: 'block', x: 0, y: 137, w: 62, h: 9 },
     { t: 'block', x: 176, y: 236, w: 14, h: 204 },
     { t: 'basket', c: 6, r: 10, ball: 'bouncy' },
     { t: 'block', x: 262, y: 150, w: 18, h: 100 }
   ],
-  snap: [{ parts: ['fan'], cells: [[0, 2]] }],
-  solution: [{ part: 'fan', c: 0, r: 2, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }]
+  snap: [{ parts: ['fan'], cells: [[0.5, 2]] }],
+  solution: [{ part: 'fan', c: 0.5, r: 2, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }]
 },
 {
   name: 'Gear Up', chapter: 2, teaches: 'gear',
@@ -1229,7 +1598,7 @@ function showSelect() {
   frow.appendChild(fb);
 }
 function cpP(p) {   // stored copy of a placed part (wires are links: from/to refs, no cell)
-  if (p.from != null) return { part: p.part, from: p.from, to: p.to, id: p.id };
+  if (p.from != null) { var w = { part: p.part, from: p.from, to: p.to, id: p.id }; if (p.side) w.side = p.side; if (p.anchor) w.anchor = p.anchor; return w; }
   var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; if (p.id) q.id = p.id; return q;
 }
 function loadPlaced(list) { return (list || []).filter(function (p) { return p.from != null || p.c != null; }).map(cpP); }
@@ -1258,7 +1627,7 @@ function loadLevel(i) {
 function refresh() {
   if (!drag) {
     placed.forEach(function (p) { if (!p.id && p.from == null) p.id = newId(); });
-    placed = placed.filter(function (p) { return p.from == null || (refOk(p.from) && refOk(p.to)); });   // a wire goes when either end goes
+    placed = placed.filter(function (p) { return p.from == null || (refOk(p.from) && (p.anchor || refOk(p.to))); });   // a wire or rope goes when either end goes
   }
   preview = RG.build(level, placed, true); dotCache = null;
   save.layouts[cur] = placed; persist();
@@ -1270,8 +1639,9 @@ function counts() { var c = {}; for (var k in level.tray) c[k] = level.tray[k]; 
 function buildTray() {
   var tr = $('tray'); tr.innerHTML = ''; var c = counts();
   var keys = Object.keys(level.tray), nav = function (dir, txt) {
-    var d = document.createElement('div'); d.className = 'chip nav'; d.innerHTML = '<div class="arrow">' + txt + '</div><div class="pg">' + (trayPage + 1) + '/4</div>';
-    d.addEventListener('pointerdown', function (e) { e.preventDefault(); trayPage = (trayPage + dir + 4) % 4; SFX.pick(); buildTray(); }); return d;
+    var NP = Math.ceil(RG.FREE_ORDER.length / 5);
+    var d = document.createElement('div'); d.className = 'chip nav'; d.innerHTML = '<div class="arrow">' + txt + '</div><div class="pg">' + (trayPage + 1) + '/' + NP + '</div>';
+    d.addEventListener('pointerdown', function (e) { e.preventDefault(); trayPage = (trayPage + dir + NP) % NP; SFX.pick(); buildTray(); }); return d;
   };
   if (level.free) { keys = RG.FREE_ORDER.slice(trayPage * 5, trayPage * 5 + 5); tr.appendChild(nav(-1, '◀')); }
   keys.forEach(function (k) {
@@ -1312,13 +1682,14 @@ function iconSpecial(c, k) {
   var sp;
   if (k === 'curve') { c.save(); c.translate(28, 20); c.scale(0.42, 0.42); drawCurve(c, 0, 0, 0); c.restore(); return true; }
   if (k === 'seesaw') { drawArt(c, 'seesawBase', 24, 31, { scale: 0.72 }); drawArt(c, 'seesawBoard', 24, 25, { scale: 0.56, ang: -0.28 }); return true; }
-  if (k === 'dominoes') { for (var i = -1; i <= 1; i++) drawArt(c, 'domino', 24 + i * 11, 24, { scale: 1.2, ang: i === 1 ? 0.5 : i === 0 ? 0.12 : 0 }); return true; }
+  if (k === 'dominoes') { drawArt(c, 'domino', 24, 24, { scale: 1.2 }); return true; }
   if (k === 'pulley') { drawArt(c, 'pulley', 24, 28, { scale: 0.95 }); return true; }
   if (k === 'bucket') { drawArt(c, 'basket', 24, 44, { scale: 0.5 }); return true; }
   if (k === 'bell') { drawArt(c, 'bell', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
+  if (k === 'tie') { drawArt(c, kindKey('balloon'), 31, 15, { scale: 0.72 }); drawRope(c, 30, 26, 17, 44, 3.4); return true; }
   if (k === 'hang') { drawRope(c, 24, 3, 24, 22, 3.4); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
   return false;
 }
@@ -1331,12 +1702,30 @@ var trayPress = null;   // pointer down on a tray chip, not yet moved
 var hover = null;       // mouse position over the board (ghost for a selected tool)
 var dotCache = null;    // free snap points for the selected tool
 function clearSel() { sel = null; hideSelButtons(); }
-function clearTool() { tool = null; wireFrom = null; }
+function clearTool() { tool = null; wireFrom = null; tieFrom = null; }
 function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone -> bench parts sit on a surface just below, or hover (air)
   var sn = RG.snapCell(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1), out = { c: sn.c, r: sn.r, dy: 0, air: false };
   if (RG.isBench(part)) {
     var bs = RG.benchSnap(level, placed, { part: part, c: sn.c, r: sn.r, rot: rot || 0 }, -1, false); out = { c: bs.c, r: bs.r, dy: bs.dy, air: !!bs.air };
   }
+  if (RG.isBall && RG.isBall(part)) {   // a ball dropped close above a surface rests on it (platform, plank, floor)
+    var rs = RG.restSnap(level, placed, { part: part, c: out.c, r: out.r, rot: rot || 0 }); if (rs) out.dy = rs.dy;
+  }
+  if (part === 'dominoes') {   // upright on the surface below; near another domino, default gap of ~0.6 of its height to the side
+    var rd = RG.restSnap(level, placed, { part: part, c: out.c, r: out.r, rot: 0 }); if (rd) out.dy = rd.dy;
+    var gap = RG.DOM.H * 0.6 + RG.DOM.T, bestD = null, bd = 1e9;
+    placed.forEach(function (q) {
+      if (q.part !== 'dominoes') return;
+      var qx = RG.cx(q.c), qy = RG.cy(q.r) + (q.dy || 0);
+      [-1, 1].forEach(function (sd) {
+        var tx = qx + sd * gap, d = Math.abs(RG.cx(out.c) - tx) + Math.abs(RG.cy(out.r) + (out.dy || 0) - qy);
+        if (d < 16 && d < bd) { bd = d; bestD = { c: (tx - RG.CELL / 2) / RG.CELL, dy: q.dy }; }
+      });
+    });
+    if (bestD) { out.c = bestD.c; if (bestD.dy != null) out.dy = bestD.dy; }
+  }
+  out.ac = out.c; out.ar = out.r;   // where the player aimed, before the edge clamp (rotating re-clamps from here)
+  var cb = RG.clampToBoard({ part: part, c: out.c, r: out.r, rot: rot || 0, dy: out.dy }); out.c = cb.c; out.r = cb.r;
   return out;
 }
 function canPlace(p, skip) { return !RG.placeProblem(level, placed, { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }, skip == null ? -1 : skip); }
@@ -1347,7 +1736,11 @@ function wireEnds(s, w) {   // cable end points: battery top terminal -> the pow
   var dvy = s.fans.indexOf(dv) >= 0 ? dv.y + 14 : dv.y + 4;
   return [bt.x + 9, bt.y - 10, dv.x, dvy];
 }
-function cablePts(e) { var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, d = Math.hypot(e[2] - e[0], e[3] - e[1]); return [e[0], e[1], mx, my + Math.min(34, 8 + d * 0.22), e[2], e[3]]; }
+function cablePts(e) {   // gentle sag: the control point drops below the straight line (a hanging cable), a little sideways for near-vertical runs
+  var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, d = Math.hypot(e[2] - e[0], e[3] - e[1]);
+  var sag = Math.min(40, 10 + d * 0.16), horiz = Math.abs(e[2] - e[0]) / (d || 1);   // horiz: 1 = level run, 0 = vertical run
+  return [e[0], e[1], mx + (1 - horiz) * sag * 0.45, my + sag * (0.55 + 0.45 * horiz), e[2], e[3]];
+}
 function qAt(q, t) { var u = 1 - t; return [u * u * q[0] + 2 * u * t * q[2] + t * t * q[4], u * u * q[1] + 2 * u * t * q[3] + t * t * q[5]]; }
 function placedAt(x, y) {   // the placed part under a point: nearest shape within a few px; then wires (along the cable)
   var best = -1, bd = 5, P = ptCap(x, y);
@@ -1358,10 +1751,54 @@ function placedAt(x, y) {   // the placed part under a point: nearest shape with
   if (best >= 0 || !preview) return best;
   var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length; bd = 9;
   placed.forEach(function (p, i) {
-    if (p.from == null) return; var w = preview.wires[wi++]; var e = w && wireEnds(preview, w); if (!e) return;
+    if (p.part !== 'wire') return; var w = preview.wires[wi++]; var e = w && wireEnds(preview, w); if (!e) return;
     var q = cablePts(e); for (var t = 0; t <= 1.001; t += 0.05) { var pt = qAt(q, t), d = Math.hypot(pt[0] - x, pt[1] - y); if (d < bd) { bd = d; best = i; } }
   });
+  bd = 7; preview.ropes.forEach(function (rp) {   // a tied rope: along its line
+    if (!rp.tieId) return; var e = ropeEnd(rp), d = segD(x, y, rp.ax, rp.ay, e[0], e[1]);
+    if (d < bd) { bd = d; best = placed.findIndex(function (p) { return p.id === rp.tieId; }); }
+  });
   return best;
+}
+function ropeEnd(rp) { return [rp.b.x, rp.b.y + (rp.b.kind === 'balloon' ? 18 : 0)]; }
+function segD(x, y, ax, ay, bx, by) { var dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); }
+// Rope tool: tap a balloon, then a wall spot (anchor), a pulley plate or a ball / another balloon
+var tieFrom = null;
+function tieTarget(x, y) {
+  if (!preview) return null; var best = null, bd = 1e9;
+  preview.bodies.forEach(function (b) { var d = Math.hypot(b.x - x, b.y - y); if (b.ref && d < b.r + 6 && d < bd) { bd = d; best = { kind: b.kind, ref: b.ref, x: b.x, y: b.y }; } });
+  if (best) return best;
+  preview.pulleys.forEach(function (pl) {
+    [-1, 1].forEach(function (sd) {
+      var px = pl.x + sd * RG.PUL.X, py = sd < 0 ? pl.yl : pl.yr;
+      if (Math.abs(x - px) < RG.PUL.HW + 4 && Math.abs(y - py) < 10) best = { kind: 'plate', ref: pl.ref, side: sd, x: px, y: py - 3 };
+    });
+  });
+  return best;
+}
+function tieTap(b) {
+  var t = tieTarget(b.x, b.y);
+  if (!tieFrom) { if (t && t.kind === 'balloon') { tieFrom = t; SFX.pick(); } else SFX.bad(); refresh(); return; }
+  var bal = tieFrom; tieFrom = null;
+  var old = placed.findIndex(function (p) { return p.part === 'tie' && p.from === bal.ref; });
+  if (t && t.ref === bal.ref) { if (old >= 0) { placed.splice(old, 1); SFX.remove(); } refresh(); return; }   // tap the balloon twice: untie it
+  var tx = t ? t.x : b.x, ty = t ? t.y : b.y;
+  if (Math.hypot(tx - bal.x, ty - bal.y - 18) > RG.TIE_MAX) { SFX.bad(); refresh(); return; }   // too far for the rope
+  var tie = { part: 'tie', from: bal.ref, id: newId() };
+  if (!t) tie.anchor = [Math.round(b.x), Math.round(b.y)];
+  else { tie.to = t.ref; if (t.side) tie.side = t.side; }
+  if (old >= 0) placed.splice(old, 1);   // one rope per balloon
+  placed.push(tie); SFX.place();
+  if (counts()[tool.part] <= 0) tool = null;
+  refresh();
+}
+function tieToolHints(s) {
+  var ring = function (x, y, r, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); ctx.restore(); };
+  s.bodies.forEach(function (b) { if (b.kind === 'balloon' && b.ref) ring(b.x, b.y, b.r + 5, tieFrom && tieFrom.ref === b.ref ? 'rgba(255,214,90,0.95)' : 'rgba(255,236,170,0.55)'); });
+  if (tieFrom && hover) { var hb = toBoard({ clientX: hover.x, clientY: hover.y }); ctx.save(); ctx.globalAlpha = 0.6; drawRope(ctx, tieFrom.x, tieFrom.y + 18, hb.x, hb.y, 3.4); ctx.restore(); }
+  ctx.save(); ctx.fillStyle = 'rgba(20,14,6,0.72)'; rr(ctx, RG.W / 2 - 100, 4, 200, 17, 8); ctx.fill();
+  ctx.fillStyle = '#ffe9b0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(tieFrom ? 'Now tap the wall, a pulley plate or a ball' : 'Rope: tap a balloon to tie it', RG.W / 2, 15.5); ctx.restore();
 }
 function elecAt(x, y) {   // battery / fan / motor under a point (scenery or placed)
   if (!preview) return null; var best = null, bd = 26;
@@ -1383,13 +1820,16 @@ function wireTap(b) {
   refresh();
 }
 function selectPlaced(i) { clearTool(); sel = i; SFX.pick(); refresh(); }
-function rotateSelected() {
+function rotateSelected() {   // turn to the next angle that fits (skips angles that would hit something)
   if (sel == null || !placed[sel]) return;
-  var p = placed[sel], n = RG.PARTS[p.part].rots, old = { rot: p.rot, c: p.c, r: p.r, dy: p.dy };
-  if (n > 1) {
-    p.rot = ((p.rot || 0) + 1) % n; if (RG.isBench(p.part)) { var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; }
-    if (!canPlace(p, sel)) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; SFX.bad(); } else SFX.rotate();   // turning it would hit something
+  var p = placed[sel], n = RG.PARTS[p.part].rots, old = { rot: p.rot, c: p.c, r: p.r, dy: p.dy }, ok = false;
+  for (var k = 1; k < n && !ok; k++) {
+    p.rot = ((old.rot || 0) + k) % n; p.c = old.c; p.r = old.r; p.dy = old.dy;
+    if (RG.isBench(p.part)) { var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; }
+    else if (p.ac != null) { var cb = RG.clampToBoard({ part: p.part, c: p.ac, r: p.ar, rot: p.rot, dy: p.dy }); p.c = cb.c; p.r = cb.r; }   // re-clamp the aimed spot for the new footprint
+    ok = canPlace(p, sel);
   }
+  if (!ok) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; if (n > 1) SFX.bad(); } else SFX.rotate();
   refresh();
 }
 function trashSelected() {
@@ -1398,8 +1838,12 @@ function trashSelected() {
 }
 function hideSelButtons() { ['selRot', 'selTrash'].forEach(function (id) { var b = $(id); if (b) b.style.display = 'none'; }); }
 function selPos(p) {   // world centre of a placed part (a wire: middle of its cable)
+  if (p.part === 'tie') {
+    var rp = preview && preview.ropes.filter(function (q) { return q.tieId === p.id; })[0]; if (!rp) return { x: RG.W / 2, y: RG.H / 2 };
+    var e = ropeEnd(rp); return { x: (rp.ax + e[0]) / 2, y: (rp.ay + e[1]) / 2 };
+  }
   if (p.from != null) {
-    var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length, at = null; placed.forEach(function (q) { if (q.from != null) { if (q === p) at = wi; wi++; } });
+    var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length, at = null; placed.forEach(function (q) { if (q.part === 'wire') { if (q === p) at = wi; wi++; } });
     var w = preview && preview.wires[at], e = w && wireEnds(preview, w); if (!e) return { x: RG.W / 2, y: RG.H / 2 };
     var pt = qAt(cablePts(e), 0.5); return { x: pt[0], y: pt[1] };
   }
@@ -1446,7 +1890,7 @@ function lift(e) { return e.pointerType === 'touch' ? 46 : 0; }
 // nearest grid point in RG.SNAP steps (half cells when SNAP = 0.5); a part's c/r is its centre in cell units
 function cellAt(x, y) {
   var c = RG.snapV((x - RG.CELL / 2) / RG.CELL), r = RG.snapV((y - RG.CELL / 2) / RG.CELL);
-  return { c: Math.max(0, Math.min(RG.COLS - 1, c)), r: Math.max(0, Math.min(RG.ROWS - 1, r)) };
+  return { c: c, r: r };   // board-edge limits are checked on the part's rotated footprint (RG.placeProblem / clampToBoard)
 }
 function startDrag(e, d) {
   drag = d; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; drag.lift = lift(e); drag.px = e.clientX; drag.py = e.clientY;
@@ -1463,7 +1907,7 @@ function moveDrag(e) {
   var b = toBoard({ clientX: e.clientX, clientY: e.clientY - drag.lift });
   drag.cell = b.inside ? cellAt(b.x, b.y) : null;
   drag.dy = 0; drag.air = false;
-  if (drag.cell) { var sq = snapFor(drag.part, drag.cell.c, drag.cell.r, drag.rot); drag.cell = { c: sq.c, r: sq.r }; drag.dy = sq.dy; drag.air = sq.air; }
+  if (drag.cell) { var sq = snapFor(drag.part, drag.cell.c, drag.cell.r, drag.rot); drag.cell = { c: sq.c, r: sq.r, ac: sq.ac, ar: sq.ar }; drag.dy = sq.dy; drag.air = sq.air; }
   drag.ok = drag.cell ? canPlace({ part: drag.part, c: drag.cell.c, r: drag.cell.r, rot: drag.rot, dy: drag.dy }) : false;
   ghost.style.display = 'block';
   ghost.style.left = (e.clientX - 80) + 'px'; ghost.style.top = (e.clientY - drag.lift - 80) + 'px';
@@ -1479,7 +1923,7 @@ function endDrag(e) {
     if (d.from != null && d.from >= 0) selectPlaced(d.from); else refresh();
     return;
   }
-  if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : undefined, id: d.id || newId() }); SFX.place(); }
+  if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, ac: d.cell.ac, ar: d.cell.ar, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : ((RG.isBall(d.part) || d.part === 'dominoes') && d.dy ? d.dy : undefined), id: d.id || newId() }); SFX.place(); }
   else if (d.from === -1) SFX.remove();
   refresh();
 }
@@ -1487,14 +1931,14 @@ board.addEventListener('pointerdown', function (e) {
   audio();
   if (mode !== 'build') return;
   var b = toBoard(e), c = cellAt(b.x, b.y);
-  if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; refresh(); return; } wireTap(b); return; }
+  if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; tieFrom = null; refresh(); return; } if (tool.part === 'tie') tieTap(b); else wireTap(b); return; }
   var i = placedAt(b.x, b.y);
   if (tool) {   // tap-to-place
     e.preventDefault(); clearSel();
     if (i >= 0 || !b.inside) { tool = null; refresh(); return; }   // tapped a part: just cancel the tool
     var q = snapFor(tool.part, c.c, c.r, tool.rot);
     if (!canPlace({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: q.dy })) { tool = null; refresh(); return; }
-    placed.push({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: RG.isBench(tool.part) ? q.dy : undefined, id: newId() }); SFX.place();
+    placed.push({ part: tool.part, c: q.c, r: q.r, ac: q.ac, ar: q.ar, rot: tool.rot, dy: RG.isBench(tool.part) ? q.dy : ((RG.isBall(tool.part) || tool.part === 'dominoes') && q.dy ? q.dy : undefined), id: newId() }); SFX.place();
     if (counts()[tool.part] <= 0) tool = null;   // selection stays while the tray still has this part (always in Free Play)
     refresh(); return;
   }
@@ -1520,7 +1964,7 @@ window.addEventListener('pointerup', function (e) {
   if (tp.dragging) return;   // it became a drag; endDrag handles the drop
   // tap on a tray chip: select that tool (tap again to deselect)
   clearSel();
-  wireFrom = null;
+  wireFrom = null; tieFrom = null;
   if (tool && tool.part === tp.part) tool = null; else tool = { part: tp.part, rot: 0 };
   refresh();
 });
@@ -1638,7 +2082,7 @@ function drawNewPart(c, k, x, y, rot) {
   if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAG_ANG[rot % 4] }); return true; }
   if (k === 'seesaw') { drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, {}); return true; }
   if (k === 'pulley') { drawPulleyAt(c, x, y + 2, 0); return true; }
-  if (k === 'dominoes') { domBase(c, x, y); for (var i = -1; i <= 1; i++) drawArt(c, 'domino', x + i * RG.DOM.SP, y - 6 - 14, {}); return true; }
+  if (k === 'dominoes') { drawArt(c, 'domino', x, y - 6 - 14, {}); return true; }
   if (k === 'candle') { drawArt(c, 'candle', x, y, {}); return true; }
   if (k === 'bell') { drawArt(c, 'bell', x, y, {}); return true; }
   if (k === 'bucket') { drawArt(c, 'basket', x, y + 18, { scale: RG.bGeom('bowling').k }); return true; }
@@ -1652,52 +2096,30 @@ function domBase(c, x, y) {
 }
 function drawPulleyAt(c, x, y, off) {
   var P = RG.PUL, yl = y + P.mid + off, yr = y + P.mid - off;
-  [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt, i) {
-    drawRope(c, x + (i ? 11 : -11), y, pt[0], pt[1] - 3, 3.2);
+  [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt, i) {   // ropes leave the wheel's sides and hang straight down to the platforms
+    drawRope(c, x + (i ? P.R : -P.R), y + 3, pt[0], pt[1] - 3, 3.2);
   });
-  drawArt(c, 'pulley', x, y, {});
+  drawArt(c, 'pulley', x, y, { scale: P.S });
+  // wheel spin in step with the rope: marks on the wheel turn by off / wheel radius
+  c.save(); c.translate(x, y + 3.2); c.rotate(off / P.R);
+  c.strokeStyle = 'rgba(60,35,10,0.55)'; c.lineWidth = 1.3;
+  for (var k = 0; k < 4; k++) { var a = k * Math.PI / 2; c.beginPath(); c.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); c.stroke(); }
+  c.restore();
   [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt) {
     c.save(); shadowOn(c); rr(c, pt[0] - P.HW, pt[1] - 3, P.HW * 2, 6, 2.5); c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c);
     c.strokeStyle = THEME.brass; c.lineWidth = 1.8; rr(c, pt[0] - P.HW, pt[1] - 3, P.HW * 2, 6, 2.5); c.stroke(); c.restore();
     brassBolt(c, pt[0], pt[1] - 3, 2.2);
   });
 }
-function brassFill(c, x0, y0, x1, y1) { var g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#f4dc94'); g.addColorStop(0.35, '#d0a84e'); g.addColorStop(0.7, '#9a7228'); g.addColorStop(1, '#5f4514'); return g; }
-/* Asymmetric side view: motor housing + wooden foot on the BACK (left), thin blade cage edge-on at the FRONT (right), so it clearly blows right.
-   rot 1 mirrors it (blows left). */
+/* The original front-view fan art (sprite). rot 0 blows right; rot 1 is the same drawing mirrored horizontally (blows left).
+   The base stays level. No direction arrow: the faint air lines while running show the direction. */
 function drawFan(c, o) {
-  var flip = (o.rot || 0) % 2 === 1, spin = o.powered ? (o.spin || 0) : 0;
-  c.save(); c.translate(o.x, o.y); if (flip) c.scale(-1, 1);
-  c.lineJoin = 'round'; c.lineWidth = 1.2; c.strokeStyle = '#2e1c08';
-  // wooden foot under the back (motor) side
-  shadowOn(c); rr(c, -23, 29, 25, 8, 2); c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c); c.stroke();
-  c.strokeStyle = 'rgba(255,225,170,0.35)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-21, 30.6); c.lineTo(-1, 30.6); c.stroke();
-  c.strokeStyle = '#2e1c08'; c.lineWidth = 1.2;
-  // neck from the foot up to the motor
-  rr(c, -15.5, 18, 6, 12, 1.5); c.fillStyle = brassFill(c, -16, 0, -9, 0); c.fill(); c.stroke();
-  // motor housing: horizontal drum on the back, with cooling ribs
-  rr(c, -24, -7, 24, 26, 9); c.fillStyle = brassFill(c, 0, -7, 0, 19); c.fill(); c.stroke();
-  c.save(); rr(c, -24, -7, 24, 26, 9); c.clip();
-  c.strokeStyle = 'rgba(60,38,8,0.5)'; c.lineWidth = 1;
-  for (var i = 0; i < 4; i++) { var rx = -20 + i * 4.6; c.beginPath(); c.moveTo(rx, -6); c.lineTo(rx, 18); c.stroke(); }
-  c.strokeStyle = 'rgba(255,245,205,0.45)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-19, -4.5); c.lineTo(-4, -4.5); c.stroke();
-  c.restore();
-  // shaft to the cage
-  rr(c, 0, 2.5, 6, 6, 1); c.fillStyle = '#8a6522'; c.fill(); c.stroke();
-  // blade cage seen edge-on: a narrow ellipse-ish lens at the front
-  var ex = 9, ey = 3, rw = 4.6, rh = 19;
-  shadowOn(c); c.beginPath(); c.ellipse(ex, ey, rw, rh, 0, 0, 6.2832); c.fillStyle = 'rgba(200,160,70,0.28)'; c.fill(); shadowOff(c);
-  c.save(); c.beginPath(); c.ellipse(ex, ey, rw - 0.8, rh - 1.2, 0, 0, 6.2832); c.clip();
-  c.fillStyle = o.powered ? 'rgba(255,225,140,0.55)' : 'rgba(180,140,60,0.35)'; c.fillRect(ex - rw, ey - rh, rw * 2, rh * 2);
-  for (var b = 0; b < 3; b++) {   // blades as moving slanted streaks
-    var ph = ((spin * 0.6 + b / 3) % 1) * 2 - 1, by = ey + ph * rh;
-    c.fillStyle = 'rgba(120,80,20,0.55)'; c.beginPath(); c.ellipse(ex, by, rw, 2.4, 0.5, 0, 6.2832); c.fill();
+  var flip = (o.rot || 0) % 2 === 1;
+  if (flip) { c.save(); c.translate(o.x, o.y); c.scale(-1, 1); drawArt(c, 'fan', 0, 0, {}); c.restore(); } else drawArt(c, 'fan', o.x, o.y, {});
+  if (o.powered) { // spinning blade blur over the cage
+    c.save(); c.translate(o.x, o.y - 6); c.globalAlpha = 0.35; c.strokeStyle = 'rgba(255,230,150,0.9)'; c.lineWidth = 3; c.lineCap = 'round';
+    for (var i = 0; i < 4; i++) { var a = (o.spin || 0) + i * 1.5708; c.beginPath(); c.arc(0, 0, 10, a, a + 0.9); c.stroke(); } c.restore();
   }
-  c.restore();
-  c.strokeStyle = '#3a2508'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(ex, ey, rw, rh, 0, 0, 6.2832); c.stroke();
-  c.strokeStyle = '#e7c36a'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(ex, ey, rw - 0.5, rh - 0.6, 0, 0, 6.2832); c.stroke();
-  steelScrew(c, -23.5, 6, 1.8);   // back cap of the motor
-  c.restore();
 }
 function rivet(c, x, y, r) {
   var g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
@@ -1755,7 +2177,7 @@ function drawNails(c, s) {
     [g.a0, g.a1].forEach(function (a) { steelScrew(c, g.cx + rm * Math.cos(a), g.cy + rm * Math.sin(a), 2.8); });
   });
   s.gears.forEach(function (g) { steelScrew(c, g.x, g.y, 3.2); });
-  s.pulleys.forEach(function (p) { steelScrew(c, p.x - 1, p.y - 24.5, 2.8); });
+  s.pulleys.forEach(function (p) { steelScrew(c, p.x - 1.6, p.y - 24.5 * RG.PUL.S, 2.8); });
   s.magnets.forEach(function (m) {
     var rot = (m.rot || 0) % 4, ang = MAG_ANG[rot];
     if (rot % 2 === 0) {                     // upright (opening up or down): one screw through the crown of the arch
@@ -1769,12 +2191,7 @@ function drawNails(c, s) {
 function render() {
   if (!level) return;
   var s0 = mode === 'run' && sim ? sim : preview, shifted = [];
-  if (s0 && s0.settle > 0 && s0.settleDone < s0.settle) {   // bench parts without a shelf are still falling
-    var tau = s0.settleDone / 60;
-    benchLists(s0).forEach(function (l) { l.forEach(function (o) { if (o.fallD > 0) { var up = Math.max(0, o.fallD - 0.5 * 720 * tau * tau); shifted.push([o, up, o.wedge]); o.y -= up; if (o.wedge) o.wedge.y -= up; } }); });
-  }
   render0();
-  shifted.forEach(function (q) { q[0].y += q[1]; if (q[2]) q[2].y += q[1]; });
   if (s0) { var dp = window.devicePixelRatio || 1; ctx.setTransform(scale * dp, 0, 0, scale * dp, 0, 0); drawNails(ctx, s0); }
 }
 function render0() {
@@ -1885,7 +2302,7 @@ function render0() {
   drawNewParts(ctx, s);
   s.fans.forEach(function (f) {
     if (f.powered && mode === 'run') {   // 3 faint wavy air lines in front of the cage, drifting out in the blow direction
-      var dir = f.dx >= 0 ? 1 : -1, x0 = f.x + dir * 16;
+      var dir = f.dx >= 0 ? 1 : -1, x0 = f.x + dir * 24;
       ctx.save(); ctx.strokeStyle = TH.name === 'parchment' ? 'rgba(43,85,163,' : 'rgba(255,255,255,'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
       for (var i = -1; i <= 1; i++) {
         var ph = ((nowT * 0.9 + (i + 1) / 3) % 1), xs = x0 + dir * ph * 10, ln = 20 + ph * 6, yy = f.y + 3 + i * 11 + Math.sin(nowT * 3 + i) * 1.2;
@@ -1900,7 +2317,7 @@ function render0() {
   });
   // wires: stretchy cables from a battery to the part it powers; they follow both ends
   s.wires.forEach(function (w) { var e = wireEnds(s, w); if (e) cableCurve(cablePts(e), w.powered && mode === 'run', w.powered); });
-  if (mode === 'build' && tool && RG.PARTS[tool.part].link) wireToolHints(s);
+  if (mode === 'build' && tool && RG.PARTS[tool.part].link) { if (tool.part === 'tie') tieToolHints(s); else wireToolHints(s); }
   s.planks.forEach(function (p) { drawPart(ctx, { part: 'plank', rot: p.rot, x: p.x, y: p.y }); });
   (s.curves || []).forEach(function (p) { drawCurve(ctx, p.x, p.y, p.rot); });
   // ropes
@@ -1908,10 +2325,11 @@ function render0() {
     if (!rp.b.alive) return;
     var ex = rp.b.x, ey = rp.b.y + (rp.b.kind === 'balloon' ? 18 : 0);
     ctx.save(); ctx.lineCap = 'round';
-    if (!rp.cut) drawRope(ctx, rp.ax, rp.ay, ex, ey);
+    var ay0 = rp.ay; if (rp.plat && ey > rp.ay) ay0 = rp.ay + 6;   // tied under a pulley plate: the rope leaves the plate's underside, not its top
+    if (!rp.cut) drawRope(ctx, rp.ax, ay0, ex, ey);
     else { var dx = rp.cutAt.x - rp.ax, dy = rp.cutAt.y - rp.ay; drawRope(ctx, rp.ax, rp.ay, rp.ax + dx * 0.85, rp.ay + dy * 0.85 + 4); }
     ctx.restore();
-    steelScrew(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3.5 : rp.ay > RG.H - 10 ? -3.5 : 0), 3.2);
+    if (!rp.plat && !rp.a2) steelScrew(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3.5 : rp.ay > RG.H - 10 ? -3.5 : 0), 3.2);   // wall anchor
   });
   s.scissors.forEach(function (sc) {
     drawScissorsH(ctx, sc.x, sc.y, sc.dir || 1, sc.fired);
@@ -1928,7 +2346,7 @@ function render0() {
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
     var inB = s.baskets.some(function (bk) { var h = bk.y - b.y; return Math.abs(b.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 14 && h > 0; });
-    drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' ? 0 : b.ang, noShadow: inB });
+    drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' ? 0 : b.ang, noShadow: inB, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
   });
   s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) drawBucketFront(ctx, s, bk); });
   s.baskets.forEach(function (bk) { bucketFx(ctx, s, bk); });
@@ -1940,13 +2358,7 @@ function render0() {
   }
 }
 function drawNewParts(c, s) {
-  var seen = {};
-  s.dominoes.forEach(function (d) { var k = d.c + ',' + d.r; if (!seen[k]) { seen[k] = 1; domBase(c, RG.cx(d.c), RG.cy(d.r)); } });
-  s.dominoes.forEach(function (d) {
-    var sn = Math.sin(d.th), cs = Math.cos(d.th), dr = d.st === 0 ? 0 : d.dir;
-    var fx = d.st === 0 ? d.x : d.fx, fy = d.st === 0 ? d.by : d.fy;
-    drawArt(c, 'domino', fx + dr * 14 * sn, fy - 14 * cs, { ang: dr * d.th });
-  });
+  s.dominoes.forEach(function (d) { if (d.alive) drawArt(c, 'domino', d.x, d.y, { ang: d.th }); });
   s.seesaws.forEach(function (q) { drawArt(c, 'seesawBase', q.x, q.y, {}); drawArt(c, 'seesawBoard', q.x, q.y, { ang: q.th }); });
   s.pulleys.forEach(function (p) { drawPulleyAt(c, p.x, p.y, p.off); });
   s.springs.forEach(function (sp) {
@@ -1975,7 +2387,24 @@ function drawNewParts(c, s) {
     }
   });
   s.candles.forEach(function (cd) {
-    drawArt(c, 'candle', cd.x, cd.y, {});
+    var th = cd.th || 0;
+    c.save(); c.translate(cd.x, cd.y); c.rotate(th);
+    if (cd.lit === false) { c.beginPath(); c.rect(-30, -8.6, 60, 40); c.clip(); }   // out: hide the flame painted at the top of the sprite
+    drawArt(c, 'candle', 0, 0, {});
+    c.restore();
+    if (cd.lit !== false && cd.flick) {   // flame leans downwind
+      c.save(); c.globalAlpha = 0.55; c.fillStyle = '#ffb02e'; c.beginPath();
+      c.ellipse(cd.fx + cd.flick * 3.2, cd.fy + 1.5, 3.4, 1.8, cd.flick * 0.5, 0, 6.2832); c.fill(); c.restore();
+    }
+    if (cd.smoke > 0) {   // small smoke puff rising from the wick
+      var k = 1 - cd.smoke / 50;
+      for (var q = 0; q < 3; q++) {
+        var kk = Math.max(0, k - q * 0.12);
+        c.save(); c.globalAlpha = 0.45 * (1 - kk); c.fillStyle = '#9a9a9a'; c.beginPath();
+        c.arc(cd.fx + Math.sin(kk * 9 + q) * 2.5 + q * 1.2, cd.fy - 2 - kk * 22 - q * 3, 2 + kk * 4 + q * 0.6, 0, 6.2832); c.fill(); c.restore();
+      }
+    }
+    if (cd.lit === false) return;
     var fl = 0.82 + 0.18 * Math.sin(s.t * 0.55 + cd.c), g = c.createRadialGradient(cd.fx, cd.fy, 1, cd.fx, cd.fy, 20 * fl + (cd.hot ? 6 : 0));
     g.addColorStop(0, 'rgba(255,214,110,' + (cd.hot ? 0.75 : 0.5) + ')'); g.addColorStop(1, 'rgba(255,170,60,0)');
     c.fillStyle = g; c.beginPath(); c.arc(cd.fx, cd.fy, 22, 0, 6.2832); c.fill();
@@ -2040,17 +2469,23 @@ function fallHint(c, x, y) {
   c.beginPath(); c.moveTo(x - 4, y + 33); c.lineTo(x + 4, y + 33); c.lineTo(x, y + 39); c.closePath(); c.fill(); c.restore();
 }
 // a stretchy rubber cable along a sagging curve, brass plugs at both ends
-function cableCurve(q, flow, on) {
-  function path(dy) { ctx.beginPath(); ctx.moveTo(q[0], q[1] + dy); ctx.quadraticCurveTo(q[2], q[3] + dy, q[4], q[5] + dy); }
+function cableCurve(q, flow, on) {   // thin dark rubber-insulated cable (~3 px) with a subtle highlight and small metal clips at the ends
+  function path(dx, dy) { ctx.beginPath(); ctx.moveTo(q[0] + dx, q[1] + dy); ctx.quadraticCurveTo(q[2] + dx, q[3] + dy, q[4] + dx, q[5] + dy); }
   ctx.save(); ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(0,0,0,0.30)'; ctx.lineWidth = 5; path(2); ctx.stroke();
-  ctx.strokeStyle = 'rgba(20,12,6,0.95)'; ctx.lineWidth = 4.6; path(0); ctx.stroke();
-  ctx.strokeStyle = on ? TH.cableOn : TH.cableOff; ctx.lineWidth = 3.2; path(0); ctx.stroke();
-  ctx.strokeStyle = on ? 'rgba(255,240,190,0.75)' : 'rgba(255,225,190,0.35)'; ctx.lineWidth = 0.9; path(-0.9); ctx.stroke();
-  if (flow) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 9]); ctx.lineDashOffset = -nowT * 36; path(0); ctx.stroke(); ctx.setLineDash([]); }
-  [[q[0], q[1]], [q[4], q[5]]].forEach(function (pt) {
-    var g = ctx.createRadialGradient(pt[0] - 1, pt[1] - 1, 0.5, pt[0], pt[1], 3.4); g.addColorStop(0, '#fff2c0'); g.addColorStop(0.5, '#d4a43a'); g.addColorStop(1, '#6e4f12');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.2, 0, 6.2832); ctx.fill(); ctx.strokeStyle = 'rgba(40,25,5,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 4; path(1, 1.6); ctx.stroke();
+  ctx.strokeStyle = '#0e0f12'; ctx.lineWidth = 3.6; path(0, 0); ctx.stroke();
+  ctx.strokeStyle = on ? '#3a3d45' : '#2b2d33'; ctx.lineWidth = 2.6; path(0, 0); ctx.stroke();
+  ctx.strokeStyle = 'rgba(190,196,205,0.38)'; ctx.lineWidth = 0.8; path(-0.6, -0.7); ctx.stroke();
+  if (flow) { ctx.strokeStyle = 'rgba(255,214,110,0.85)'; ctx.lineWidth = 1.2; ctx.setLineDash([2, 10]); ctx.lineDashOffset = -nowT * 36; path(0, 0); ctx.stroke(); ctx.setLineDash([]); }
+  // metal clips: small steel sleeves aligned with the cable direction at each end
+  [[0, 0.06], [1, 0.94]].forEach(function (e) {
+    var p0 = qAt(q, e[1]), pa = qAt(q, Math.max(0, e[1] - 0.04)), pb = qAt(q, Math.min(1, e[1] + 0.04));
+    var ang = Math.atan2(pb[1] - pa[1], pb[0] - pa[0]);
+    ctx.save(); ctx.translate(p0[0], p0[1]); ctx.rotate(ang);
+    var g = ctx.createLinearGradient(0, -2.6, 0, 2.6); g.addColorStop(0, '#f1f2f4'); g.addColorStop(0.45, '#a9adb4'); g.addColorStop(1, '#55595f');
+    ctx.fillStyle = g; rr(ctx, -3.2, -2.6, 6.4, 5.2, 1.4); ctx.fill();
+    ctx.strokeStyle = 'rgba(18,20,24,0.9)'; ctx.lineWidth = 0.8; rr(ctx, -3.2, -2.6, 6.4, 5.2, 1.4); ctx.stroke();
+    ctx.restore();
   });
   ctx.restore();
 }
