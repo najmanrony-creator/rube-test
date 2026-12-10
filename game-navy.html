@@ -14,7 +14,7 @@
 html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;color:#f6ecd2;touch-action:none;
  background:linear-gradient(rgba(20,10,2,.55),rgba(20,10,2,.65)),var(--wood) #3a2412;background-size:auto,300px}
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header{display:flex;align-items:center;gap:6px;padding:4px 6px 5px}
+header{display:flex;align-items:center;gap:6px;padding:3px 6px 3px}
 header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px;border-radius:10px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
 .plaque{flex:1;margin:0;text-align:center;font-size:15px;font-weight:800;letter-spacing:.3px;color:var(--ink);padding:5px 8px;border-radius:9px;line-height:1.1;
  background:var(--rv),linear-gradient(#f9efd6,#e8d5a8);background-repeat:no-repeat;background-size:8px 8px,8px 8px,8px 8px,8px 8px,auto;background-position:left 5px top 5px,right 5px top 5px,left 5px bottom 5px,right 5px bottom 5px,0 0;
@@ -36,10 +36,20 @@ header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px
 #board{display:block;border-radius:0;touch-action:none}
 #dock{padding:11px 6px 6px;background:linear-gradient(rgba(255,225,170,.18),rgba(0,0,0,.30)),var(--wood) #8a5428;background-size:auto,260px;
  box-shadow:0 -2px 0 #3d2210,0 -4px 0 var(--brass),0 -6px 10px rgba(0,0,0,.45),inset 0 2px 3px rgba(255,235,190,.4)}
-#dock.compact{padding-top:4px;padding-bottom:3px}
-#dock.compact #controls{padding-top:4px}
-#dock.compact #controls .btn{height:32px}
-#dock.compact .chip canvas{width:38px!important;height:38px!important}
+#dock.compact{padding:8px 6px 4px}
+#dock.compact #controls{padding:4px 0 0}
+#dock.compact #controls .btn{height:44px}
+#dock.compact .chip canvas{width:36px!important;height:36px!important}
+#dock.compact .chip{padding:3px 2px 2px}
+/* up to 5 tray parts: tray and Reset/Start share one row (more height for the board) */
+#dock.row{display:flex;align-items:center;gap:8px}
+#dock.row #tray{flex:1;min-width:0}
+#dock.row{gap:6px}
+#dock.row #controls .btn{flex:none;padding:0 8px;min-width:44px}
+#dock.row #controls{gap:5px}
+#dock.row .rl{display:none}
+#dock.row #reset{font-size:20px}
+#dock.row #tray{gap:3px}
 #tray{display:flex;gap:5px;justify-content:center;overflow:visible;padding:0;margin:0}
 .chip{flex:1 1 0;min-width:0;max-width:70px;border-radius:10px;display:flex;flex-direction:column;align-items:center;padding:4px 2px 3px;position:relative;touch-action:none;
  background:linear-gradient(rgba(0,0,0,.50),rgba(0,0,0,.32));box-shadow:inset 0 3px 6px rgba(0,0,0,.65),0 1px 0 rgba(255,225,170,.35);border:1.5px solid rgba(20,10,2,.6)}
@@ -102,7 +112,7 @@ header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px
   <header><button class="btn" id="back">☰</button><h1 class="plaque" id="title">Level</h1><button class="btn brass" id="help">?</button><button class="btn brass" id="sound">🔊</button></header>
   <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div></div></div>
   <div id="dock"><div id="tray"></div>
-  <div id="controls"><button class="btn" id="reset">↺ Reset</button><button class="btn go" id="start">▶ Start</button></div></div>
+  <div id="controls"><button class="btn" id="reset" aria-label="Reset">↺<span class="rl"> Reset</span></button><button class="btn go" id="start">▶ Start</button></div></div>
 </div>
 <div class="screen" id="select">
   <h2>⚙ Chain Reaction Workshop</h2>
@@ -126,10 +136,11 @@ var TEXTURES = {"wood":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
 (function (root) {
 'use strict';
 var CELL = 40, COLS = 7, ROWS = 11, W = COLS * CELL, H = ROWS * CELL;
-var TOP = -60;   // the visible board extends 60 px above the old top edge (empty sky): 280 x 500 world, ratio 0.56, filling the play area at 390x844
+var TOP = -60;   // the visible board extends above the old top edge (empty sky). Default 280 x 500; RG.setVH(h) makes it taller on tall screens (levels stay anchored to the bottom, only empty sky is added at the top)
 /* Placement grid: parts snap to multiples of SNAP cells (0.5 = half cells; 0.25 would give quarter cells).
    Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
 var SNAP = 0.5;
+var MINVH = 440;   // shortest view: the 11-row grid, no extra sky. Taller screens add sky at the top (RG.setVH).
 function snapV(v) { return Math.round(v / SNAP) * SNAP; }
 var SUBSTEPS = 4, DT = 1 / 60 / SUBSTEPS, G = 720;
 var FAN_FORCE = 560, FAN_RANGE = 130, FAN_HALF = 26;
@@ -983,7 +994,7 @@ function checkGoal(s) {
 function loseOffBoard(s) {
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
-    if (b.x + b.r < 0 || b.x - b.r > W || b.y + b.r < TOP) {
+    if (b.x + b.r < 0 || b.x - b.r > W || b.y + b.r < -60) {
       b.alive = false; b.lost = true; b.lostAt = s.t;
       s.events.push({ type: 'lost', kind: b.kind, x: b.x, y: b.y, goal: isGoalObject(s, b) });
     }
@@ -1124,7 +1135,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, cx: cx, cy: cy, key: key };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
@@ -1534,6 +1545,7 @@ try { var raw = localStorage.getItem(STORE); if (raw) { var p = JSON.parse(raw);
 function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) {} }
 
 var cur = 0, level = null, placed = [], mode = 'build', sim = null, preview = null, acc = 0, last = 0, frozen = false;
+var ox = 0;   // CSS px of paper margin on each side when a very short screen forces height-fit (the playable world stays centered)
 var drag = null, scale = 1, particles = [], runTime = 0, winShown = false, nowT = 0;
 var SCIS_ANG = -0.995, SCIS_ANG_SHUT = -0.812, trayPage = 0;
 var SCIS_H_ANG = 0.6420;   // rotates the diagonal sprite so the scissors lie horizontal, blades to the right
@@ -1596,10 +1608,17 @@ function resize() {
   var st = $('stage'), dock = $('dock');
   dock.classList.add('compact');
   var w = st.clientWidth, h = st.clientHeight;
-  scale = Math.min(w / RG.W, h / RG.VH);
-  board.style.width = RG.W * scale + 'px'; board.style.height = RG.VH * scale + 'px';
+  // Always full width: the world is 280 wide and as tall as the play area needs (min 500; levels are bottom-anchored, so the extra sky is added at the top).
+  // Only if the area is shorter than 280x500 (very short or wide screens) do we scale to the height and allow side strips.
+  var wantVH = Math.ceil(h / w * RG.W);   // world height that fills the width
+  RG.setVH(wantVH);
+  scale = wantVH >= RG.MINVH ? w / RG.W : h / RG.VH;   // width-fit (any overhang under 1 world unit is clipped at the very top) or, on short screens, height-fit
+  if (preview && level && mode !== 'run') preview = RG.build(level, placed, true);   // TOP changed: rebuild the preview with the new bounds
+  ox = Math.max(0, (w - RG.W * scale) / 2);   // on short screens the paper continues to both screen edges instead of showing wood strips
+  var cw = RG.W * scale + 2 * ox;
+  board.style.width = cw + 'px'; board.style.height = RG.VH * scale + 'px';
   var dpr = window.devicePixelRatio || 1;
-  board.width = Math.round(RG.W * scale * dpr); board.height = Math.round(RG.VH * scale * dpr);
+  board.width = Math.round(cw * dpr); board.height = Math.round(RG.VH * scale * dpr);
   ghost.width = ghost.height = Math.round(160 * dpr);
   ghost.style.width = ghost.style.height = '160px';
   render();
@@ -1682,6 +1701,7 @@ function refresh() {
 function counts() { var c = {}; for (var k in level.tray) c[k] = level.tray[k]; if (!level.free) { placed.forEach(function (p) { c[p.part]--; }); if (drag && drag.from != null) c[drag.part]--; } return c; }
 function buildTray() {
   var tr = $('tray'); tr.innerHTML = ''; var c = counts();
+  $('dock').classList.toggle('row', !level.free && Object.keys(level.tray).length <= 5);
   var keys = Object.keys(level.tray), nav = function (dir, txt) {
     var NP = Math.ceil(RG.FREE_ORDER.length / 5);
     var d = document.createElement('div'); d.className = 'chip nav'; d.innerHTML = '<div class="arrow">' + txt + '</div><div class="pg">' + (trayPage + 1) + '/' + NP + '</div>';
@@ -1856,7 +1876,7 @@ function layoutSelButtons() {
   if (!rb) return;
   if (sel == null || !placed[sel] || mode !== 'build') { hideSelButtons(); return; }
   var p = placed[sel], br = board.getBoundingClientRect();
-  var sp = selPos(p), px = br.left + sp.x * scale, py = br.top + (sp.y - RG.TOP) * scale;
+  var sp = selPos(p), px = br.left + ox + sp.x * scale, py = br.top + (sp.y - RG.TOP) * scale;
   var ext = partExtent(p) * scale, R = 23, gap = ext + R + 6;     // 46 px buttons
   var rots = RG.PARTS[p.part].rots > 1;
   var btns = rots ? [rb, tb] : [tb];
@@ -1881,7 +1901,7 @@ function layoutSelButtons() {
   });
 }
 /* ---------- input ---------- */
-function toBoard(e) { var r = board.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale + RG.TOP, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
+function toBoard(e) { var r = board.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top) / scale + RG.TOP, inside: e.clientX >= r.left + ox && e.clientX <= r.right - ox && e.clientY >= r.top && e.clientY <= r.bottom }; }
 function lift(e) { return e.pointerType === 'touch' ? 46 : 0; }
 // nearest grid point in RG.SNAP steps (half cells when SNAP = 0.5); a part's c/r is its centre in cell units
 function cellAt(x, y) {
@@ -2129,16 +2149,22 @@ function bg(c) {
   var TP = RG.TOP;
   if (im) c.drawImage(im, 0, TP, RG.W, RG.H - TP);   // the paper is stretched over the extra sky (about 14% taller), so there is no seam
   else { c.fillStyle = TH.page; c.fillRect(0, TP, RG.W, RG.H - TP); }
-  var x, y;
+  var x, y, bx = ox / scale, gx0 = -bx, gx1 = RG.W + bx;
+  if (bx > 0.01) {   // side margins: the paper mirrored, so there is no seam
+    c.save(); c.beginPath(); c.rect(-bx, TP, bx, RG.H - TP); c.rect(RG.W, TP, bx, RG.H - TP); c.clip();
+    if (im) { c.save(); c.scale(-1, 1); c.drawImage(im, 0, TP, RG.W, RG.H - TP); c.restore(); c.save(); c.translate(2 * RG.W, 0); c.scale(-1, 1); c.drawImage(im, 0, TP, RG.W, RG.H - TP); c.restore(); }
+    else { c.fillStyle = TH.page; c.fillRect(-bx, TP, gx1 - gx0, RG.H - TP); }
+    c.restore();
+  }
   if (TH.gridMinor && TH.gridMinor !== 'rgba(255,255,255,0.0)') { c.lineWidth = 0.5; c.strokeStyle = TH.gridMinor; c.beginPath();
-    for (x = 0; x <= RG.W; x += 10) { c.moveTo(x, RG.TOP); c.lineTo(x, RG.H); } for (y = RG.TOP; y <= RG.H; y += 10) { c.moveTo(0, y); c.lineTo(RG.W, y); } c.stroke(); }
+    for (x = Math.floor(gx0 / 10) * 10; x <= gx1; x += 10) { c.moveTo(x, RG.TOP); c.lineTo(x, RG.H); } for (y = RG.TOP; y <= RG.H; y += 10) { c.moveTo(gx0, y); c.lineTo(gx1, y); } c.stroke(); }
   c.lineWidth = 1; c.strokeStyle = TH.grid; c.beginPath();
-  for (x = 0; x <= RG.W; x += RG.CELL) { c.moveTo(x, RG.TOP); c.lineTo(x, RG.H); } for (y = 0; y >= RG.TOP; y -= RG.CELL) { c.moveTo(0, y); c.lineTo(RG.W, y); } for (y = RG.CELL; y <= RG.H; y += RG.CELL) { c.moveTo(0, y); c.lineTo(RG.W, y); } c.stroke();
+  for (x = Math.floor(gx0 / RG.CELL) * RG.CELL; x <= gx1; x += RG.CELL) { c.moveTo(x, RG.TOP); c.lineTo(x, RG.H); } for (y = 0; y >= RG.TOP; y -= RG.CELL) { c.moveTo(gx0, y); c.lineTo(gx1, y); } for (y = RG.CELL; y <= RG.H; y += RG.CELL) { c.moveTo(gx0, y); c.lineTo(gx1, y); } c.stroke();
   if (TH.rivets === 1) { // dark steel: a subtle row of rivets along an inset plate edge
-    c.strokeStyle = 'rgba(255,255,255,0.10)'; c.lineWidth = 1.2; c.strokeRect(8, 8, RG.W - 16, RG.H - 16);
-    for (x = 20; x < RG.W - 10; x += 60) { rivet(c, x, 14, 2.1); rivet(c, x, RG.H - 14, 2.1); }
-    for (y = 20; y < RG.H - 10; y += 60) { rivet(c, 14, y, 2.1); rivet(c, RG.W - 14, y, 2.1); }
-  } else if (TH.rivets === 4) { rivet(c, 12, 12, 3); rivet(c, RG.W - 12, 12, 3); rivet(c, 12, RG.H - 12, 3); rivet(c, RG.W - 12, RG.H - 12, 3); }
+    c.strokeStyle = 'rgba(255,255,255,0.10)'; c.lineWidth = 1.2; c.strokeRect(8, TP + 8, RG.W - 16, RG.H - TP - 16);
+    for (x = 20; x < RG.W - 10; x += 60) { rivet(c, x, TP + 14, 2.1); rivet(c, x, RG.H - 14, 2.1); }
+    for (y = TP + 20; y < RG.H - 10; y += 60) { rivet(c, 14, y, 2.1); rivet(c, RG.W - 14, y, 2.1); }
+  } else if (TH.rivets === 4) { rivet(c, 12, TP + 12, 3); rivet(c, RG.W - 12, TP + 12, 3); rivet(c, 12, RG.H - 12, 3); rivet(c, RG.W - 12, RG.H - 12, 3); }
 }
 function benchLists(s) { return [s.batteries, s.fans, s.motors, s.springs, s.candles, s.bells, s.baskets, s.scissors]; }
 // vintage brushed-steel Phillips screw head: silver-gray disc, darker rim, cross slot
@@ -2191,13 +2217,13 @@ function render() {
   if (!level) return;
   var s0 = mode === 'run' && sim ? sim : preview, shifted = [];
   render0();
-  if (s0) { var dp = window.devicePixelRatio || 1; ctx.setTransform(scale * dp, 0, 0, scale * dp, 0, -RG.TOP * scale * dp); drawNails(ctx, s0); }
+  if (s0) { var dp = window.devicePixelRatio || 1; ctx.setTransform(scale * dp, 0, 0, scale * dp, ox * dp, -RG.TOP * scale * dp); drawNails(ctx, s0); }
 }
 function render0() {
   if (!level) return;
   var s = mode === 'run' && sim ? sim : preview; if (!s) return;
   var dpr = window.devicePixelRatio || 1; PX = scale * dpr;
-  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, 0, -RG.TOP * scale * dpr);
+  ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, -RG.TOP * scale * dpr);
   shadowOff(ctx); bg(ctx);
   if (drag && drag.moved) { // where this kind of part connects: dashed highlight on the free snap cells
     (level.snap || []).forEach(function (z) {
