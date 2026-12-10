@@ -122,6 +122,10 @@ var TEXTURES = {"wood":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
 (function (root) {
 'use strict';
 var CELL = 40, COLS = 7, ROWS = 11, W = COLS * CELL, H = ROWS * CELL;
+/* Placement grid: parts snap to multiples of SNAP cells (0.5 = half cells; 0.25 would give quarter cells).
+   Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
+var SNAP = 0.5;
+function snapV(v) { return Math.round(v / SNAP) * SNAP; }
 var SUBSTEPS = 4, DT = 1 / 60 / SUBSTEPS, G = 720;
 var FAN_FORCE = 560, FAN_RANGE = 130, FAN_HALF = 26;
 var BELT_SPEED = 100;
@@ -164,9 +168,9 @@ var PARTS = {
   bouncy:   { label: 'Bouncy',  rots: 1, info: 'Light and springy.' },
   bowling:  { label: 'Bowling', rots: 1, info: 'Heavy. Smashes glass.' },
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
-  fan:      { label: 'Fan',          rots: 4, info: 'Blows things. Needs power. Use the rotate button to turn.' },
-  battery:  { label: 'Battery',      rots: 1, info: 'Powers fans and motors it touches.' },
-  wire:     { label: 'Wire',         rots: 1, info: 'Carries power cell to cell.' },
+  fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
+  battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
+  wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Passes turning to touching gears.' },
   scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
   spring:   { label: 'Spring',       rots: 3, info: 'Launches what lands on it. Tap to aim: up, up-right, up-left.' },
@@ -182,7 +186,7 @@ var PARTS = {
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet',
   'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang'];
-var FAN_DIRS = [[1, 0], [0, -1], [-1, 0], [0, 1]]; // right, up, left, down
+var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
 
 function cx(c) { return c * CELL + CELL / 2; }
@@ -358,7 +362,7 @@ function collideKin(s, b, k) {
 /* ---------- proto7: wall parts are pinned, bench parts rest on a surface ---------- */
 var BENCH = { battery: 11, motor: 13, fan: 37, bucket: 18, candle: 16, bell: 17, spring: 18, scissors: 11.7 };   // distance from the part centre down to its base
 var SUPTOP = { battery: [-11, 16], motor: [-13, 16], fan: [-25, 14], gear: [-20, 20], magnet: [-12, 12], wire: [-6, 20] };   // [top offset, half width] of parts that can carry a bench part
-var FLOOR_TOP = 438, WEDGE_W = 26;
+var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5;
 function isBench(t) { return BENCH[t] != null; }
 function benchB(it) { var t = it.part || it.t; if (t === 'spring') { var a = Math.abs(SPRING_ANG[(it.rot || 0) % 3]); return a ? 11 + 18 * Math.cos(a) : 18; } return BENCH[t]; }
 function supportsOf(items, skip) {
@@ -368,7 +372,7 @@ function supportsOf(items, skip) {
     if (isBench(t) && !o.fixed && !o._s) return;
     var x = o.c != null ? cx(o.c) : 0, y = o.r != null ? cy(o.r) + (o.dy || 0) : 0;
     if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - 40, x2: x + 40, top: y - 6, plank: true }); }
-    else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - 4 }); }
+    else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : SHELF_HW) }); }
     else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y });
     else if (SUPTOP[t]) out.push({ x1: x - SUPTOP[t][1], x2: x + SUPTOP[t][1], top: y + SUPTOP[t][0] });
   });
@@ -379,7 +383,7 @@ function scisDir(it) { return ((it.rot || 0) % 2) ? -1 : 1; }
 function benchLanding(items, it, B) {
   var x = benchX(it), base = cy(it.r) + (it.dy || 0) + B, best = FLOOR_TOP;
   var plank = false;
-  supportsOf(items, it).forEach(function (s) { if (x >= s.x1 - 3 && x <= s.x2 + 3 && s.top >= base - 8 && s.top < best) { best = s.top; plank = !!s.plank; } });
+  supportsOf(items, it).forEach(function (s) { if (x >= s.x1 && x <= s.x2 && s.top >= base - 8 && s.top < best) { best = s.top; plank = !!s.plank; } });   // the base centre must be over the support, or it tips off
   // the drawn plank's top edge is ~2 px above its collider top (y - 6): scissors sit on the drawn edge
   if (plank && (it.part || it.t) === 'scissors') best -= 2;
   return best;
@@ -395,15 +399,17 @@ function settleBench(items, edit) {
     o._s = true;
   });
 }
-function sceneryCopy(level) { return level.scenery.map(function (o) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; return q; }); }
+function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; q.ref = o.id || ('s' + i); return q; }); }
+function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to }; }).filter(Boolean); }
 function benchSnap(level, placed, p, skip, zone) {
   var B = benchB(p); if (B == null) return { c: p.c, r: p.r, dy: p.dy || 0 };
-  var items = sceneryCopy(level).concat(placed.map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, pin: o.pin, fixed: false }; }).filter(Boolean));
+  var items = sceneryCopy(level).concat(placedCopy(placed, skip));
   settleBench(items, true);
-  var it = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy || 0 }, L = benchLanding(items, it, B), start = cy(p.r) + (p.dy || 0) + B;
-  if (zone && L - start > 16) return { c: p.c, r: p.r, dy: p.dy || 0 };
-  var r2 = Math.max(0, Math.min(ROWS - 1, Math.floor((L - 21) / 40)));
-  return { c: p.c, r: r2, dy: (L - B) - cy(r2) };
+  var it = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: 0 }, L = benchLanding(items, it, B), start = cy(p.r) + B;
+  // close above a surface (within one snap step, or a little below it): sit on it. Otherwise it stays where it was put, in the air,
+  // and falls when the run starts.
+  if (L - start <= SNAP * CELL + 0.01 && L - start >= -SNAP * CELL / 2) return { c: p.c, r: p.r, dy: L - B - cy(p.r), air: false };
+  return { c: p.c, r: p.r, dy: 0, air: true, fall: L - start };
 }
 function benchGap(level, it) { var items = sceneryCopy(level); return benchLanding(items, it, benchB(it)) - (cy(it.r) + (it.dy || 0) + benchB(it)); }
 
@@ -414,8 +420,7 @@ function build(level, placed) {
     goal: level.goal, jam: false, level: level };
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
   // proto7: no invisible left, right or top walls; loose objects that fully leave those edges are lost (see loseOffBoard)
-  var items = sceneryCopy(level)
-    .concat((placed || []).map(function (o) { return { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, pin: o.pin, fixed: false }; }));
+  var items = sceneryCopy(level).concat(placedCopy(placed, -1));
   settleBench(items, !!arguments[2]);
   var maxFall = 0; items.forEach(function (o) { if (o.fallD > maxFall) maxFall = o.fallD; });
   s.settle = maxFall > 0 ? Math.ceil(Math.sqrt(2 * maxFall / G) * 60) + 8 : 0; s.settleDone = 0;
@@ -423,7 +428,7 @@ function build(level, placed) {
   items.forEach(function (it) {
     var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
     switch (t) {
-      case 'seg': addSeg(s, it.a[0], it.a[1], it.b[0], it.b[1], { hw: it.glass ? 3 : 4, glass: it.glass, kind: it.glass ? 'glass' : 'shelf', e: it.glass ? 0.3 : 0.5 }); break;
+      case 'seg': addSeg(s, it.a[0], it.a[1], it.b[0], it.b[1], { hw: it.glass ? 3 : SHELF_HW, glass: it.glass, kind: it.glass ? 'glass' : 'shelf', e: it.glass ? 0.3 : 0.5 }); break;
       case 'block': addBox(s, it.x, it.y, it.w, it.h, 'block'); s.blocks = (s.blocks || []).concat([it]); break;
       case 'basket': case 'bucket': {
         var bx = cx(it.c), by = it.r * CELL + CELL - 2 + (t === 'bucket' ? (it.dy || 0) : 0), G2 = bGeom(it.ball || (t === 'bucket' ? 'bowling' : 'bouncy')), hO = G2.O / 2;
@@ -442,6 +447,14 @@ function build(level, placed) {
           var t0 = g.a0 + (g.a1 - g.a0) * ci / N, t1 = g.a0 + (g.a1 - g.a0) * (ci + 1) / N;
           cs.push(addSeg(s, g.cx + rc * Math.cos(t0), g.cy + rc * Math.sin(t0), g.cx + rc * Math.cos(t1), g.cy + rc * Math.sin(t1), { hw: CURVE.hw, kind: 'plank', e: 0.02 }));
         }
+        var ro = CURVE.ri + CURVE.t - CURVE.hw;   // outer face, so a ball hitting the back of the ramp bounces off
+        for (var co = 0; co < N; co++) {
+          var u0 = g.a0 + (g.a1 - g.a0) * co / N, u1 = g.a0 + (g.a1 - g.a0) * (co + 1) / N;
+          cs.push(addSeg(s, g.cx + ro * Math.cos(u0), g.cy + ro * Math.sin(u0), g.cx + ro * Math.cos(u1), g.cy + ro * Math.sin(u1), { hw: CURVE.hw, kind: 'plank', e: 0.3 }));
+        }
+        [g.a0, g.a1].forEach(function (ae) {   // end caps
+          cs.push(addSeg(s, g.cx + rc * Math.cos(ae), g.cy + rc * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
+        });
         s.curves.push({ x: x, y: y, rot: (it.rot || 0) % 4, fixed: it.fixed, segs: cs });
         break;
       }
@@ -455,14 +468,14 @@ function build(level, placed) {
         s.bodies.push(b); if (it.id) ids[it.id] = b; break;
       }
       case 'fan': {
-        var d = FAN_DIRS[(it.rot || 0) % 4];
-        s.fans.push({ c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: it.rot || 0, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0 });
+        var d = FAN_DIRS[(it.rot || 0) % 2];
+        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 2, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0 });
         addBox(s, x - 14, y - 14, 28, 28, 'fan'); break;
       }
-      case 'battery': s.batteries.push({ c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
-      case 'wire': s.wires.push({ c: it.c, r: it.r, x: x, y: y, powered: false, fixed: it.fixed }); break;
+      case 'battery': s.batteries.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, fixed: it.fixed, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 11, 30, 22, 'battery'); break;
+      case 'wire': s.wires.push({ from: it.from, to: it.to, a: null, b: null, powered: false, fixed: it.fixed }); break;
       case 'gear': s.gears.push({ c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); break;
-      case 'motor': s.motors.push({ c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
+      case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0 }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
       case 'belt': {
         var yy = cy(it.r), sg = addSeg(s, it.c1 * CELL + 6, yy, (it.c2 + 1) * CELL - 6, yy, { hw: 8, kind: 'belt', e: 0.1 });
         s.belts.push({ c1: it.c1, c2: it.c2, r: it.r, drive: it.drive, seg: sg, dir: 0, ang: 0 }); break;
@@ -535,40 +548,106 @@ function build(level, placed) {
   return s;
 }
 
-/* Electricity: battery -> touching wires -> touching fans/motors. Gears: motor -> touching gears -> belt pulley. */
+/* Electricity (proto7c): a fan or motor is powered when it touches a battery side by side, or when a wire (a stretchy cable placed by
+   tapping a battery, then the part) links it to a battery. One wire powers one part. Gears: motor -> touching gears -> belt pulley.
+   "Touching" is measured by distance, so it works at any placement snap. */
+function sideBySide(a, b) { var dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y); return (dx <= 46 && dy <= 12) || (dy <= 46 && dx <= 12); }
 function computePower(s) {
-  var elec = {}, P = {}, q = [];
-  s.batteries.forEach(function (b) { elec[key(b.c, b.r)] = b; P[key(b.c, b.r)] = true; q.push([b.c, b.r]); });
-  s.wires.forEach(function (w) { elec[key(w.c, w.r)] = w; });
-  var N = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  while (q.length) {
-    var cur = q.shift();
-    N.forEach(function (n) {
-      var k = key(cur[0] + n[0], cur[1] + n[1]);
-      if (elec[k] && !P[k]) { P[k] = true; elec[k].powered = true; q.push([cur[0] + n[0], cur[1] + n[1]]); }
-    });
-  }
-  function touches(o) { return N.some(function (n) { return P[key(o.c + n[0], o.r + n[1])]; }); }
-  s.fans.forEach(function (f) { f.powered = touches(f); });
-  s.motors.forEach(function (m) { m.powered = touches(m); });
-  s.powerMap = P;
-  // gear train
-  var nodes = {}; q = [];
-  s.gears.forEach(function (g) { nodes[key(g.c, g.r)] = g; });
-  s.motors.forEach(function (m) { nodes[key(m.c, m.r)] = m; if (m.powered) { m.dir = 1; q.push(m); } });
-  s.belts.forEach(function (b) { b.pulley = { c: b.drive, r: b.r, dir: 0, belt: b }; nodes[key(b.drive, b.r)] = b.pulley; });
+  var byRef = {};
+  s.batteries.concat(s.fans, s.motors).forEach(function (o) { if (o.ref) byRef[o.ref] = o; });
+  s.fans.concat(s.motors).forEach(function (o) { o.powered = s.batteries.some(function (b) { return sideBySide(b, o); }); });
+  s.wires.forEach(function (w) {
+    var A = byRef[w.from], B = byRef[w.to];
+    if (A && B && s.batteries.indexOf(B) >= 0 && s.batteries.indexOf(A) < 0) { var t = A; A = B; B = t; }   // either end order works
+    w.a = A || null; w.b = B || null;
+    w.powered = !!(A && B && s.batteries.indexOf(A) >= 0 && (s.fans.indexOf(B) >= 0 || s.motors.indexOf(B) >= 0));
+    if (w.powered) B.powered = true;
+  });
+  // gear train: parts mesh when their centres are about one cell apart
+  var nodes = [], q = [];
+  s.gears.forEach(function (g) { nodes.push(g); });
+  s.motors.forEach(function (m) { nodes.push(m); if (m.powered) { m.dir = 1; q.push(m); } });
+  s.belts.forEach(function (b) { b.pulley = { x: cx(b.drive), y: cy(b.r), dir: 0, belt: b }; nodes.push(b.pulley); });
+  function mesh(a, b) { var d = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); return d >= 34 && d <= 46; }
   var jam = false;
   while (q.length) {
     var g = q.shift();
-    N.forEach(function (n) {
-      var o = nodes[key(g.c + n[0], g.r + n[1])];
-      if (!o) return;
+    nodes.forEach(function (o) {
+      if (o === g || !mesh(g, o)) return;
       if (o.dir === 0) { o.dir = -g.dir; if (!o.belt) q.push(o); }
       else if (o.dir === g.dir) jam = true;
     });
   }
-  if (jam) { s.jam = true; for (var k in nodes) nodes[k].dir = 0; }
+  if (jam) { s.jam = true; nodes.forEach(function (o) { o.dir = 0; }); }
   s.belts.forEach(function (b) { b.dir = b.pulley.dir; b.seg.belt = b.dir * BELT_SPEED; });
+}
+
+/* ---------- proto7c: part shapes (capsules) for overlap checks: no two parts may overlap, at any snap size ---------- */
+function cap(ax, ay, bx, by, r) { return { ax: ax, ay: ay, bx: bx, by: by, r: r }; }
+function capDist(p, q) {   // distance between two segments
+  function sd(px, py, s) { return segDist(px, py, s.ax, s.ay, s.bx, s.by); }
+  var d = Math.min(sd(p.ax, p.ay, q), sd(p.bx, p.by, q), sd(q.ax, q.ay, p), sd(q.bx, q.by, p));
+  // proper crossing
+  function cr(ax, ay, bx, by, cx2, cy2) { return (bx - ax) * (cy2 - ay) - (by - ay) * (cx2 - ax); }
+  var d1 = cr(p.ax, p.ay, p.bx, p.by, q.ax, q.ay), d2 = cr(p.ax, p.ay, p.bx, p.by, q.bx, q.by), d3 = cr(q.ax, q.ay, q.bx, q.by, p.ax, p.ay), d4 = cr(q.ax, q.ay, q.bx, q.by, p.bx, p.by);
+  if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) d = 0;
+  return d;
+}
+function rotP(x, y, a) { var c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+function shapesOf(it) {
+  var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0, rot = it.rot || 0, out = [];
+  function c2(x0, y0, x1, y1, r) { out.push(cap(x + x0, y + y0, x + x1, y + y1, r)); }
+  switch (t) {
+    case 'seg': out.push(cap(it.a[0], it.a[1], it.b[0], it.b[1], it.glass ? 3 : SHELF_HW)); break;
+    case 'block': {
+      var hr = Math.min(it.w, it.h) / 2;
+      if (it.w >= it.h) out.push(cap(it.x + hr, it.y + hr, it.x + it.w - hr, it.y + hr, hr)); else out.push(cap(it.x + hr, it.y + hr, it.x + hr, it.y + it.h - hr, hr));
+      break;
+    }
+    case 'basket': case 'bucket': {
+      var G2 = bGeom(it.ball || (t === 'bucket' ? 'bowling' : 'bouncy')), by = it.r * CELL + CELL - 2 + (t === 'bucket' ? (it.dy || 0) : 0), hw = G2.sw / 2 - 3;
+      out.push(cap(x - hw, by - G2.yTop, x - hw * 0.85, by - 3, 3), cap(x + hw, by - G2.yTop, x + hw * 0.85, by - 3, 3), cap(x - hw * 0.85, by - 3, x + hw * 0.85, by - 3, 3));
+      break;
+    }
+    case 'belt': out.push(cap(it.c1 * CELL + 6, cy(it.r), (it.c2 + 1) * CELL - 6, cy(it.r), 8)); break;
+    case 'plank': { var e = plankEnds(x, y, rot); out.push(cap(e[0], e[1], e[2], e[3], 6)); break; }
+    case 'curve': {
+      var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8;
+      for (var i = 0; i < n; i++) { var a0 = g.a0 + (g.a1 - g.a0) * i / n, a1 = g.a0 + (g.a1 - g.a0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
+      break;
+    }
+    case 'bouncy': case 'bowling': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
+    case 'hang': out.push(cap(x, it.r * CELL + 3 + HANG_L, x, it.r * CELL + 3 + HANG_L, BODY.bowling.r)); break;
+    case 'battery': c2(-4, 0, 4, 0, 10.5); break;
+    case 'motor': c2(-2, 0, 2, 0, 12.5); break;
+    case 'fan': c2(0, -8, 0, 22, 14); break;
+    case 'gear': c2(0, 0, 0, 0, 17); break;
+    case 'magnet': c2(0, -1, 0, 1, 11); break;
+    case 'scissors': { var sd = scisDir(it); c2(-sd * 42, 3, sd * 2, 3, 8.5); break; }
+    case 'spring': c2(0, -8, 0, 8, 9.5); break;
+    case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
+    case 'bell': c2(0, 3, 0, 3, 13); break;
+    case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
+    case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
+    case 'pulley': c2(0, 2, 0, 2, 13); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
+  }
+  return out;
+}
+var OVERLAP_TOL = 1.5;   // shapes may touch (a bench part resting on a plank) but not overlap
+function shapesOverlap(A, B) {
+  for (var i = 0; i < A.length; i++) for (var j = 0; j < B.length; j++) if (capDist(A[i], B[j]) < A[i].r + B[j].r - OVERLAP_TOL) return true;
+  return false;
+}
+/* Can a part go here? It must be on the board and its shape must not overlap any scenery or other placed part. */
+function placeProblem(level, placed, p, skip) {
+  if (PARTS[p.part] && PARTS[p.part].link) return null;
+  if (p.c < -0.01 || p.r < -0.01 || p.c > COLS - 1 + 0.01 || p.r > ROWS - 1 + 0.01) return 'out of grid';
+  var mine = shapesOf(p);
+  var sc = level.scenery;
+  for (var i = 0; i < sc.length; i++) if (shapesOverlap(mine, shapesOf(sc[i]))) return 'overlaps scenery ' + (sc[i].part || sc[i].t);
+  for (var j = 0; j < placed.length; j++) if (j !== skip && placed[j].c != null && shapesOverlap(mine, shapesOf(placed[j]))) return 'overlaps ' + placed[j].part;
+  if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
+  return null;
 }
 
 function collideSeg(s, b, sg) {
@@ -787,14 +866,21 @@ function simulate(level, placed, maxSteps) {
 }
 
 function validPlacement(level, placed) {
-  var bl = blockedCells(level), used = {}, counts = {};
+  var counts = {}, refs = {};
+  level.scenery.forEach(function (o, i) { refs[o.id || ('s' + i)] = o.part || o.t; });
+  placed.forEach(function (o, i) { refs[o.id || ('p' + i)] = o.part; });
   for (var i = 0; i < placed.length; i++) {
-    var p = placed[i], k = key(p.c, p.r);
-    if (p.c < 0 || p.r < 0 || p.c >= COLS || p.r >= ROWS) return 'out of grid ' + k;
-    if (bl[k]) return 'blocked cell ' + k;
-    if (used[k]) return 'two parts in ' + k;
-    used[k] = 1; counts[p.part] = (counts[p.part] || 0) + 1;
+    var p = placed[i];
+    counts[p.part] = (counts[p.part] || 0) + 1;
     if (counts[p.part] > (level.tray[p.part] || 0)) return 'too many ' + p.part;
+    if (PARTS[p.part] && PARTS[p.part].link) {
+      var ta = refs[p.from], tb = refs[p.to];
+      if (!ta || !tb) return 'wire end missing';
+      if (!((ta === 'battery') !== (tb === 'battery')) || !/^(battery|fan|motor)$/.test(ta) || !/^(battery|fan|motor)$/.test(tb)) return 'wire must join a battery to a fan or motor';
+      continue;
+    }
+    var pr = placeProblem(level, placed.slice(0, i), p, -1);
+    if (pr) return pr + ' at ' + p.c + ',' + p.r;
   }
   return null;
 }
@@ -802,13 +888,12 @@ function validPlacement(level, placed) {
 /* Forgiving placement: a level may list snap zones, e.g. {parts:['wire'], cells:[[0,3],[0,4]]}.
    A part of that kind dropped on, or in a cell next to, a free zone cell snaps into the nearest free zone cell. */
 function snapCell(level, placed, p, skip) {
-  var zones = level.snap || [], bl = blockedCells(level), best = null, bd = 1e9;
-  var used = {}; placed.forEach(function (q, i) { if (i !== skip) used[key(q.c, q.r)] = true; });
+  var zones = level.snap || [], best = null, bd = 1e9;
   zones.forEach(function (z) {
     if (z.parts.indexOf(p.part) < 0) return;
     z.cells.forEach(function (c) {
       var dc = Math.abs(c[0] - p.c), dr = Math.abs(c[1] - p.r);
-      if (Math.max(dc, dr) > 1 || bl[key(c[0], c[1])] || used[key(c[0], c[1])]) return;
+      if (Math.max(dc, dr) > 1 || placeProblem(level, placed, { part: p.part, c: c[0], r: c[1], rot: p.rot || 0 }, skip)) return;
       var d = dc * dc + dr * dr; if (d < bd) { bd = d; best = c; }
     });
   });
@@ -824,7 +909,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, cx: cx, cy: cy, key: key };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -846,12 +931,12 @@ RG.LEVELS = [
   tray: { plank: 3 },
   scenery: [
     { t: 'seg', a: [0, 50], b: [70, 64] },
-    { part: 'bouncy', c: 0, r: 0, dx: 2, dy: 18 },
+    { part: 'bouncy', c: 0, r: 0, dx: 2, dy: 16 },
     { t: 'block', x: 0, y: 230, w: 205, h: 14 },
     { t: 'block', x: 118, y: 340, w: 14, h: 100 },
     { t: 'basket', c: 1, r: 10, ball: 'bouncy' },
-    { part: 'plank', c: 6, r: 4, rot: 0 },
-    { part: 'curve', c: 0, r: 6, rot: 2 }
+    { t: 'block', x: 266, y: 130, w: 14, h: 80 },
+    { t: 'block', x: 0, y: 150, w: 14, h: 80 }
   ],
   solution: [{ part: 'plank', c: 4, r: 8, rot: 0 }, { part: 'plank', c: 6, r: 6, rot: 5 }]
 },
@@ -862,7 +947,7 @@ RG.LEVELS = [
   tray: { scissors: 1, plank: 2 },
   scenery: [
     { t: 'seg', a: [0, 50], b: [60, 64] },
-    { part: 'bouncy', c: 0, r: 0, dx: 2, dy: 18 },
+    { part: 'bouncy', c: 0, r: 0, dx: 2, dy: 16.5 },
     { part: 'bowling', c: 5, r: 4, dy: -10, id: 'bb' },
     { t: 'rope', anchor: [220, 0], to: 'bb' },
     { t: 'block', x: 166, y: 114.5, w: 36, h: 9 },
@@ -871,24 +956,25 @@ RG.LEVELS = [
     { t: 'basket', c: 2, r: 10, ball: 'bowling' }
   ],
   snap: [{ parts: ['scissors'], cells: [[5, 2]] }],
-  solution: [{ part: 'scissors', c: 5, r: 2, rot: 0 }, { part: 'plank', c: 2, r: 2, rot: 1 }, { part: 'plank', c: 4, r: 3, rot: 0 }]
+  solution: [{ part: 'scissors', c: 5, r: 2, rot: 0 }, { part: 'plank', c: 1.5, r: 2, rot: 1 }, { part: 'plank', c: 4, r: 3, rot: 0 }]
 },
 {
   name: 'Power Up', chapter: 1, teaches: 'fan',
-  hint: 'Fans need power. Run wires from the battery to the fan: parts must touch side by side. Then blow the ball over the wall.',
+  hint: 'Fans need power. Put the fan on the little shelf, then pick Wire: tap the battery, then tap the fan. Blow the ball over the wall!',
   goal: { kind: 'basket', who: 'ball' },
-  tray: { fan: 1, wire: 4 },
+  tray: { fan: 1, wire: 1 },
   scenery: [
     { t: 'seg', a: [40, 128], b: [150, 128] },
-    { part: 'bouncy', c: 1, r: 2, dy: 11 },
-    { part: 'battery', c: 0, r: 7 },
+    { part: 'bouncy', c: 1, r: 2, dy: 10 },
+    { part: 'battery', c: 0, r: 7, id: 'bat' },
     { t: 'block', x: 0, y: 311, w: 60, h: 12 },
+    { t: 'block', x: 0, y: 137, w: 36, h: 9 },
     { t: 'block', x: 176, y: 236, w: 14, h: 204 },
     { t: 'basket', c: 6, r: 10, ball: 'bouncy' },
-    { part: 'curve', c: 6, r: 4, rot: 2 }
+    { t: 'block', x: 262, y: 150, w: 18, h: 100 }
   ],
-  snap: [{ parts: ['wire'], cells: [[0, 3], [0, 4], [0, 5], [0, 6]] }, { parts: ['fan'], cells: [[0, 2]] }],
-  solution: [{ part: 'fan', c: 0, r: 2, rot: 0 }, { part: 'wire', c: 0, r: 3 }, { part: 'wire', c: 0, r: 4 }, { part: 'wire', c: 0, r: 5 }, { part: 'wire', c: 0, r: 6 }]
+  snap: [{ parts: ['fan'], cells: [[0, 2]] }],
+  solution: [{ part: 'fan', c: 0, r: 2, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }]
 },
 {
   name: 'Gear Up', chapter: 2, teaches: 'gear',
@@ -910,12 +996,13 @@ RG.LEVELS = [
 },
 {
   name: 'Up and Away', chapter: 3, teaches: 'balloon',
-  hint: 'Put it all together: power the fan, roll the ball onto the scissor handles, and set the balloon free!',
+  hint: 'Put it all together: power the fan with a battery and a wire, roll the ball onto the scissor handles, and set the balloon free!',
   goal: { kind: 'star', who: 'balloon' },
-  tray: { battery: 1, wire: 3, fan: 1, scissors: 1, plank: 2 },
+  tray: { battery: 1, wire: 1, fan: 1, scissors: 1, plank: 2 },
   scenery: [
     { t: 'seg', a: [40, 128], b: [110, 128] },
-    { part: 'bouncy', c: 1, r: 2, dy: 11 },
+    { t: 'block', x: 0, y: 137, w: 36, h: 9 },
+    { part: 'bouncy', c: 1, r: 2, dy: 10 },
     { part: 'balloon', c: 5, r: 4, id: 'bl' },
     { t: 'rope', anchor: [220, 438], to: 'bl' },
     { t: 'block', x: 0, y: 285, w: 60, h: 12 },
@@ -924,9 +1011,9 @@ RG.LEVELS = [
     { t: 'block', x: 238, y: 314.5, w: 42, h: 9 },
     { t: 'star', c: 5, r: 0 }
   ],
-  snap: [{ parts: ['scissors'], cells: [[5, 6], [5, 7]] }, { parts: ['wire'], cells: [[0, 3], [0, 4], [0, 5]] }, { parts: ['fan'], cells: [[0, 2]] }, { parts: ['battery'], cells: [[0, 6]] }],
-  solution: [{ part: 'fan', c: 0, r: 2, rot: 0 }, { part: 'wire', c: 0, r: 3 }, { part: 'wire', c: 0, r: 4 }, { part: 'wire', c: 0, r: 5 }, { part: 'battery', c: 0, r: 6 },
-    { part: 'plank', c: 1, r: 5, rot: 2 }, { part: 'plank', c: 2, r: 6, rot: 1 }, { part: 'scissors', c: 5, r: 7, rot: 1 }]
+  snap: [{ parts: ['scissors'], cells: [[5, 6], [5, 7]] }, { parts: ['fan'], cells: [[0, 2]] }, { parts: ['battery'], cells: [[0, 6]] }],
+  solution: [{ part: 'fan', c: 0, r: 2, rot: 0, id: 'f1' }, { part: 'battery', c: 0, r: 6, id: 'b1' }, { part: 'wire', from: 'b1', to: 'f1' },
+    { part: 'plank', c: 1, r: 4, rot: 2 }, { part: 'plank', c: 2, r: 6, rot: 1 }, { part: 'scissors', c: 5, r: 7, rot: 1 }]
 }
 ];
 
@@ -1141,9 +1228,17 @@ function showSelect() {
   fb.onclick = function () { SFX.pick(); loadFree(); };
   frow.appendChild(fb);
 }
+function cpP(p) {   // stored copy of a placed part (wires are links: from/to refs, no cell)
+  if (p.from != null) return { part: p.part, from: p.from, to: p.to, id: p.id };
+  var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; if (p.id) q.id = p.id; return q;
+}
+function loadPlaced(list) { return (list || []).filter(function (p) { return p.from != null || p.c != null; }).map(cpP); }
+var uidN = 1;
+function newId() { var id; do { id = 'u' + (uidN++); } while (placed.some(function (p) { return p.id === id; })); return id; }
+function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id || ('s' + i)) === ref; }) || placed.some(function (p) { return p.id === ref; }); }
 function loadFree() {
   cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; particles = []; winShown = false; trayPage = 0;
-  placed = (save.layouts.free || []).map(function (p) { return { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; });
+  placed = loadPlaced(save.layouts.free);
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme(RG.CHAPTERS[0].theme);
   $('select').classList.remove('show'); $('win').classList.remove('show');
@@ -1152,7 +1247,7 @@ function loadFree() {
 }
 function loadLevel(i) {
   cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; particles = []; winShown = false;
-  placed = (save.layouts[i] || []).filter(function (p) { return true; }).map(function (p) { return { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; });
+  placed = loadPlaced(save.layouts[i]);
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme(RG.CHAPTERS[level.chapter || 0].theme);
   $('select').classList.remove('show'); $('win').classList.remove('show');
@@ -1161,7 +1256,11 @@ function loadLevel(i) {
   refresh(); resize();
 }
 function refresh() {
-  preview = RG.build(level, placed, true);
+  if (!drag) {
+    placed.forEach(function (p) { if (!p.id && p.from == null) p.id = newId(); });
+    placed = placed.filter(function (p) { return p.from == null || (refOk(p.from) && refOk(p.to)); });   // a wire goes when either end goes
+  }
+  preview = RG.build(level, placed, true); dotCache = null;
   save.layouts[cur] = placed; persist();
   buildTray(); updateButtons();
   if (sel != null && sel >= placed.length) sel = null;
@@ -1199,6 +1298,7 @@ function iconDraw(cv, k) {
   var oldPX = PX, oldTH = TH; PX = cv.width / 48 * 0.8; TH = { shadow: ['rgba(60,40,10,0.45)', 2, 1, 1.5] };
   if (iconSpecial(c, k)) { PX = oldPX; TH = oldTH; c.restore(); return; }
   var key = k === 'wire' ? 'wirecoil' : k === 'plank' ? 'plank' : k === 'bucket' ? 'basket' : k;
+  if (k === 'fan') { c.save(); c.translate(25, 9); c.scale(0.9, 0.9); drawFan(c, { rot: 0, x: 0, y: 0 }); c.restore(); PX = oldPX; TH = oldTH; c.restore(); return; }
   var sp = SPRITES[key], fit = 1;
   if (sp) fit = Math.min(42 / sp.w, 42 / sp.h); else fit = 1;
   var rot = k === 'plank' ? -0.5 : 0;
@@ -1219,7 +1319,7 @@ function iconSpecial(c, k) {
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
-  if (k === 'hang') { c.strokeStyle = TH.rope || '#b8924a'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(24, 3); c.lineTo(24, 22); c.stroke(); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
+  if (k === 'hang') { drawRope(c, 24, 3, 24, 22, 3.4); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
   return false;
 }
 
@@ -1229,21 +1329,67 @@ var tool = null;        // tray part selected for tap-to-place: { part, rot }
 var sel = null;         // index in `placed` of the selected placed part
 var trayPress = null;   // pointer down on a tray chip, not yet moved
 var hover = null;       // mouse position over the board (ghost for a selected tool)
+var dotCache = null;    // free snap points for the selected tool
 function clearSel() { sel = null; hideSelButtons(); }
-function clearTool() { tool = null; }
-function snapFor(part, c, r, rot) {
-  var sn = RG.snapCell(level, placed, { part: part, c: c, r: r }, -1), out = { c: sn.c, r: sn.r, dy: 0 };
+function clearTool() { tool = null; wireFrom = null; }
+function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone -> bench parts sit on a surface just below, or hover (air)
+  var sn = RG.snapCell(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1), out = { c: sn.c, r: sn.r, dy: 0, air: false };
   if (RG.isBench(part)) {
-    var zn = (level.snap || []).some(function (z) { return z.parts.indexOf(part) >= 0 && z.cells.some(function (zc) { return zc[0] === sn.c && zc[1] === sn.r; }); });
-    var bs = RG.benchSnap(level, placed, { part: part, c: sn.c, r: sn.r, rot: rot || 0 }, -1, zn); out = { c: bs.c, r: bs.r, dy: bs.dy };
+    var bs = RG.benchSnap(level, placed, { part: part, c: sn.c, r: sn.r, rot: rot || 0 }, -1, false); out = { c: bs.c, r: bs.r, dy: bs.dy, air: !!bs.air };
   }
   return out;
+}
+function canPlace(p, skip) { return !RG.placeProblem(level, placed, { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }, skip == null ? -1 : skip); }
+function ptCap(x, y) { return { ax: x, ay: y, bx: x, by: y, r: 0 }; }
+function wireEnds(s, w) {   // cable end points: battery top terminal -> the powered part
+  var A = w.a, B = w.b; if (!A || !B) return null;
+  var bt = s.batteries.indexOf(A) >= 0 ? A : B, dv = bt === A ? B : A;
+  var dvy = s.fans.indexOf(dv) >= 0 ? dv.y + 14 : dv.y + 4;
+  return [bt.x + 9, bt.y - 10, dv.x, dvy];
+}
+function cablePts(e) { var mx = (e[0] + e[2]) / 2, my = (e[1] + e[3]) / 2, d = Math.hypot(e[2] - e[0], e[3] - e[1]); return [e[0], e[1], mx, my + Math.min(34, 8 + d * 0.22), e[2], e[3]]; }
+function qAt(q, t) { var u = 1 - t; return [u * u * q[0] + 2 * u * t * q[2] + t * t * q[4], u * u * q[1] + 2 * u * t * q[3] + t * t * q[5]]; }
+function placedAt(x, y) {   // the placed part under a point: nearest shape within a few px; then wires (along the cable)
+  var best = -1, bd = 5, P = ptCap(x, y);
+  placed.forEach(function (p, i) {
+    if (p.from != null) return;
+    RG.shapesOf(p).forEach(function (cp) { var d = RG.capDist(P, cp) - cp.r; if (d < bd) { bd = d; best = i; } });
+  });
+  if (best >= 0 || !preview) return best;
+  var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length; bd = 9;
+  placed.forEach(function (p, i) {
+    if (p.from == null) return; var w = preview.wires[wi++]; var e = w && wireEnds(preview, w); if (!e) return;
+    var q = cablePts(e); for (var t = 0; t <= 1.001; t += 0.05) { var pt = qAt(q, t), d = Math.hypot(pt[0] - x, pt[1] - y); if (d < bd) { bd = d; best = i; } }
+  });
+  return best;
+}
+function elecAt(x, y) {   // battery / fan / motor under a point (scenery or placed)
+  if (!preview) return null; var best = null, bd = 26;
+  [['battery', preview.batteries], ['fan', preview.fans], ['motor', preview.motors]].forEach(function (L) {
+    L[1].forEach(function (o) { var d = Math.hypot(o.x - x, o.y + (L[0] === 'fan' ? 6 : 0) - y); if (d < bd) { bd = d; best = { kind: L[0], ref: o.ref, o: o }; } });
+  });
+  return best;
+}
+var wireFrom = null;   // first end tapped with the Wire tool: { kind, ref }
+function wireTap(b) {
+  var t = elecAt(b.x, b.y);
+  if (!t) { wireFrom = null; tool = null; refresh(); return; }
+  if (!wireFrom || wireFrom.ref === t.ref) { wireFrom = wireFrom && wireFrom.ref === t.ref ? null : { kind: t.kind, ref: t.ref }; SFX.pick(); refresh(); return; }
+  var a = wireFrom, bat = a.kind === 'battery' ? a : t.kind === 'battery' ? t : null, dev = bat === a ? t : a;
+  if (!bat || dev.kind === 'battery') { SFX.bad(); wireFrom = { kind: t.kind, ref: t.ref }; refresh(); return; }
+  if (placed.some(function (p) { return p.from != null && ((p.from === bat.ref && p.to === dev.ref) || (p.to === bat.ref && p.from === dev.ref)); })) { SFX.bad(); wireFrom = null; refresh(); return; }
+  placed.push({ part: 'wire', from: bat.ref, to: dev.ref, id: newId() }); SFX.place(); wireFrom = null;
+  if (counts()[tool.part] <= 0) tool = null;
+  refresh();
 }
 function selectPlaced(i) { clearTool(); sel = i; SFX.pick(); refresh(); }
 function rotateSelected() {
   if (sel == null || !placed[sel]) return;
-  var p = placed[sel], n = RG.PARTS[p.part].rots;
-  if (n > 1) { p.rot = ((p.rot || 0) + 1) % n; if (RG.isBench(p.part)) { var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; } SFX.rotate(); }
+  var p = placed[sel], n = RG.PARTS[p.part].rots, old = { rot: p.rot, c: p.c, r: p.r, dy: p.dy };
+  if (n > 1) {
+    p.rot = ((p.rot || 0) + 1) % n; if (RG.isBench(p.part)) { var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; }
+    if (!canPlace(p, sel)) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; SFX.bad(); } else SFX.rotate();   // turning it would hit something
+  }
   refresh();
 }
 function trashSelected() {
@@ -1251,7 +1397,16 @@ function trashSelected() {
   placed.splice(sel, 1); sel = null; SFX.remove(); refresh();   // the tray count comes back because counts() subtracts placed parts
 }
 function hideSelButtons() { ['selRot', 'selTrash'].forEach(function (id) { var b = $(id); if (b) b.style.display = 'none'; }); }
+function selPos(p) {   // world centre of a placed part (a wire: middle of its cable)
+  if (p.from != null) {
+    var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length, at = null; placed.forEach(function (q) { if (q.from != null) { if (q === p) at = wi; wi++; } });
+    var w = preview && preview.wires[at], e = w && wireEnds(preview, w); if (!e) return { x: RG.W / 2, y: RG.H / 2 };
+    var pt = qAt(cablePts(e), 0.5); return { x: pt[0], y: pt[1] };
+  }
+  return { x: RG.cx(p.c), y: RG.cy(p.r) + (p.dy || 0) };
+}
 function partExtent(p) {   // rough half-size (world px) of a placed part, for putting buttons just outside it
+  if (p.from != null) return 8;
   if (p.part === 'curve') return 44;
   if (p.part === 'plank') return 40;
   return 24;
@@ -1261,7 +1416,7 @@ function layoutSelButtons() {
   if (!rb) return;
   if (sel == null || !placed[sel] || mode !== 'build') { hideSelButtons(); return; }
   var p = placed[sel], br = board.getBoundingClientRect();
-  var px = br.left + RG.cx(p.c) * scale, py = br.top + (RG.cy(p.r) + (p.dy || 0)) * scale;
+  var sp = selPos(p), px = br.left + sp.x * scale, py = br.top + sp.y * scale;
   var ext = partExtent(p) * scale, R = 23, gap = ext + R + 6;     // 46 px buttons
   var rots = RG.PARTS[p.part].rots > 1;
   var btns = rots ? [rb, tb] : [tb];
@@ -1288,11 +1443,10 @@ function layoutSelButtons() {
 /* ---------- input ---------- */
 function toBoard(e) { var r = board.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale, inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom }; }
 function lift(e) { return e.pointerType === 'touch' ? 46 : 0; }
-function cellAt(x, y) { return { c: Math.floor(x / RG.CELL), r: Math.floor(y / RG.CELL) }; }
-function canPlace(c, r) {
-  if (c < 0 || r < 0 || c >= RG.COLS || r >= RG.ROWS) return false;
-  if (RG.blockedCells(level)[RG.key(c, r)]) return false;
-  return !placed.some(function (p) { return p.c === c && p.r === r; });
+// nearest grid point in RG.SNAP steps (half cells when SNAP = 0.5); a part's c/r is its centre in cell units
+function cellAt(x, y) {
+  var c = RG.snapV((x - RG.CELL / 2) / RG.CELL), r = RG.snapV((y - RG.CELL / 2) / RG.CELL);
+  return { c: Math.max(0, Math.min(RG.COLS - 1, c)), r: Math.max(0, Math.min(RG.ROWS - 1, r)) };
 }
 function startDrag(e, d) {
   drag = d; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; drag.lift = lift(e); drag.px = e.clientX; drag.py = e.clientY;
@@ -1308,15 +1462,9 @@ function moveDrag(e) {
   if (!drag.moved) return;
   var b = toBoard({ clientX: e.clientX, clientY: e.clientY - drag.lift });
   drag.cell = b.inside ? cellAt(b.x, b.y) : null;
-  drag.dy = 0;
-  if (drag.cell) {
-    var sn = RG.snapCell(level, placed, { part: drag.part, c: drag.cell.c, r: drag.cell.r }, -1); drag.cell = { c: sn.c, r: sn.r };
-    if (RG.isBench(drag.part)) {   // bench parts drop onto the nearest surface below them in this column
-      var zn = (level.snap || []).some(function (z) { return z.parts.indexOf(drag.part) >= 0 && z.cells.some(function (zc) { return zc[0] === sn.c && zc[1] === sn.r; }); });
-      var bs = RG.benchSnap(level, placed, { part: drag.part, c: sn.c, r: sn.r, rot: drag.rot }, -1, zn); drag.cell = { c: bs.c, r: bs.r }; drag.dy = bs.dy;
-    }
-  }
-  drag.ok = drag.cell ? canPlace(drag.cell.c, drag.cell.r) : false;
+  drag.dy = 0; drag.air = false;
+  if (drag.cell) { var sq = snapFor(drag.part, drag.cell.c, drag.cell.r, drag.rot); drag.cell = { c: sq.c, r: sq.r }; drag.dy = sq.dy; drag.air = sq.air; }
+  drag.ok = drag.cell ? canPlace({ part: drag.part, c: drag.cell.c, r: drag.cell.r, rot: drag.rot, dy: drag.dy }) : false;
   ghost.style.display = 'block';
   ghost.style.left = (e.clientX - 80) + 'px'; ghost.style.top = (e.clientY - drag.lift - 80) + 'px';
   var dpr = window.devicePixelRatio || 1;
@@ -1331,7 +1479,7 @@ function endDrag(e) {
     if (d.from != null && d.from >= 0) selectPlaced(d.from); else refresh();
     return;
   }
-  if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : undefined }); SFX.place(); }
+  if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : undefined, id: d.id || newId() }); SFX.place(); }
   else if (d.from === -1) SFX.remove();
   refresh();
 }
@@ -1339,27 +1487,32 @@ board.addEventListener('pointerdown', function (e) {
   audio();
   if (mode !== 'build') return;
   var b = toBoard(e), c = cellAt(b.x, b.y);
-  var i = placed.findIndex(function (p) { return p.c === c.c && p.r === c.r; });
+  if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; refresh(); return; } wireTap(b); return; }
+  var i = placedAt(b.x, b.y);
   if (tool) {   // tap-to-place
     e.preventDefault(); clearSel();
-    if (i >= 0 || !b.inside) { tool = null; refresh(); return; }   // occupied cell: just cancel the tool
+    if (i >= 0 || !b.inside) { tool = null; refresh(); return; }   // tapped a part: just cancel the tool
     var q = snapFor(tool.part, c.c, c.r, tool.rot);
-    if (!canPlace(q.c, q.r)) { tool = null; refresh(); return; }
-    placed.push({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: RG.isBench(tool.part) ? q.dy : undefined }); SFX.place();
+    if (!canPlace({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: q.dy })) { tool = null; refresh(); return; }
+    placed.push({ part: tool.part, c: q.c, r: q.r, rot: tool.rot, dy: RG.isBench(tool.part) ? q.dy : undefined, id: newId() }); SFX.place();
     if (counts()[tool.part] <= 0) tool = null;   // selection stays while the tray still has this part (always in Free Play)
     refresh(); return;
   }
   if (i < 0) { if (sel != null) { clearSel(); refresh(); } return; }   // tap on empty board clears the selection
   e.preventDefault();
-  startDrag(e, { part: placed[i].part, rot: placed[i].rot, from: i });
+  if (placed[i].from != null) { selectPlaced(i); return; }   // a wire: select it (trash button)
+  startDrag(e, { part: placed[i].part, rot: placed[i].rot, from: i, id: placed[i].id });
 });
 window.addEventListener('pointermove', function (e) {
   if (trayPress && !trayPress.dragging && Math.hypot(e.clientX - trayPress.sx, e.clientY - trayPress.sy) > 8) {
-    trayPress.dragging = true; clearSel(); clearTool();
-    startDrag(trayPress.e, { part: trayPress.part, rot: 0, from: null });
+    if (!RG.PARTS[trayPress.part].link) {   // a wire is not dragged: it is placed by tapping its two ends
+      trayPress.dragging = true; clearSel(); clearTool();
+      startDrag(trayPress.e, { part: trayPress.part, rot: 0, from: null });
+    }
   }
   if (drag) { e.preventDefault(); moveDrag(e); }
   if (!drag && tool && e.pointerType !== 'touch') { var hb = toBoard(e); hover = hb.inside ? { x: e.clientX, y: e.clientY } : null; }
+  if (!drag && tool && RG.PARTS[tool.part].link) { var hb3 = toBoard(e); hover = hb3.inside ? { x: e.clientX, y: e.clientY } : null; }
 }, { passive: false });
 window.addEventListener('pointerup', function (e) {
   if (!trayPress) return;
@@ -1367,6 +1520,7 @@ window.addEventListener('pointerup', function (e) {
   if (tp.dragging) return;   // it became a drag; endDrag handles the drop
   // tap on a tray chip: select that tool (tap again to deselect)
   clearSel();
+  wireFrom = null;
   if (tool && tool.part === tp.part) tool = null; else tool = { part: tp.part, rot: 0 };
   refresh();
 });
@@ -1488,7 +1642,7 @@ function drawNewPart(c, k, x, y, rot) {
   if (k === 'candle') { drawArt(c, 'candle', x, y, {}); return true; }
   if (k === 'bell') { drawArt(c, 'bell', x, y, {}); return true; }
   if (k === 'bucket') { drawArt(c, 'basket', x, y + 18, { scale: RG.bGeom('bowling').k }); return true; }
-  if (k === 'hang') { c.save(); c.strokeStyle = TH.ropeDark; c.lineWidth = 3; c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x, y + 6); c.stroke(); c.restore(); drawArt(c, kindKey('bowling'), x, y + 12, {}); return true; }
+  if (k === 'hang') { drawRope(c, x, y - 18, x, y + 6, 3.6); drawArt(c, kindKey('bowling'), x, y + 12, {}); return true; }
   if (k === 'motor') { drawArt(c, 'motor', x, y, {}); drawArt(c, 'gear', x, y, { scale: 0.5, noShadow: true }); return true; }
   return false;
 }
@@ -1499,8 +1653,7 @@ function domBase(c, x, y) {
 function drawPulleyAt(c, x, y, off) {
   var P = RG.PUL, yl = y + P.mid + off, yr = y + P.mid - off;
   [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt, i) {
-    c.save(); c.lineCap = 'round'; c.strokeStyle = TH.ropeDark; c.lineWidth = 3; c.beginPath(); c.moveTo(x + (i ? 11 : -11), y); c.lineTo(pt[0], pt[1] - 3); c.stroke();
-    c.strokeStyle = TH.rope; c.lineWidth = 1.7; c.stroke(); c.restore();
+    drawRope(c, x + (i ? 11 : -11), y, pt[0], pt[1] - 3, 3.2);
   });
   drawArt(c, 'pulley', x, y, {});
   [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt) {
@@ -1509,17 +1662,42 @@ function drawPulleyAt(c, x, y, off) {
     brassBolt(c, pt[0], pt[1] - 3, 2.2);
   });
 }
+function brassFill(c, x0, y0, x1, y1) { var g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#f4dc94'); g.addColorStop(0.35, '#d0a84e'); g.addColorStop(0.7, '#9a7228'); g.addColorStop(1, '#5f4514'); return g; }
+/* Asymmetric side view: motor housing + wooden foot on the BACK (left), thin blade cage edge-on at the FRONT (right), so it clearly blows right.
+   rot 1 mirrors it (blows left). */
 function drawFan(c, o) {
-  var d = RG.FAN_DIRS[o.rot % 4];
-  drawArt(c, 'fan', o.x, o.y, {});
-  if (o.powered) { // spinning blade blur over the cage
-    c.save(); c.translate(o.x, o.y); c.globalAlpha = 0.5; c.strokeStyle = 'rgba(255,230,150,0.9)'; c.lineWidth = 3; c.lineCap = 'round';
-    for (var i = 0; i < 4; i++) { var a = (o.spin || 0) + i * 1.5708; c.beginPath(); c.arc(0, 0, 10, a, a + 0.9); c.stroke(); } c.restore();
+  var flip = (o.rot || 0) % 2 === 1, spin = o.powered ? (o.spin || 0) : 0;
+  c.save(); c.translate(o.x, o.y); if (flip) c.scale(-1, 1);
+  c.lineJoin = 'round'; c.lineWidth = 1.2; c.strokeStyle = '#2e1c08';
+  // wooden foot under the back (motor) side
+  shadowOn(c); rr(c, -23, 29, 25, 8, 2); c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c); c.stroke();
+  c.strokeStyle = 'rgba(255,225,170,0.35)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-21, 30.6); c.lineTo(-1, 30.6); c.stroke();
+  c.strokeStyle = '#2e1c08'; c.lineWidth = 1.2;
+  // neck from the foot up to the motor
+  rr(c, -15.5, 18, 6, 12, 1.5); c.fillStyle = brassFill(c, -16, 0, -9, 0); c.fill(); c.stroke();
+  // motor housing: horizontal drum on the back, with cooling ribs
+  rr(c, -24, -7, 24, 26, 9); c.fillStyle = brassFill(c, 0, -7, 0, 19); c.fill(); c.stroke();
+  c.save(); rr(c, -24, -7, 24, 26, 9); c.clip();
+  c.strokeStyle = 'rgba(60,38,8,0.5)'; c.lineWidth = 1;
+  for (var i = 0; i < 4; i++) { var rx = -20 + i * 4.6; c.beginPath(); c.moveTo(rx, -6); c.lineTo(rx, 18); c.stroke(); }
+  c.strokeStyle = 'rgba(255,245,205,0.45)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-19, -4.5); c.lineTo(-4, -4.5); c.stroke();
+  c.restore();
+  // shaft to the cage
+  rr(c, 0, 2.5, 6, 6, 1); c.fillStyle = '#8a6522'; c.fill(); c.stroke();
+  // blade cage seen edge-on: a narrow ellipse-ish lens at the front
+  var ex = 9, ey = 3, rw = 4.6, rh = 19;
+  shadowOn(c); c.beginPath(); c.ellipse(ex, ey, rw, rh, 0, 0, 6.2832); c.fillStyle = 'rgba(200,160,70,0.28)'; c.fill(); shadowOff(c);
+  c.save(); c.beginPath(); c.ellipse(ex, ey, rw - 0.8, rh - 1.2, 0, 0, 6.2832); c.clip();
+  c.fillStyle = o.powered ? 'rgba(255,225,140,0.55)' : 'rgba(180,140,60,0.35)'; c.fillRect(ex - rw, ey - rh, rw * 2, rh * 2);
+  for (var b = 0; b < 3; b++) {   // blades as moving slanted streaks
+    var ph = ((spin * 0.6 + b / 3) % 1) * 2 - 1, by = ey + ph * rh;
+    c.fillStyle = 'rgba(120,80,20,0.55)'; c.beginPath(); c.ellipse(ex, by, rw, 2.4, 0.5, 0, 6.2832); c.fill();
   }
-  // direction chevron (the fan blows this way)
-  c.save(); c.translate(o.x + d[0] * 25, o.y + d[1] * 25); c.rotate(Math.atan2(d[1], d[0]));
-  c.fillStyle = o.powered ? '#ffd34d' : 'rgba(240,215,140,0.85)'; c.strokeStyle = 'rgba(60,40,5,0.8)'; c.lineWidth = 1.2;
-  c.beginPath(); c.moveTo(5, 0); c.lineTo(-3, -6); c.lineTo(-1, 0); c.lineTo(-3, 6); c.closePath(); c.fill(); c.stroke(); c.restore();
+  c.restore();
+  c.strokeStyle = '#3a2508'; c.lineWidth = 1.6; c.beginPath(); c.ellipse(ex, ey, rw, rh, 0, 0, 6.2832); c.stroke();
+  c.strokeStyle = '#e7c36a'; c.lineWidth = 0.9; c.beginPath(); c.ellipse(ex, ey, rw - 0.5, rh - 0.6, 0, 0, 6.2832); c.stroke();
+  steelScrew(c, -23.5, 6, 1.8);   // back cap of the motor
+  c.restore();
 }
 function rivet(c, x, y, r) {
   var g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
@@ -1609,32 +1787,37 @@ function render0() {
     (level.snap || []).forEach(function (z) {
       if (z.parts.indexOf(drag.part) < 0) return;
       z.cells.forEach(function (zc) {
-        if (!canPlace(zc[0], zc[1])) return;
-        ctx.save(); ctx.fillStyle = 'rgba(110,220,120,0.18)'; ctx.fillRect(zc[0] * 40 + 2, zc[1] * 40 + 2, 36, 36);
-        ctx.strokeStyle = 'rgba(70,200,90,0.95)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.strokeRect(zc[0] * 40 + 2, zc[1] * 40 + 2, 36, 36); ctx.restore();
+        if (!canPlace({ part: drag.part, c: zc[0], r: zc[1], rot: drag.rot })) return;
+        var zx = RG.cx(zc[0]) - 18, zy = RG.cy(zc[1]) - 18;
+        ctx.save(); ctx.fillStyle = 'rgba(110,220,120,0.18)'; ctx.fillRect(zx, zy, 36, 36);
+        ctx.strokeStyle = 'rgba(70,200,90,0.95)'; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.strokeRect(zx, zy, 36, 36); ctx.restore();
       });
     });
   }
   if (drag && drag.moved && drag.cell) {
-    ctx.fillStyle = drag.ok ? 'rgba(90,200,100,0.30)' : 'rgba(230,70,50,0.30)';
-    ctx.fillRect(drag.cell.c * 40 + 1, drag.cell.r * 40 + 1, 38, 38);
-    if (drag.ok) { ctx.save(); ctx.globalAlpha = 0.6; drawPart(ctx, { part: drag.part, rot: drag.rot, x: RG.cx(drag.cell.c), y: RG.cy(drag.cell.r) + (drag.dy || 0) }); ctx.restore(); }
+    var dx0 = RG.cx(drag.cell.c), dy0 = RG.cy(drag.cell.r) + (drag.dy || 0);
+    ctx.fillStyle = !drag.ok ? 'rgba(230,70,50,0.30)' : drag.air ? 'rgba(245,170,40,0.26)' : 'rgba(90,200,100,0.30)';
+    ctx.fillRect(dx0 - 19, dy0 - 19, 38, 38);
+    if (drag.ok) { ctx.save(); ctx.globalAlpha = 0.6; drawPart(ctx, { part: drag.part, rot: drag.rot, x: dx0, y: dy0 }); ctx.restore(); if (drag.air) fallHint(ctx, dx0, dy0); }
   }
   if (mode === 'build' && sel != null && placed[sel]) {   // soft highlight on the selected placed part
-    var sp0 = placed[sel], hx = RG.cx(sp0.c), hy = RG.cy(sp0.r) + (sp0.dy || 0), hr = partExtent(sp0) + 6;
+    var sp0 = placed[sel], spp = selPos(sp0), hx = spp.x, hy = spp.y, hr = partExtent(sp0) + 6;
     ctx.save(); var hg = ctx.createRadialGradient(hx, hy, hr * 0.3, hx, hy, hr);
     hg.addColorStop(0, 'rgba(255,226,140,0.42)'); hg.addColorStop(1, 'rgba(255,226,140,0)');
     ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,214,110,0.75)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.arc(hx, hy, hr - 3, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
   }
-  if (mode === 'build' && tool && !drag) {   // tap-to-place: mark the valid empty cells faintly
-    for (var gc = 0; gc < RG.COLS; gc++) for (var gr = 0; gr < RG.ROWS; gr++) if (canPlace(gc, gr)) {
-      ctx.save(); ctx.strokeStyle = 'rgba(255,236,170,0.28)'; ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]); ctx.strokeRect(gc * 40 + 4, gr * 40 + 4, 32, 32); ctx.restore();
-    }
-    if (hover) {   // mouse only: faint ghost following the pointer, snapped like a drop
+  if (mode === 'build' && tool && !drag && !RG.PARTS[tool.part].link) {   // tap-to-place: faint dots on the free snap points
+    var dk = tool.part + '|' + tool.rot;
+    if (!dotCache || dotCache.k !== dk) { dotCache = { k: dk, pts: [] }; for (var gc = 0; gc <= RG.COLS - 1 + 1e-9; gc += RG.SNAP) for (var gr = 0; gr <= RG.ROWS - 1 + 1e-9; gr += RG.SNAP) if (canPlace({ part: tool.part, c: gc, r: gr, rot: tool.rot })) dotCache.pts.push([RG.cx(gc), RG.cy(gr)]); }
+    ctx.save(); ctx.fillStyle = 'rgba(255,236,170,0.42)'; dotCache.pts.forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.6, 0, 6.2832); ctx.fill(); }); ctx.restore();
+    if (hover) {   // mouse only: faint ghost following the pointer, snapped like a drop (amber when it would fall on Start)
       var hb2 = toBoard({ clientX: hover.x, clientY: hover.y }), hc = cellAt(hb2.x, hb2.y), hq = snapFor(tool.part, hc.c, hc.r, tool.rot);
-      if (hb2.inside && canPlace(hq.c, hq.r)) {
-        ctx.save(); ctx.globalAlpha = 0.38; drawPart(ctx, { part: tool.part, rot: tool.rot, x: RG.cx(hq.c), y: RG.cy(hq.r) + (hq.dy || 0), ghost: true }); ctx.restore();
+      if (hb2.inside && canPlace({ part: tool.part, c: hq.c, r: hq.r, rot: tool.rot, dy: hq.dy })) {
+        var hx1 = RG.cx(hq.c), hy1 = RG.cy(hq.r) + (hq.dy || 0);
+        if (hq.air) { ctx.fillStyle = 'rgba(245,170,40,0.22)'; ctx.fillRect(hx1 - 19, hy1 - 19, 38, 38); }
+        ctx.save(); ctx.globalAlpha = 0.38; drawPart(ctx, { part: tool.part, rot: tool.rot, x: hx1, y: hy1, ghost: true }); ctx.restore();
+        if (hq.air) fallHint(ctx, hx1, hy1);
       }
     }
   }
@@ -1646,23 +1829,13 @@ function render0() {
     ctx.fillStyle = g; ctx.fillRect(b.x, b.y, b.w, b.h);
     ctx.strokeStyle = '#3d2210'; ctx.lineWidth = 1.6; ctx.strokeRect(b.x, b.y, b.w, b.h);
     ctx.strokeStyle = 'rgba(255,225,170,0.35)'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
-    steelScrew(ctx, b.x + 6, b.y + 6, 2.6); steelScrew(ctx, b.x + b.w - 6, b.y + 6, 2.6);
-    if (b.h > 60) { steelScrew(ctx, b.x + 6, b.y + b.h - 6, 2.6); steelScrew(ctx, b.x + b.w - 6, b.y + b.h - 6, 2.6); }
+    var sr = Math.min(2.6, Math.min(b.w, b.h) / 2 - 1.6);
+    if (b.w < 22) { steelScrew(ctx, b.x + b.w / 2, b.y + 7, sr); if (b.h > 60) steelScrew(ctx, b.x + b.w / 2, b.y + b.h - 7, sr); }        // narrow post: one screw, centred
+    else if (b.h < 22) { steelScrew(ctx, b.x + 7, b.y + b.h / 2, sr); steelScrew(ctx, b.x + b.w - 7, b.y + b.h / 2, sr); }               // thin shelf: one at each end
+    else { steelScrew(ctx, b.x + 6, b.y + 6, sr); steelScrew(ctx, b.x + b.w - 6, b.y + 6, sr); if (b.h > 60) { steelScrew(ctx, b.x + 6, b.y + b.h - 6, sr); steelScrew(ctx, b.x + b.w - 6, b.y + b.h - 6, sr); } }
     ctx.restore();
   });
-  // wire cables between touching electric parts
-  var elec = {}; s.batteries.forEach(function (b) { elec[RG.key(b.c, b.r)] = 1; }); s.wires.forEach(function (w) { elec[RG.key(w.c, w.r)] = 2; });
-  s.fans.forEach(function (f) { elec[RG.key(f.c, f.r)] = 3; }); s.motors.forEach(function (m) { elec[RG.key(m.c, m.r)] = 3; });
-  s.wires.forEach(function (w) {
-    var any = false;
-    [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(function (n, i) {
-      var t = elec[RG.key(w.c + n[0], w.r + n[1])]; if (!t) return; any = true;
-      if (t === 2 && i > 1) return;
-      cable(w.x, w.y, w.x + n[0] * 40, w.y + n[1] * 40, w.powered);
-    });
-    if (!any) cable(w.x - 12, w.y, w.x + 12, w.y, false);
-  });
-  s.wires.forEach(function (w) { drawArt(ctx, 'wireNode', w.x, w.y, { noShadow: false }); if (w.powered) { ctx.fillStyle = 'rgba(255,214,90,0.55)'; ctx.beginPath(); ctx.arc(w.x, w.y, 8, 0, 6.2832); ctx.fill(); } });
+
   // goal star
   s.stars.forEach(function (st) {
     var pulse = 1 + Math.sin(nowT * 3) * 0.06;
@@ -1706,20 +1879,28 @@ function render0() {
       ctx.strokeStyle = 'rgba(170,220,255,0.55)'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(g.ax, g.ay); ctx.lineTo(g.bx, g.by); ctx.stroke(); shadowOff(ctx);
       ctx.strokeStyle = 'rgba(90,150,210,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(g.ax, g.ay - 4.5); ctx.lineTo(g.bx, g.by - 4.5); ctx.moveTo(g.ax, g.ay + 4.5); ctx.lineTo(g.bx, g.by + 4.5); ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(g.ax + 12, g.ay - 1.5); ctx.lineTo(g.ax + 50, g.ay - 1.5); ctx.stroke(); ctx.restore();
-      brassBolt(ctx, g.ax, g.ay, 3.6); brassBolt(ctx, g.bx, g.by, 3.6);
+      steelScrew(ctx, g.ax + 2, g.ay, 2.8); steelScrew(ctx, g.bx - 2, g.by, 2.8);
     }
   });
   drawNewParts(ctx, s);
   s.fans.forEach(function (f) {
-    if (f.powered && mode === 'run') {
-      ctx.strokeStyle = TH.name === 'parchment' ? 'rgba(43,85,163,0.28)' : 'rgba(255,255,255,0.32)'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-      for (var i = 0; i < 4; i++) {
-        var d = ((nowT * 120 + i * 50) % 180) + 22, px = -f.dy, py = f.dx, o = (i - 1.5) * 10;
-        ctx.beginPath(); ctx.moveTo(f.x + f.dx * d + px * o, f.y + f.dy * d + py * o); ctx.lineTo(f.x + f.dx * (d + 14) + px * o, f.y + f.dy * (d + 14) + py * o); ctx.stroke();
-      } ctx.lineCap = 'butt';
+    if (f.powered && mode === 'run') {   // 3 faint wavy air lines in front of the cage, drifting out in the blow direction
+      var dir = f.dx >= 0 ? 1 : -1, x0 = f.x + dir * 16;
+      ctx.save(); ctx.strokeStyle = TH.name === 'parchment' ? 'rgba(43,85,163,' : 'rgba(255,255,255,'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+      for (var i = -1; i <= 1; i++) {
+        var ph = ((nowT * 0.9 + (i + 1) / 3) % 1), xs = x0 + dir * ph * 10, ln = 20 + ph * 6, yy = f.y + 3 + i * 11 + Math.sin(nowT * 3 + i) * 1.2;
+        ctx.strokeStyle = (TH.name === 'parchment' ? 'rgba(43,85,163,' : 'rgba(255,255,255,') + (0.42 * Math.sin(ph * Math.PI)).toFixed(3) + ')';
+        ctx.beginPath(); ctx.moveTo(xs, yy);
+        for (var k = 1; k <= 8; k++) { var t = k / 8; ctx.lineTo(xs + dir * ln * t, yy + Math.sin(t * 6.2832 + nowT * 5 + i) * 1.8); }
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     drawPart(ctx, { part: 'fan', rot: f.rot, x: f.x, y: f.y, powered: f.powered, spin: f.ang });
   });
+  // wires: stretchy cables from a battery to the part it powers; they follow both ends
+  s.wires.forEach(function (w) { var e = wireEnds(s, w); if (e) cableCurve(cablePts(e), w.powered && mode === 'run', w.powered); });
+  if (mode === 'build' && tool && RG.PARTS[tool.part].link) wireToolHints(s);
   s.planks.forEach(function (p) { drawPart(ctx, { part: 'plank', rot: p.rot, x: p.x, y: p.y }); });
   (s.curves || []).forEach(function (p) { drawCurve(ctx, p.x, p.y, p.rot); });
   // ropes
@@ -1727,16 +1908,10 @@ function render0() {
     if (!rp.b.alive) return;
     var ex = rp.b.x, ey = rp.b.y + (rp.b.kind === 'balloon' ? 18 : 0);
     ctx.save(); ctx.lineCap = 'round';
-    if (!rp.cut) {
-      ctx.strokeStyle = TH.ropeDark; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(rp.ax, rp.ay); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.strokeStyle = TH.rope; ctx.lineWidth = 2; ctx.stroke();
-    } else {
-      var dx = rp.cutAt.x - rp.ax, dy = rp.cutAt.y - rp.ay;
-      ctx.strokeStyle = TH.ropeDark; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(rp.ax, rp.ay); ctx.lineTo(rp.ax + dx * 0.85, rp.ay + dy * 0.85 + 4); ctx.stroke();
-      ctx.strokeStyle = TH.rope; ctx.lineWidth = 2; ctx.stroke();
-    }
+    if (!rp.cut) drawRope(ctx, rp.ax, rp.ay, ex, ey);
+    else { var dx = rp.cutAt.x - rp.ax, dy = rp.cutAt.y - rp.ay; drawRope(ctx, rp.ax, rp.ay, rp.ax + dx * 0.85, rp.ay + dy * 0.85 + 4); }
     ctx.restore();
-    brassBolt(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3 : rp.ay > RG.H - 10 ? -3 : 0), 4);
+    steelScrew(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3.5 : rp.ay > RG.H - 10 ? -3.5 : 0), 3.2);
   });
   s.scissors.forEach(function (sc) {
     drawScissorsH(ctx, sc.x, sc.y, sc.dir || 1, sc.fired);
@@ -1749,17 +1924,13 @@ function render0() {
   });
   // balls and balloons
   s.baskets.forEach(function (bk) { drawBucket(ctx, s, bk); });
+  // layers: bucket (back) -> ball -> bucket front wall + front rim + side rims over the ball
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
-    var inB = null;
-    s.baskets.forEach(function (bk) { var h = bk.y - b.y; if (Math.abs(b.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 10 && h > 0) inB = bk; });
-    if (inB) { // a ball in the bucket is hidden only by the FRONT of the rim: its top part always shows above it
-      var gg = inB.g, ry0 = inB.y - gg.yTop;
-      ctx.save(); ctx.beginPath(); ctx.moveTo(inB.x - 90, ry0 - 160); ctx.lineTo(inB.x + 90, ry0 - 160); ctx.lineTo(inB.x + 90, ry0); ctx.lineTo(inB.x + gg.O / 2 + 1, ry0);
-      ctx.ellipse(inB.x, ry0, gg.O / 2 + 1, gg.ry, 0, 0, Math.PI); ctx.lineTo(inB.x - 90, ry0); ctx.closePath(); ctx.clip();
-      drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.ang, noShadow: true }); ctx.restore();
-    } else drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' ? 0 : b.ang });
+    var inB = s.baskets.some(function (bk) { var h = bk.y - b.y; return Math.abs(b.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 14 && h > 0; });
+    drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' ? 0 : b.ang, noShadow: inB });
   });
+  s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) drawBucketFront(ctx, s, bk); });
   s.baskets.forEach(function (bk) { bucketFx(ctx, s, bk); });
   particles.forEach(function (p) { ctx.fillStyle = (p.col || 'rgba(170,215,250,') + Math.max(0, Math.min(1, p.life)) + ')'; ctx.fillRect(p.x, p.y, p.sz || 4, p.sz ? p.sz * 0.8 : 3); });
   ctx.textAlign = 'center';
@@ -1833,6 +2004,19 @@ function drawBucket(c, s, bk) {
   if (dt >= 0 && dt < 70) ang = 0.09 * Math.sin(dt * 0.5) * Math.exp(-dt / 16);              // wobble
   c.save(); c.translate(bk.x, bk.y); c.rotate(ang); c.scale(1, sq); drawArt(c, 'basket', 0, 0, { scale: g.k }); c.restore();
 }
+// the bucket's front: everything except the opening above the front lip, redrawn over a ball inside
+function drawBucketFront(c, s, bk) {
+  var g = bk.g, dt = bk.winAt >= 0 ? s.t - bk.winAt : -1, dh = bk.hitAt >= 0 ? s.t - bk.hitAt : -1, ang = 0, sq = 1;
+  if (dh >= 0 && dh < 14) sq = 1 - 0.05 * Math.sin(dh / 14 * Math.PI);
+  if (dt >= 0 && dt < 70) ang = 0.09 * Math.sin(dt * 0.5) * Math.exp(-dt / 16);
+  c.save(); c.translate(bk.x, bk.y); c.rotate(ang); c.scale(1, sq);
+  var hw = g.O / 2 - BK_IN, ry = g.ry * (hw / (g.O / 2)), yr = -g.yTop + BK_DY;
+  c.beginPath(); c.rect(-200, -400, 400, 600);                               // whole area ...
+  c.moveTo(-hw, -400); c.lineTo(hw, -400); c.lineTo(hw, yr); c.ellipse(0, yr, hw, ry, 0, 0, Math.PI, false); c.lineTo(-hw, -400); c.closePath();   // ... minus the opening above the front lip
+  c.clip('evenodd');
+  drawArt(c, 'basket', 0, 0, { scale: g.k, noShadow: true }); c.restore();
+}
+var BK_IN = 3, BK_DY = 0;
 function star4(c, x, y, r) { c.beginPath(); c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y); c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y); c.quadraticCurveTo(x, y, x, y - r); c.fill(); }
 function bucketFx(c, s, bk) {
   var g = bk.g, rx = bk.x, ry = bk.y - g.yTop, dh = bk.hitAt >= 0 ? s.t - bk.hitAt : -1, dt = bk.winAt >= 0 ? s.t - bk.winAt : -1;
@@ -1848,6 +2032,60 @@ function bucketFx(c, s, bk) {
       c.fillStyle = (i % 2 ? 'rgba(255,244,170,' : 'rgba(255,255,255,') + (1 - f2) + ')'; star4(c, sx, sy, 2.2 + (i % 3) * 1.2 * (1 - f2));
     }
   }
+}
+// amber 'will fall' hint under a bench part placed with nothing below it
+function fallHint(c, x, y) {
+  c.save(); c.strokeStyle = 'rgba(230,140,20,0.85)'; c.fillStyle = 'rgba(230,140,20,0.85)'; c.lineWidth = 1.6; c.setLineDash([3, 3]);
+  c.beginPath(); c.moveTo(x, y + 20); c.lineTo(x, y + 34); c.stroke(); c.setLineDash([]);
+  c.beginPath(); c.moveTo(x - 4, y + 33); c.lineTo(x + 4, y + 33); c.lineTo(x, y + 39); c.closePath(); c.fill(); c.restore();
+}
+// a stretchy rubber cable along a sagging curve, brass plugs at both ends
+function cableCurve(q, flow, on) {
+  function path(dy) { ctx.beginPath(); ctx.moveTo(q[0], q[1] + dy); ctx.quadraticCurveTo(q[2], q[3] + dy, q[4], q[5] + dy); }
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,0.30)'; ctx.lineWidth = 5; path(2); ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,12,6,0.95)'; ctx.lineWidth = 4.6; path(0); ctx.stroke();
+  ctx.strokeStyle = on ? TH.cableOn : TH.cableOff; ctx.lineWidth = 3.2; path(0); ctx.stroke();
+  ctx.strokeStyle = on ? 'rgba(255,240,190,0.75)' : 'rgba(255,225,190,0.35)'; ctx.lineWidth = 0.9; path(-0.9); ctx.stroke();
+  if (flow) { ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 1.4; ctx.setLineDash([2, 9]); ctx.lineDashOffset = -nowT * 36; path(0); ctx.stroke(); ctx.setLineDash([]); }
+  [[q[0], q[1]], [q[4], q[5]]].forEach(function (pt) {
+    var g = ctx.createRadialGradient(pt[0] - 1, pt[1] - 1, 0.5, pt[0], pt[1], 3.4); g.addColorStop(0, '#fff2c0'); g.addColorStop(0.5, '#d4a43a'); g.addColorStop(1, '#6e4f12');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pt[0], pt[1], 3.2, 0, 6.2832); ctx.fill(); ctx.strokeStyle = 'rgba(40,25,5,0.9)'; ctx.lineWidth = 0.8; ctx.stroke();
+  });
+  ctx.restore();
+}
+// Wire tool: rings on batteries / fans / motors; after the first tap, a dashed cable follows the pointer
+function wireToolHints(s) {
+  var ring = function (x, y, r, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.stroke(); ctx.restore(); };
+  var first = null;
+  [['battery', s.batteries], ['fan', s.fans], ['motor', s.motors]].forEach(function (L) {
+    L[1].forEach(function (o) {
+      var y = o.y + (L[0] === 'fan' ? 6 : 0), isFirst = wireFrom && wireFrom.ref === o.ref; if (isFirst) first = { x: o.x, y: y };
+      var want = !wireFrom ? true : (wireFrom.kind === 'battery') !== (L[0] === 'battery');
+      if (isFirst) ring(o.x, y, 22, 'rgba(255,214,90,0.95)'); else if (want) ring(o.x, y, 22, 'rgba(255,236,170,0.55)');
+    });
+  });
+  if (first && hover) { var hb = toBoard({ clientX: hover.x, clientY: hover.y }); ctx.save(); ctx.globalAlpha = 0.6; cableCurve(cablePts([first.x, first.y, hb.x, hb.y]), false, false); ctx.restore(); }
+  ctx.save(); ctx.fillStyle = 'rgba(20,14,6,0.72)'; rr(ctx, RG.W / 2 - 92, 4, 184, 17, 8); ctx.fill();
+  ctx.fillStyle = '#ffe9b0'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText(wireFrom ? (wireFrom.kind === 'battery' ? 'Now tap the fan or motor' : 'Now tap a battery') : 'Wire: tap a battery, then a fan or motor', RG.W / 2, 15.5); ctx.restore();
+}
+// hemp rope: two twisted strands (diagonal stripes), tan with a darker outline
+function drawRope(c, x0, y0, x1, y1, w) {
+  w = w || 4.2; var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 0.5) return;
+  c.save(); c.translate(x0, y0); c.rotate(Math.atan2(dy, dx)); c.lineCap = 'round';
+  c.strokeStyle = 'rgba(0,0,0,0.22)'; c.lineWidth = w + 1.6; c.beginPath(); c.moveTo(0, 1.4); c.lineTo(L, 1.4); c.stroke();
+  c.strokeStyle = '#4a3314'; c.lineWidth = w + 1.4; c.beginPath(); c.moveTo(0, 0); c.lineTo(L, 0); c.stroke();
+  c.strokeStyle = '#c9a66b'; c.lineWidth = w; c.stroke();
+  c.save(); c.beginPath(); c.rect(-1, -w / 2, L + 2, w); c.clip();
+  var h = w / 2, step = w * 0.95;
+  for (var t = -w; t < L + w; t += step) {   // strand A (darker groove) and strand B (lit ridge), interleaved
+    c.strokeStyle = 'rgba(110,74,30,0.95)'; c.lineWidth = w * 0.26; c.beginPath(); c.moveTo(t, -h); c.lineTo(t + w * 0.9, h); c.stroke();
+    c.strokeStyle = 'rgba(245,222,170,0.85)'; c.lineWidth = w * 0.16; c.beginPath(); c.moveTo(t + step * 0.45, -h); c.lineTo(t + step * 0.45 + w * 0.55, h * 0.1); c.stroke();
+  }
+  var sh = c.createLinearGradient(0, -h, 0, h); sh.addColorStop(0, 'rgba(255,240,200,0.18)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(40,20,0,0.35)');
+  c.fillStyle = sh; c.fillRect(-1, -h, L + 2, w); c.restore();
+  c.restore();
 }
 function cable(x0, y0, x1, y1, on) {
   ctx.save(); ctx.lineCap = 'round';
@@ -1866,13 +2104,14 @@ function devShot() {
   if (q.shot === 'select') { showSelect(); return true; }
   if (q.shot === 'free') {
     loadFree(); if (q.p) trayPage = +q.p;
-    if (q.layout) { placed = JSON.parse(decodeURIComponent(q.layout)).map(function (p) { return { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; }); }
+    if (q.layout) { placed = loadPlaced(JSON.parse(decodeURIComponent(q.layout))); }
     preview = RG.build(level, placed, true); buildTray(); updateButtons();
     if (q.steps) { mode = 'run'; sim = RG.build(level, placed); updateButtons(); buildTray(); for (var i0 = 0; i0 < +q.steps; i0++) { RG.step(sim); sim.events.length = 0; } nowT = (+q.steps) / 60; frozen = true; }
     return true;
   }
   var li = (+q.l || 1) - 1; loadLevel(li);
-  var sol = RG.LEVELS[li].solution; placed = sol.slice(0, q.n != null ? +q.n : sol.length).map(function (p) { return { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; });
+  var sol = RG.LEVELS[li].solution; placed = loadPlaced(sol.slice(0, q.n != null ? +q.n : sol.length));
+  if (q.layout) placed = loadPlaced(JSON.parse(decodeURIComponent(q.layout)));
   preview = RG.build(level, placed, true); buildTray();
   if (q.shot === 'run') {
     mode = 'run'; sim = RG.build(level, placed); updateButtons(); buildTray();
