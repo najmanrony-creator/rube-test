@@ -177,6 +177,7 @@ var SCISH = { piv: 19, gap: 19, base: 14.5, h1: [-35.7, -11.9], h2: [-36.5, 4.9]
 var BODY = {
   bouncy:  { r: 13, mass: 1,    e: 0.8,  grav: 1,    drag: 0.02 },
   bowling: { r: 16, mass: 5,    e: 0.1,  grav: 1,    drag: 0.0 },
+  steel:   { r: 10, mass: 6,    e: 0.12, grav: 1,    drag: 0.0, ferro: true },   // solid steel ball: smaller than the bowling ball but denser (about 3x), low bounce, magnetic
   balloon: { r: 17, mass: 0.25, e: 0.4,  grav: -0.42, drag: 2.2 }
 };
 
@@ -186,6 +187,7 @@ var PARTS = {
   curve:    { label: 'Curved Plank', rots: 4, info: 'A quarter-circle wooden ramp. Turns a falling ball into a roll, and a roll into a drop. Use the rotate button to turn.' },
   bouncy:   { label: 'Bouncy',  rots: 1, info: 'Light and springy.' },
   bowling:  { label: 'Bowling', rots: 1, info: 'Heavy. Smashes glass.' },
+  steel:    { label: 'Steel Ball', rots: 1, info: 'Small, dense and magnetic: a magnet pulls it. Smashes glass.' },
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
   fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
   battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
@@ -194,7 +196,7 @@ var PARTS = {
   scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
   spring:   { label: 'Spring',       rots: 3, info: 'Launches what lands on it. Tap to aim: up, up-right, up-left.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
-  magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the bowling ball. Use the rotate button to turn it.' },
+  magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the steel ball and holds a spring beside it compressed. Scissors and bell are iron but stay put. Rotate to aim it.' },
   dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor; near another domino it snaps to a good gap for a chain.' },
   seesaw:   { label: 'Seesaw',       rots: 1, info: 'A weight on one end launches what sits on the other.' },
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
@@ -204,7 +206,7 @@ var PARTS = {
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
-var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet',
+var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
   'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'rballoon'];
 var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
@@ -399,7 +401,7 @@ function collideKin(s, b, k) {
     b.vx += dvn * nx * f; b.vy += dvn * ny * f;
     var tx = -ny, ty = nx, vt = rvx * tx + rvy * ty; b.vx -= tx * vt * k.fric * f; b.vy -= ty * vt * k.fric * f;
     if (k.react) k.react(b, (b.vx - ovx) * b.mass, (b.vy - ovy) * b.mass, qx, qy);
-    if (vn < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vn });
+    if (vn < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vn, surf: 'kin' });
   }
   b.contact = true;
 }
@@ -457,7 +459,7 @@ function benchSnap(level, placed, p, skip, zone) {
   if (L - start <= SNAP * CELL + 0.01 && L - start >= -SNAP * CELL / 2) return { c: p.c, r: p.r, dy: L - B - cy(p.r), air: false };
   return { c: p.c, r: p.r, dy: 0, air: true, fall: L - start };
 }
-function isBall(t) { return t === 'bouncy' || t === 'bowling' || t === 'balloon'; }
+function isBall(t) { return t === 'bouncy' || t === 'bowling' || t === 'steel' || t === 'balloon'; }
 // distance from a ball's centre to its bottom, and to a domino's bottom (drawn size == physics size)
 function restBottom(part) { if (isBall(part)) return BODY[part].r; if (part === 'dominoes') return -6; return null; }
 // horizontal surfaces under the board that a ball / domino can rest on: planks (flat), shelves, blocks, floor, pulley platforms
@@ -538,7 +540,7 @@ function build(level, placed) {
         s.planks.push({ x: x, y: y, rot: it.rot || 0, fixed: it.fixed, seg: addSeg(s, e[0], e[1], e[2], e[3], { hw: 7, kind: 'plank', e: 0.55 }) });
         break;
       }
-      case 'bouncy': case 'bowling': case 'balloon': {
+      case 'bouncy': case 'bowling': case 'steel': case 'balloon': {
         var p = BODY[t], b = { kind: t, x: x, y: y, vx: 0, vy: 0, r: p.r, mass: p.mass, e: p.e, grav: p.grav, drag: p.drag, ang: 0, alive: true, fixed: it.fixed };
         b.ref = it.id || it.ref; s.bodies.push(b); if (b.ref) ids[b.ref] = b; break;
       }
@@ -731,7 +733,7 @@ function shapesOf(it) {
       for (var i = 0; i < n; i++) { var a0 = g.a0 + (g.a1 - g.a0) * i / n, a1 = g.a0 + (g.a1 - g.a0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
       break;
     }
-    case 'bouncy': case 'bowling': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
+    case 'bouncy': case 'bowling': case 'steel': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
     case 'rballoon': out.push(cap(x, y - RB_LEN + RB_SLACK, x, y - RB_LEN + RB_SLACK, BODY.balloon.r)); break;
     case 'hang': out.push(cap(x, it.r * CELL + 3 + HANG_L, x, it.r * CELL + 3 + HANG_L, BODY.bowling.r)); break;
     case 'battery': c2(-4, 0, 4, 0, 10.5); break;
@@ -801,7 +803,7 @@ function collideSeg(s, b, sg) {
   if (d < 1e-6) { var L = Math.sqrt(L2); nx = -dy / L; ny = dx / L; d = 0; } else { nx = px / d; ny = py / d; }
   var vn = b.vx * nx + b.vy * ny;
   if (sg.glass && b.mass >= 3 && vn < -150) { sg.broken = true; s.events.push({ type: 'break', x: b.x, y: b.y }); return; }
-  if (sg.spring && vn < -25 && nx * sg.spring.nx + ny * sg.spring.ny > 0.3) {   // spring pad: launch along the pad's direction
+  if (sg.spring && !sg.spring.latched && vn < -25 && nx * sg.spring.nx + ny * sg.spring.ny > 0.3) {   // spring pad: launch along the pad's direction
     var sp1 = sg.spring, V = b.kind === 'balloon' ? 330 : b.mass >= 3 ? SPRING_VH : SPRING_V, tgx = -sp1.ny, tgy = sp1.nx, vtg = b.vx * tgx + b.vy * tgy;
     b.x += nx * (R - d); b.y += ny * (R - d);
     // the spring never adds energy: the rebound along its axis is the incoming speed times a restitution below 1 (capped at the old launch speed)
@@ -815,7 +817,7 @@ function collideSeg(s, b, sg) {
     var e = vn < -40 ? (b.kind === 'bouncy' ? 0.82 * Math.min(1, sg.e / 0.5) : b.e * sg.e * 1.25) : 0;
     if (e > 0.9) e = 0.9;
     b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
-    if (vn < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vn });
+    if (vn < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vn, surf: sg.kind });
   }
   var tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty, dv;
   if (sg.belt) { var L3 = Math.sqrt(L2), target = sg.belt * ((dx / L3) * tx + (dy / L3) * ty); dv = (target - vt) * 0.12; }
@@ -853,13 +855,14 @@ function substep(s) {
         }
       }
     }
-    if (b.kind === 'bowling') for (j = 0; j < s.magnets.length; j++) {   // magnets pull the (iron) bowling ball only
+    if (BODY[b.kind] && BODY[b.kind].ferro) for (j = 0; j < s.magnets.length; j++) {   // magnets pull ferromagnetic free bodies only (the steel ball). Bowling ball, rubber ball, balloon, wood: ignored. Scissors and bells are fixed parts, never moved.
       var mg = s.magnets[j], mx = mg.px - b.x, my = mg.py - b.y, mdist = Math.sqrt(mx * mx + my * my);
       if (mdist < MAG_R && mdist > 0.5) {
         var ux = b.x - mg.x, uy = b.y - mg.y, ul = Math.sqrt(ux * ux + uy * uy) || 1;
         if ((ux * mg.dx + uy * mg.dy) / ul > -0.25) {
           var am = MAG_K * (1 - mdist / MAG_R); ax += mx / mdist * am; ay += my / mdist * am; mg.act = s.t;
-          if (mdist < b.r + MAG_POLE + 8) { var dmp = 1 - 8 * DT; b.vx *= dmp; b.vy *= dmp; }
+          if (mdist < b.r + MAG_POLE + 8) { if (!b.magHeld) { b.magHeld = true; s.events.push({ type: 'magnet', v: Math.sqrt(b.vx * b.vx + b.vy * b.vy), x: b.x, y: b.y }); } var dmp = 1 - 8 * DT; b.vx *= dmp; b.vy *= dmp; }
+          else if (mdist > b.r + MAG_POLE + 24) b.magHeld = false;
         }
       }
     }
@@ -1033,7 +1036,11 @@ function step(s) {
   s.motors.forEach(function (m) { m.ang += m.dir * 3 * spin; });
   s.belts.forEach(function (b) { b.ang += b.dir * 3 * spin; });
   s.scissors.forEach(function (c) { if (c.snap > 0) c.snap--; });
-  s.springs.forEach(function (c) { if (c.comp > 0) c.comp--; });
+  s.springs.forEach(function (c) {   // a magnet whose pole is right at the pad holds the (iron) spring compressed: a latch. The spring itself never moves.
+    var lat = false, pcx = c.x + c.nx * 13, pcy = c.y + c.ny * 13;
+    for (var mi = 0; mi < s.magnets.length; mi++) { var mgl = s.magnets[mi]; if (Math.hypot(mgl.px - pcx, mgl.py - pcy) < 32) lat = true; }
+    c.latched = lat; if (lat) c.comp = 6; else if (c.comp > 0) c.comp--;
+  });
   s.bells.forEach(function (c) { if (c.ring > 0) c.ring--; });
   s.candles.forEach(function (cd) {
     var rb = cd.rb;
@@ -1501,6 +1508,15 @@ var ART = {
   bouncy: function (ctx) { ball(ctx, 13, '#ffd54a', '#d79a10'); },
   bowling: function (ctx) { ball(ctx, 16, '#5b82cf', THEME.blueDark); },
   bowlingBlack: function (ctx) { ball(ctx, 16, '#666', '#111'); },
+  steel: function (ctx, o) {   // solid steel ball bearing: gunmetal with a machined equator and two pits that turn with the roll, fixed lamp-light highlight
+    var r = 10, a = o && o.ang || 0, g = ctx.createRadialGradient(-r * 0.3, -r * 0.35, r * 0.08, 0, 0, r);
+    g.addColorStop(0, '#e9edf2'); g.addColorStop(0.35, '#a3abb6'); g.addColorStop(0.8, '#5a616b'); g.addColorStop(1, '#2b2f36');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = 'rgba(15,18,24,0.85)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r - 0.5, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = 'rgba(20,24,30,0.55)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-r * 0.92, 0.5); ctx.quadraticCurveTo(0, r * 0.28, r * 0.92, 0.5); ctx.stroke();
+    ctx.fillStyle = 'rgba(15,18,24,0.6)'; ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.3, 1.1, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(-r * 0.4, r * 0.4, 1.1, 0, 6.2832); ctx.fill();
+    ctx.save(); ctx.rotate(-a); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.ellipse(-r * 0.36, -r * 0.4, r * 0.2, r * 0.12, -0.7, 0, 6.2832); ctx.fill(); ctx.restore();
+  },
   balloon: function (ctx) { ctx.save(); ctx.scale(1, 1.15); ball(ctx, 16, '#ff7a66', THEME.red); ctx.restore(); },
   plank: function (ctx) { rr(ctx, -45, -5, 90, 10, 3); ctx.fillStyle = THEME.wood; ctx.fill(); },
   fan: function (ctx) { ctx.fillStyle = THEME.brass; ctx.beginPath(); ctx.arc(0, 0, 16, 0, 6.2832); ctx.fill(); },
@@ -1558,47 +1574,160 @@ function drawScissorsH(c, x, y, dir, shut) {
 }
 var FAN_ANG = [0, -Math.PI / 2, Math.PI, Math.PI / 2], FRAME = 9;
 
-/* ---------- sound (made in code) ---------- */
-var AC = null, muted = false;
+/* ---------- sound: everything is synthesized in code with WebAudio (noise bursts, filtered resonators, modal synthesis). No samples, no downloads. ---------- */
+var AC = null, muted = false, MASTER = null, REVERB = null, NBUF = null, BBUF = null, AMB = null, voices = 0;
 try { muted = localStorage.getItem(STORE + '.mute') === '1'; } catch (e) {}
-function audio() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
-function tone(f, d, type, vol, f2, delay) {
-  if (muted) return; var a = audio(); if (!a) return;
-  var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain();
-  o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-  g.gain.setValueAtTime(vol || 0.15, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.02);
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); initAudio(); } catch (e) { AC = null; } }
+  if (AC && AC.state === 'suspended' && AC.resume) { var rp = AC.resume(); if (rp && rp.catch) rp.catch(function () {}); }
+  return AC;
 }
-function noise(d, vol, hp) {
-  if (muted) return; var a = audio(); if (!a) return;
-  var n = Math.floor(a.sampleRate * d), buf = a.createBuffer(1, n, a.sampleRate), ch = buf.getChannelData(0);
-  for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * (1 - i / n);
-  var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  f.type = 'highpass'; f.frequency.value = hp || 1500; g.gain.value = vol || 0.2;
-  s.buffer = buf; s.connect(f); f.connect(g); g.connect(a.destination); s.start();
+function initAudio() {
+  var a = AC, i, c, comp = a.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
+  MASTER = a.createGain(); MASTER.gain.value = 2.4; MASTER.connect(comp); comp.connect(a.destination);
+  // a small workshop room: a decaying-noise impulse, mixed in quietly
+  var n = Math.floor(a.sampleRate * 0.45), ir = a.createBuffer(2, n, a.sampleRate);
+  for (c = 0; c < 2; c++) { var d = ir.getChannelData(c); for (i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+  var cv = a.createConvolver(); cv.buffer = ir; REVERB = a.createGain(); REVERB.gain.value = 0.16; REVERB.connect(cv); cv.connect(MASTER);
+  var L = Math.floor(a.sampleRate * 2); NBUF = a.createBuffer(1, L, a.sampleRate); BBUF = a.createBuffer(1, L, a.sampleRate);
+  var w = NBUF.getChannelData(0), br = BBUF.getChannelData(0), lastv = 0;
+  for (i = 0; i < L; i++) { var r = Math.random() * 2 - 1; w[i] = r; lastv = (lastv + 0.02 * r) / 1.02; br[i] = lastv * 3.5; }   // white and brown noise loops
+  startAmbient();
 }
+function ready() { if (muted) return null; var a = audio(); if (!a || !MASTER || voices > 28) return null; return a; }
+function vox(dur) { voices++; setTimeout(function () { voices--; }, dur * 1000 + 80); }
+var gateT = {};
+function gate(k, ms) { var t = performance.now(); if (gateT[k] && t - gateT[k] < ms) return false; gateT[k] = t; return true; }   // rate limit: repeated impacts never pile up
+function send(a, node, wet) { node.connect(MASTER); if (wet) { var s = a.createGain(); s.gain.value = wet; node.connect(s); s.connect(REVERB); } }
+/* modal synthesis: a struck body is a handful of decaying sine modes, parts = [[freq, amp, decay seconds], ...] */
+function modal(a, t, parts, vol, wet) {
+  var mx = 0; parts.forEach(function (p) {
+    var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = p[0];
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol * p[1], t + 0.001); g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
+    o.connect(g); send(a, g, wet); o.start(t); o.stop(t + p[2] + 0.03); if (p[2] > mx) mx = p[2];
+  }); vox(mx);
+}
+/* a filtered noise burst (the "air" and contact noise of an impact) */
+function nburst(a, t, o) {
+  var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), dur = o.dur, atk = o.atk || 0.002;
+  s.buffer = o.brown ? BBUF : NBUF; f.type = o.type || 'bandpass'; f.frequency.setValueAtTime(o.f, t); if (o.f2) f.frequency.exponentialRampToValueAtTime(o.f2, t + dur); f.Q.value = o.q || 0.8;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(o.vol, t + atk); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); send(a, g, o.wet); s.start(t, Math.random() * 1.4, dur + 0.05); vox(dur);
+}
+function sweep(a, t, f0, f1, dur, vol, type, wet) {
+  var o = a.createOscillator(), g = a.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); send(a, g, wet); o.start(t); o.stop(t + dur + 0.03); vox(dur);
+}
+function lv(v) { return 0.12 + 0.88 * Math.min(1, Math.max(0, (v - 90) / 650)); }        // loudness follows impact speed
+function pf(v) { return 0.88 + 0.24 * Math.min(1, Math.max(0, (v - 90) / 600)); }        // so does pitch, a little
+function rnd(x) { return 1 + (Math.random() * 2 - 1) * x; }
+/* wood: a dull knock (low modes of a plank, inharmonic overtones, fast decay) */
+function woodKnock(a, t, v, base, vol, wet) {
+  var p = pf(v) * base * rnd(0.05), q = vol * lv(v);
+  modal(a, t, [[p, 1, 0.09], [p * 2.32, 0.55, 0.05], [p * 3.98, 0.3, 0.03], [p * 6.1, 0.12, 0.02]], q, wet == null ? 0.1 : wet);
+  nburst(a, t, { dur: 0.025, type: 'lowpass', f: 1600 + v, vol: q * 0.5 });
+}
+/* steel: a dense clink with a clank body underneath (high modes of a small hard sphere) */
+function steelClink(a, t, v, vol, wet) {
+  var p = rnd(0.07) * (0.96 + 0.1 * Math.min(1, v / 600)), q = vol * lv(v);
+  modal(a, t, [[1180 * p, 1, 0.34], [3010 * p, 0.6, 0.21], [5420 * p, 0.34, 0.13], [8100 * p, 0.14, 0.07], [430 * p, 0.55, 0.12]], q, wet == null ? 0.18 : wet);
+  nburst(a, t, { dur: 0.012, type: 'highpass', f: 3500, vol: q * 0.45 });
+}
+function bowlThud(a, t, v, vol) {
+  var q = vol * lv(v); sweep(a, t, 125 * pf(v), 58, 0.2, q, 'sine', 0.06);   // phone speakers cannot play much below 120 Hz, so the body of the thud sits higher
+  nburst(a, t, { dur: 0.15, type: 'lowpass', f: 430, brown: true, vol: q * 1.0 }); modal(a, t, [[210 * pf(v), 0.45, 0.08]], q);
+}
+function rubberBonk(a, t, v, vol) { var q = vol * lv(v); sweep(a, t, 240 * pf(v), 120, 0.085, q, 'sine'); nburst(a, t, { dur: 0.04, type: 'lowpass', f: 1000, vol: q * 0.5 }); }
+function click(a, t, vol, f) { nburst(a, t, { dur: 0.012, f: f || 2800, q: 1.6, vol: vol }); modal(a, t, [[(f || 2800) * 0.5, 0.3, 0.014]], vol); }
 var SFX = {
-  pick: function () { tone(520, 0.06, 'triangle', 0.1); },
-  place: function () { tone(330, 0.08, 'triangle', 0.14, 220); },
-  rotate: function () { tone(700, 0.04, 'square', 0.05); },
-  remove: function () { tone(300, 0.12, 'sine', 0.1, 140); },
-  start: function () { tone(260, 0.12, 'triangle', 0.12); tone(390, 0.18, 'triangle', 0.12, null, 0.1); },
-  reset: function () { tone(390, 0.1, 'triangle', 0.1, 200); },
-  boing: function (v) { tone(180 + Math.min(v, 600) * 0.4, 0.12, 'sine', Math.min(0.18, v / 2500), 90); },
-  thud: function (v) { tone(90, 0.15, 'sine', Math.min(0.3, v / 1500), 50); noise(0.05, 0.05, 400); },
-  clack: function () { tone(900, 0.03, 'square', 0.04); },
-  snip: function () { noise(0.04, 0.25, 3000); tone(1400, 0.05, 'square', 0.05, 900); },
-  smash: function () { noise(0.35, 0.3, 2500); tone(1800, 0.2, 'triangle', 0.05, 2600); },
-  win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.25, 'triangle', 0.13, null, i * 0.11); }); },
-  ding: function () { tone(1318, 0.7, 'sine', 0.13); tone(1976, 0.55, 'sine', 0.07, null, 0.02); tone(2637, 0.4, 'sine', 0.04, null, 0.03); },
-  bad: function () { tone(160, 0.1, 'square', 0.06); },
-  tick: function () { tone(1100, 0.03, 'square', 0.05, 700); },
-  spring: function () { tone(220, 0.22, 'sine', 0.16, 760); tone(110, 0.1, 'triangle', 0.1, 70); },
-  pop: function () { noise(0.12, 0.35, 900); tone(500, 0.08, 'square', 0.08, 120); },
-  bell: function () { [880, 1320, 1760, 2349].forEach(function (f, i) { tone(f, 0.9 - i * 0.1, 'sine', 0.11 / (i + 1), null, i * 0.004); }); },
-  burn: function () { noise(0.25, 0.12, 3500); tone(200, 0.2, 'triangle', 0.05, 90); },
-  tilt: function (v) { tone(140, 0.1, 'triangle', Math.min(0.2, v / 1500), 80); }
+  hit: function (kind, v, surf) {
+    var a = ready(); if (!a || !gate('hit' + kind, 40)) return; var t = a.currentTime;
+    var wood = surf === 'plank' || surf === 'kin' || surf === 'shelf' || surf === 'wedge' || surf === 'candle' || surf === 'springpad';
+    var metal = surf === 'magnet' || (surf && surf.indexOf('pulley') === 0), hollow = surf === 'basket', glass = surf === 'glass';
+    if (kind === 'steel') { steelClink(a, t, v, 0.2); if (wood || hollow) woodKnock(a, t, v, 200, 0.09); else if (!metal) bowlThud(a, t, v * 0.6, 0.1); }
+    else if (kind === 'bowling') { bowlThud(a, t, v, 0.3); if (wood || hollow) woodKnock(a, t, v, 150, 0.16); if (metal) steelClink(a, t, v, 0.06); }
+    else { rubberBonk(a, t, v, 0.17); if (wood || hollow) woodKnock(a, t, v, 260, 0.09); if (metal) steelClink(a, t, v, 0.04); }
+    if (glass) modal(a, t, [[2600, 0.5, 0.18], [4100, 0.25, 0.1]], 0.06 * lv(v));
+  },
+  thud: function (v) { var a = ready(); if (!a || !gate('thud', 40)) return; bowlThud(a, a.currentTime, v, 0.25); },
+  boing: function (v) { var a = ready(); if (!a || !gate('boing', 40)) return; rubberBonk(a, a.currentTime, v, 0.17); },
+  bucketIn: function (v) { var a = ready(); if (!a || !gate('bucket', 80)) return; var t = a.currentTime; sweep(a, t, 130, 80, 0.14, 0.16 * lv(v + 100), 'sine', 0.1); woodKnock(a, t, v + 80, 190, 0.18, 0.2); },
+  clack: function () { var a = ready(); if (!a || !gate('clack', 45)) return; woodKnock(a, a.currentTime, 260, 330, 0.12); },
+  tick: function () { var a = ready(); if (!a || !gate('dom', 30)) return; woodKnock(a, a.currentTime, 230, 560, 0.11, 0.06); },   // one domino tipping into the next
+  magnetSnap: function (v) { var a = ready(); if (!a || !gate('mag', 120)) return; var t = a.currentTime;
+    steelClink(a, t, Math.max(300, v * 1.4), 0.34, 0.15); sweep(a, t, 150, 82, 0.1, 0.28, 'sine'); modal(a, t, [[640, 0.3, 0.2], [1290, 0.15, 0.12]], 0.1); },
+  snip: function () { var a = ready(); if (!a || !gate('snip', 80)) return; var t = a.currentTime;
+    nburst(a, t, { dur: 0.018, type: 'highpass', f: 4200, vol: 0.2 }); nburst(a, t + 0.03, { dur: 0.014, type: 'highpass', f: 5200, vol: 0.14 });
+    modal(a, t, [[3300, 0.5, 0.09], [5100, 0.3, 0.07]], 0.08, 0.1); },
+  smash: function () { var a = ready(); if (!a || !gate('smash', 150)) return; var t = a.currentTime;
+    nburst(a, t, { dur: 0.45, type: 'highpass', f: 2600, vol: 0.2, wet: 0.2 }); nburst(a, t, { dur: 0.02, type: 'bandpass', f: 1500, vol: 0.3 });
+    for (var i = 0; i < 9; i++) modal(a, t + 0.02 + Math.random() * 0.32, [[2200 + Math.random() * 4200, 1, 0.1 + Math.random() * 0.1]], 0.05, 0.2); },
+  spring: function () { var a = ready(); if (!a || !gate('spring', 120)) return; var t = a.currentTime;
+    var o = a.createOscillator(), lf = a.createOscillator(), lg = a.createGain(), g = a.createGain(), fl = a.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.setValueAtTime(330, t); o.frequency.exponentialRampToValueAtTime(205, t + 0.6);
+    lf.frequency.value = 37; lg.gain.setValueAtTime(46, t); lg.gain.exponentialRampToValueAtTime(1, t + 0.55); lf.connect(lg); lg.connect(o.frequency);
+    fl.type = 'lowpass'; fl.frequency.value = 2600; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+    o.connect(fl); fl.connect(g); send(a, g, 0.15); o.start(t); lf.start(t); o.stop(t + 0.7); lf.stop(t + 0.7); vox(0.7);
+    modal(a, t, [[770, 0.4, 0.4], [1340, 0.22, 0.28], [2050, 0.1, 0.18]], 0.1, 0.12); nburst(a, t, { dur: 0.012, type: 'highpass', f: 3000, vol: 0.12 }); },
+  bell: function () { var a = ready(); if (!a || !gate('bell', 250)) return; var t = a.currentTime, f0 = 560;
+    // a struck brass bell: the classic inharmonic partials (hum, prime, tierce, quint, nominal ...) with the long decay on the low ones
+    modal(a, t, [[f0 * 0.5, 0.5, 3.2], [f0, 1, 2.7], [f0 * 1.0027, 0.7, 2.4], [f0 * 1.183, 0.7, 2.1], [f0 * 1.506, 0.35, 1.7], [f0 * 2.0, 0.6, 1.9], [f0 * 2.514, 0.25, 1.2], [f0 * 3.011, 0.2, 0.9], [f0 * 4.166, 0.12, 0.55], [f0 * 5.433, 0.07, 0.32]], 0.1, 0.32);
+    nburst(a, t, { dur: 0.012, f: 3200, q: 1.2, vol: 0.12 }); },
+  ding: function () { var a = ready(); if (!a || !gate('ding', 200)) return; var t = a.currentTime; modal(a, t, [[1250, 1, 0.45], [3010, 0.4, 0.28], [4450, 0.15, 0.15]], 0.07, 0.3); },
+  pop: function () { var a = ready(); if (!a || !gate('pop', 60)) return; var t = a.currentTime;
+    nburst(a, t, { dur: 0.05, type: 'lowpass', f: 2600, f2: 500, vol: 0.34, atk: 0.001 }); nburst(a, t, { dur: 0.008, type: 'highpass', f: 3200, vol: 0.2, atk: 0.0005 }); sweep(a, t, 200, 70, 0.06, 0.2, 'sine'); },
+  burn: function () { var a = ready(); if (!a || !gate('burn', 300)) return; var t = a.currentTime;
+    for (var i = 0; i < 7; i++) nburst(a, t + Math.random() * 0.4, { dur: 0.01, type: 'highpass', f: 2500 + Math.random() * 2500, vol: 0.05 + Math.random() * 0.05 });
+    nburst(a, t, { dur: 0.4, f: 900, q: 0.6, vol: 0.03, atk: 0.1 }); },
+  puff: function () { var a = ready(); if (!a || !gate('puff', 300)) return; nburst(a, a.currentTime, { dur: 0.3, f: 760, f2: 320, q: 0.8, vol: 0.14, atk: 0.025, wet: 0.1 }); },
+  win: function () { var a = ready(); if (!a) return; var t = a.currentTime;
+    // a satisfying mechanical clunk (latch + heavy wood), then one short warm chime. Not a fanfare.
+    sweep(a, t, 112, 54, 0.3, 0.34, 'sine', 0.08); nburst(a, t, { dur: 0.2, type: 'lowpass', f: 650, brown: true, vol: 0.28 }); woodKnock(a, t, 500, 180, 0.22); steelClink(a, t + 0.02, 280, 0.09);
+    modal(a, t + 0.2, [[523.25, 1, 1.5], [1046.5, 0.32, 1.0], [1568, 0.1, 0.65], [262, 0.3, 1.2]], 0.1, 0.4); },
+  /* interface: subtle mechanical clicks and ticks */
+  pick: function () { var a = ready(); if (!a || !gate('ui', 30)) return; click(a, a.currentTime, 0.08, 2800); },
+  place: function () { var a = ready(); if (!a || !gate('ui', 30)) return; var t = a.currentTime; woodKnock(a, t, 290, 270, 0.13, 0.05); click(a, t, 0.05, 2200); },
+  rotate: function () { var a = ready(); if (!a || !gate('ui', 30)) return; var t = a.currentTime; click(a, t, 0.07, 2000); click(a, t + 0.04, 0.06, 2500); },
+  remove: function () { var a = ready(); if (!a || !gate('ui', 30)) return; var t = a.currentTime; nburst(a, t, { dur: 0.13, type: 'lowpass', f: 1400, f2: 300, vol: 0.07, atk: 0.01 }); click(a, t, 0.05, 1800); },
+  start: function () { var a = ready(); if (!a) return; var t = a.currentTime; click(a, t, 0.1, 2000); sweep(a, t + 0.02, 125, 70, 0.14, 0.2, 'sine'); steelClink(a, t + 0.05, 200, 0.05); },
+  reset: function () { var a = ready(); if (!a) return; var t = a.currentTime; [0, 0.05, 0.11, 0.19].forEach(function (d, i) { click(a, t + d, 0.07, 2600 - i * 350); }); },
+  bad: function () { var a = ready(); if (!a || !gate('bad', 120)) return; woodKnock(a, a.currentTime, 160, 130, 0.15, 0.02); },
+  tilt: function (v) { var a = ready(); if (!a || !gate('tilt', 60)) return; woodKnock(a, a.currentTime, v || 200, 200, 0.1); }
 };
+/* ---- continuous layers while a machine runs: ball rumble, steel roll, fan whoosh, pulley creak. Gains follow the simulation every frame. ---- */
+function startAmbient() {
+  var a = AC; AMB = {};
+  function src(buf) { var s = a.createBufferSource(); s.buffer = buf; s.loop = true; return s; }
+  function bp(type, f, q) { var fl = a.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; return fl; }
+  function lay(buf, type, f, q, mod) {
+    var s = src(buf), fl = bp(type, f, q), g = a.createGain(), last = fl, m = null; g.gain.value = 0;
+    if (mod) { m = a.createGain(); m.gain.value = mod.base; var lf = a.createOscillator(), lg = a.createGain(); lf.type = mod.type || 'sine'; lf.frequency.value = mod.hz; lg.gain.value = mod.depth; lf.connect(lg); lg.connect(m.gain); lf.start(); fl.connect(m); last = m; }
+    s.connect(fl); last.connect(g); g.connect(MASTER); s.start(0, Math.random()); return { f: fl, g: g, s: s };
+  }
+  AMB.bowl = lay(NBUF, 'lowpass', 420, 0.9);                                                                   // heavy rolling rumble
+  AMB.roll = lay(NBUF, 'bandpass', 2300, 1.3);                                                                // ball-bearing hiss of a steel ball
+  AMB.fan = lay(NBUF, 'bandpass', 520, 0.6, { base: 0.78, hz: 9, depth: 0.22 });                              // soft whoosh with a blade-pass flutter
+  AMB.creak = lay(NBUF, 'bandpass', 900, 9, { base: 0.5, hz: 11, depth: 0.5, type: 'triangle' });             // rope and wood stick-slip creak
+}
+var ambSim = null, prevOff = [];
+var ambHold = false;   // test hook: while an offline context is injected, only the test drives the layers
+function ambient(s, force) {
+  if (!AMB || !AC || (ambHold && !force)) return; var t = AC.currentTime, bowl = 0, steel = 0, fan = 0, creak = 0, cf = 900;
+  if (s && !muted) {
+    if (ambSim !== s) { ambSim = s; prevOff = []; }
+    s.bodies.forEach(function (b) { if (!b.alive || !b.contact) return; var sp = Math.abs(b.vx); if (sp < 25 || Math.abs(b.vy) > 140) return;
+      var k = Math.min(1, sp / 260); if (b.kind === 'bowling') bowl = Math.max(bowl, k); else if (b.kind === 'steel') steel = Math.max(steel, k); });
+    s.fans.forEach(function (f) { if (f.powered) fan++; });
+    s.pulleys.forEach(function (p, i) { var v = Math.abs(p.off - (prevOff[i] == null ? p.off : prevOff[i])) * 60; prevOff[i] = p.off; if (v > 0.5) { creak = Math.max(creak, Math.min(1, v / 40)); cf = 650 + Math.min(v, 60) * 8; } });
+  }
+  AMB.bowl.g.gain.setTargetAtTime(bowl * 0.14, t, 0.06); AMB.bowl.f.frequency.setTargetAtTime(300 + bowl * 380, t, 0.08);
+  AMB.roll.g.gain.setTargetAtTime(steel * 0.035, t, 0.06);
+  AMB.fan.g.gain.setTargetAtTime(Math.min(fan, 2) * 0.03, t, 0.15);
+  AMB.creak.g.gain.setTargetAtTime(creak * 0.1, t, 0.05); AMB.creak.f.frequency.setTargetAtTime(cf, t, 0.05);
+}
+window.__sfx = { master: function () { return MASTER; }, amb: function () { return AMB; }, SFX: SFX, ambient: function (s) { ambient(s, true); }, use: function (ctx) { ambHold = true; AC = ctx; muted = false; initAudio(); }, mute: function (m) { muted = m; } };   // test hook
 var hitCool = 0;
 
 /* ---------- layout ---------- */
@@ -1753,6 +1882,7 @@ function iconSpecial(c, k) {
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
+  if (k === 'steel') { drawArt(c, 'steel', 24, 25, { scale: 1.9 }); return true; }
   if (k === 'rballoon') { drawRope(c, 24, 28, 24, 45, 3.2); drawArt(c, kindKey('balloon'), 24, 17, { scale: 0.7 }); return true; }
   if (k === 'hang') { drawRope(c, 24, 3, 24, 22, 3.4); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
   return false;
@@ -2003,7 +2133,7 @@ $('reset').onclick = function () { audio(); if (mode === 'run') resetRun(); else
 function clearLostNote() { $('lostNote').classList.remove('show'); $('reset').classList.remove('nudge'); }
 function resetRun() { clearLostNote(); mode = 'build'; sim = null; frozen = false; particles = []; $('win').classList.remove('show'); SFX.reset(); refresh(); }
 $('back').onclick = function () { SFX.pick(); showSelect(); };
-$('sound').onclick = function () { muted = !muted; try { localStorage.setItem(STORE + '.mute', muted ? '1' : '0'); } catch (e) {} $('sound').textContent = muted ? '🔇' : '🔊'; if (!muted) SFX.pick(); };
+$('sound').onclick = function () { muted = !muted; try { localStorage.setItem(STORE + '.mute', muted ? '1' : '0'); } catch (e) {} $('sound').textContent = muted ? '🔇' : '🔊'; if (muted) ambient(null); else { audio(); SFX.pick(); } };
 $('sound').textContent = muted ? '🔇' : '🔊';
 $('wNext').onclick = function () { SFX.pick(); if (cur + 1 < RG.LEVELS.length) loadLevel(cur + 1); else showSelect(); };
 $('wAgain').onclick = function () { resetRun(); };
@@ -2012,11 +2142,13 @@ $('wLevels').onclick = function () { SFX.pick(); showSelect(); };
 /* ---------- loop ---------- */
 function handleEvents(s) {
   s.events.forEach(function (ev) {
-    if (ev.type === 'hit' && hitCool <= 0) { if (ev.kind === 'bowling') SFX.thud(ev.v); else SFX.boing(ev.v); hitCool = 4; }
+    if (ev.type === 'hit') SFX.hit(ev.kind, ev.v, ev.surf);   // each sound is rate-limited inside SFX
+    else if (ev.type === 'magnet') SFX.magnetSnap(ev.v);
+    else if (ev.type === 'smoke') SFX.puff();
     else if (ev.type === 'clack') SFX.clack();
     else if (ev.type === 'snip') SFX.snip();
     else if (ev.type === 'break') { SFX.smash(); for (var i = 0; i < 14; i++) particles.push({ x: ev.x + (i - 7) * 5, y: ev.y + 14, vx: (i - 7) * 18, vy: -60 - (i % 4) * 30, life: 1 }); }
-    else if (ev.type === 'bucketIn') SFX.thud(Math.min(ev.v, 400));
+    else if (ev.type === 'bucketIn') SFX.bucketIn(Math.min(ev.v, 400));
     else if (ev.type === 'domino') SFX.tick();
     else if (ev.type === 'spring') SFX.spring();
     else if (ev.type === 'bell') SFX.bell();
@@ -2049,6 +2181,7 @@ function loop(ts) {
   }
   particles.forEach(function (p) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
   particles = particles.filter(function (p) { return p.life > 0; });
+  ambient(mode === 'run' && sim && !frozen ? sim : null);
   render();
   requestAnimationFrame(loop);
 }
