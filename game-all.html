@@ -47,7 +47,7 @@ header .btn{padding:4px 0;width:38px;height:34px;font-size:16px;border-width:2px
 .chip.nav{flex:0 0 30px;min-width:30px;justify-content:center;font-weight:900;color:#f6dc8a;font-size:20px;gap:2px}
 .chip.nav .pg{font-size:10px;color:#f6ecd2;font-weight:800}
 .chip .lb{font-size:10px;max-width:100%;overflow:hidden;white-space:normal;text-overflow:clip;font-weight:800;text-align:center;line-height:1.1;color:#f6ecd2;text-shadow:0 1px 1px #000}
-.chip .n{position:absolute;top:-8px;right:-5px;background:linear-gradient(#f6dc8a,#c8962f);color:#3b2a08;border:1.5px solid #6b4b10;border-radius:10px;font-size:11px;font-weight:900;padding:0 6px}
+.chip .n{position:absolute;top:2px;right:-5px;background:linear-gradient(#f6dc8a,#c8962f);color:#3b2a08;border:1.5px solid #6b4b10;border-radius:10px;font-size:11px;font-weight:900;padding:0 6px}
 #controls{display:flex;gap:8px;padding:7px 0 2px}
 #controls .btn{flex:1;font-size:14px;padding:6px;height:36px;border-width:2px;box-shadow:0 0 0 1px var(--brassD),0 2px 0 #3b2008,0 3px 5px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,235,190,.5)}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 16px) 14px 16px;overflow:auto;
@@ -126,7 +126,7 @@ var TEXTURES = {"wood":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
 (function (root) {
 'use strict';
 var CELL = 40, COLS = 7, ROWS = 11, W = COLS * CELL, H = ROWS * CELL;
-var TOP = -20;   // the visible board extends 20 px above the old top edge (empty sky): 280 x 460 world, ratio 0.609, matching the phone play-area ratio
+var TOP = -60;   // the visible board extends 60 px above the old top edge (empty sky): 280 x 500 world, ratio 0.56, filling the play area at 390x844
 /* Placement grid: parts snap to multiples of SNAP cells (0.5 = half cells; 0.25 would give quarter cells).
    Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
 var SNAP = 0.5;
@@ -1591,13 +1591,12 @@ var hitCool = 0;
 
 /* ---------- layout ---------- */
 function resize() {
-  // Fill the width first: the screen's left and right edges are the board's edges. If the height is short, slim the bottom row's padding;
-  // only as a last resort scale down and centre vertically (a thin wood band above and below, never on the sides).
+  // Fill the width. If the play area is shorter than the board would be, scale to the height instead (nothing is cropped);
+  // the board sits at the bottom of the stage, so any leftover band is only at the top.
   var st = $('stage'), dock = $('dock');
-  dock.classList.remove('compact');
+  dock.classList.add('compact');
   var w = st.clientWidth, h = st.clientHeight;
-  scale = w / RG.W;
-  dock.classList.add('compact'); h = st.clientHeight;   // the bottom row is always compact so the board gets the height
+  scale = Math.min(w / RG.W, h / RG.VH);
   board.style.width = RG.W * scale + 'px'; board.style.height = RG.VH * scale + 'px';
   var dpr = window.devicePixelRatio || 1;
   board.width = Math.round(RG.W * scale * dpr); board.height = Math.round(RG.VH * scale * dpr);
