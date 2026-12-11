@@ -249,18 +249,19 @@ var PARTS = {
   spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
   square:   { label: 'Square Block', rots: 1, info: 'A small plywood square bolted to the wall through its centre. Solid: things rest on it, lean against it and bounce off it.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
-  magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the steel ball and holds a spring beside it compressed. Scissors and bell are iron but stay put. Rotate to aim it.' },
+  magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the steel ball and loose iron parts (bell, bucket, spring, scissors, motor); light parts jump, heavy ones creep. Bolted parts stay put. Holds a spring beside it compressed. Rotate to aim it.' },
   dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor; near another domino it snaps to a good gap for a chain.' },
   seesaw:   { label: 'Seesaw',       rots: 1, info: 'A weight on one end launches what sits on the other.' },
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
   bell:     { label: 'Bell',         rots: 1, info: 'Rings when hit. A goal or a trigger.' },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
   motor:    { label: 'Motor',        rots: 1, info: 'Powered by a battery, it turns touching gears. Free Play only.', free: true },
+  rope:     { label: 'Rope',         rots: 1, info: 'Ties anything to anything. Drag each end onto a part to tie it there; an end left loose just hangs. It never stretches past its length. Tap an end to untie it.', rope: true },
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'square', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
-  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'hang', 'rballoon'];
+  'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'rope'];   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
 var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
 var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
 
@@ -473,6 +474,9 @@ function collideKin(s, b, k) {
    than its friction angle, tips when its centre of mass passes the edge of its base, and can be knocked over by a fast ball.
    Friction is Coulomb with a coefficient per pair of materials. Scenery and pinned parts stay fixed. */
 var BENCH_MASS = { battery: 2, motor: 3, fan: 2.5, bucket: 1.5, bell: 2, spring: 2, scissors: 0.6 };
+// proto7m: how much of a loose part is iron (the magnet pulls it); 0 or missing = never pulled (plastic battery case, rubber-footed fan, wood, wax)
+var BENCH_IRON = { bell: 1, spring: 1, bucket: 1, scissors: 0.8, motor: 0.6 };
+var MAG_SAT = 4;   // pole saturation: the pull on an iron object grows with its iron mass but levels off, so heavier parts accelerate less
 var BENCH_MAT = { battery: 'plastic', motor: 'steel', fan: 'rubber', bucket: 'steel', bell: 'steel', spring: 'steel', scissors: 'steel' };   // material of the part's base (fan: rubber feet)
 var MU = { 'rubber|wood': 0.8, 'rubber|steel': 0.7, 'rubber|plastic': 0.7, 'rubber|glass': 0.7, 'rubber|rubber': 1.0, 'rubber|wax': 0.6,
   'plastic|wood': 0.4, 'plastic|steel': 0.35, 'plastic|plastic': 0.35, 'plastic|glass': 0.3, 'plastic|wax': 0.35,
@@ -647,7 +651,7 @@ function settleBench(items, edit) {
   });
 }
 function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; q.ref = o.id || ('s' + i); return q; }); }
-function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, dx: o.dx, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor }; }).filter(Boolean); }
+function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, dx: o.dx, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor, ends: o.ends, len: o.len }; }).filter(Boolean); }
 function benchSnap(level, placed, p, skip, zone) {
   var B = benchB(p); if (B == null) return { c: p.c, r: p.r, dy: p.dy || 0 };
   var items = sceneryCopy(level).concat(placedCopy(placed, skip));
@@ -689,6 +693,145 @@ function restSnap(level, placed, p, skip) {
 }
 function benchGap(level, it) { var items = sceneryCopy(level); return benchLanding(items, it, benchB(it)) - (cy(it.r) + (it.dy || 0) + benchB(it)); }
 
+/* ---------- generic Rope (proto7r): two ends, each tied to any part (or loose). A max-length constraint, never a spring:
+   slack when the ends are closer than its length, taut at its length. Tension acts at the tie points (torque on rigid parts).
+   A light verlet chain (visual + cutting only) gives the sag of a slack rope and lets a loose end hang. ---------- */
+var GROPE = { N: 14, MIN: 12, ITER: 14, DAMP: 0.999 };
+// an end as stored on the placed item: { to: ref, ox, oy } (offset from that part's centre) or { x, y } (loose). to:'top' = the board's top edge
+function resolveEnd(s, e, refObj) {
+  if (!e) return { k: 'free', x: 140, y: 100 };
+  if (e.to === 'top') return { k: 'pt', x: e.x, y: Math.min(e.y, 2) };
+  var ro = e.to != null ? refObj[e.to] : null;
+  if (!ro) return { k: 'free', x: e.x != null ? e.x : 140, y: e.y != null ? e.y : 100 };
+  var wx = ro.x + (e.ox || 0), wy = ro.y + (e.oy || 0);
+  if (ro.b) return { k: 'ball', b: ro.b };
+  if (ro.rb) { var rb = ro.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th), dx = wx - rb.x, dy = wy - rb.y; return { k: 'rb', rb: rb, lx: dx * c + dy * sn, ly: -dx * sn + dy * c }; }
+  if (ro.pl) {
+    var pl = ro.pl, sd = wx < pl.x ? -1 : 1;
+    if (wy > pl.y + 20) return { k: 'plat', pl: pl, side: sd };   // below the wheel: tie to that side's plate
+    return { k: 'pt', x: wx, y: wy };
+  }
+  if (ro.ss) { var ss = ro.ss; return { k: 'see', ss: ss, lx: Math.max(-SEE.L, Math.min(SEE.L, (wx - ss.x) * Math.cos(ss.th) + (wy - ss.y) * Math.sin(ss.th))) }; }
+  return { k: 'pt', x: wx, y: wy };   // a part bolted to the wall: a fixed tie point
+}
+function gEndPos(rp, e, which) {
+  switch (e.k) {
+    case 'pt': return [e.x, e.y];
+    case 'ball': return [e.b.x, e.b.y];
+    case 'rb': { var rb = e.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th); return [rb.x + e.lx * c - e.ly * sn, rb.y + e.lx * sn + e.ly * c]; }
+    case 'plat': return [e.pl.x + e.side * PUL.X, (e.side < 0 ? e.pl.yl : e.pl.yr) - 3];
+    case 'see': return [e.ss.x + e.lx * Math.cos(e.ss.th), e.ss.y + e.lx * Math.sin(e.ss.th) - 4];
+  }
+  var nd = rp.chain[which ? rp.chain.length - 1 : 0]; return [nd.x, nd.y];
+}
+function gTied(e) { return e.k !== 'free' && !(e.k === 'ball' && !e.b.alive) && !(e.k === 'rb' && e.rb.alive === false); }
+function makeGRope(s, it, refObj) {
+  var A = resolveEnd(s, it.ends[0], refObj), B = resolveEnd(s, it.ends[1], refObj);
+  if (A.k === 'ball' && B.k === 'ball' && A.b === B.b) B = { k: 'free', x: A.b.x, y: A.b.y + 40 };
+  var rp = { gen: true, A: A, B: B, cut: false, taut: false, ref: it.ref, chain: [], cutK: -1 };
+  var pa = A.k === 'free' ? [A.x, A.y] : gEndPos(rp, A, 0), pb = B.k === 'free' ? [B.x, B.y] : gEndPos(rp, B, 1);
+  rp.len = Math.max(GROPE.MIN, it.len != null ? it.len : Math.hypot(pb[0] - pa[0], pb[1] - pa[1]));
+  rp.chain = [];
+  for (var i = 0; i <= GROPE.N; i++) { var f = i / GROPE.N, x = pa[0] + (pb[0] - pa[0]) * f, y = pa[1] + (pb[1] - pa[1]) * f; rp.chain.push({ x: x, y: y, px: x, py: y }); }
+  rp.ax = pa[0]; rp.ay = pa[1]; rp.bx = pb[0]; rp.by = pb[1];
+  return rp;
+}
+// per end: inverse mass along unit direction (nx,ny), velocity, impulse, positional shift
+function gW(e, p, nx, ny) {
+  switch (e.k) {
+    case 'ball': return e.b.fixed ? 0 : 1 / e.b.mass;
+    case 'rb': { var cr = (p[0] - e.rb.x) * ny - (p[1] - e.rb.y) * nx; return e.rb.im + e.rb.iI * cr * cr; }
+    case 'plat': { var Mp = e.pl.M || 2 * PUL.MP, un = -e.side * ny; return e.pl.fixed && false ? 0 : un * un / Mp; }
+    case 'see': { var cs = (p[0] - e.ss.x) * ny - (p[1] - e.ss.y) * nx; return cs * cs / SEE.I; }
+  }
+  return 0;
+}
+function gV(e, p) {
+  switch (e.k) {
+    case 'ball': return [e.b.vx, e.b.vy];
+    case 'rb': return rbVelAt(e.rb, p[0], p[1]);
+    case 'plat': return [0, -e.side * e.pl.pv];
+    case 'see': return [-e.ss.w * (p[1] - e.ss.y), e.ss.w * (p[0] - e.ss.x)];
+  }
+  return [0, 0];
+}
+function gImp(e, p, jx, jy) {
+  switch (e.k) {
+    case 'ball': if (!e.b.fixed) { e.b.vx += jx / e.b.mass; e.b.vy += jy / e.b.mass; } break;
+    case 'rb': rbApplyImp(e.rb, null, p[0], p[1], jx, jy); e.rb.asleep = false; e.rb.still = 0; break;
+    case 'plat': { var pl = e.pl, Mp = pl.M || 2 * PUL.MP, lim = pulleyLimits(pl), dv = (-e.side * jy) / Mp;
+      if ((pl.off <= lim[0] + 1e-6 && dv < 0) || (pl.off >= lim[1] - 1e-6 && dv > 0)) break; pl.pv += dv; break; }
+    case 'see': { var ss = e.ss; ss.w += ((p[0] - ss.x) * jy - (p[1] - ss.y) * jx) / SEE.I; if (ss.w > SEE.WMAX) ss.w = SEE.WMAX; if (ss.w < -SEE.WMAX) ss.w = -SEE.WMAX; break; }
+  }
+}
+function gShift(e, p, dx, dy) {   // positional correction: move the tie point by about (dx,dy) * its inverse mass
+  switch (e.k) {
+    case 'ball': if (!e.b.fixed) { e.b.x += dx / e.b.mass; e.b.y += dy / e.b.mass; } break;
+    case 'rb': { var rb = e.rb; rb.x += dx * rb.im; rb.y += dy * rb.im; rb.th += ((p[0] - rb.x) * dy - (p[1] - rb.y) * dx) * rb.iI; break; }
+    case 'plat': { var pl = e.pl, Mp = pl.M || 2 * PUL.MP, lim = pulleyLimits(pl), no = pl.off + (-e.side * dy) / Mp;
+      if (no > lim[1]) no = lim[1]; if (no < lim[0]) no = lim[0]; if (no !== pl.off) { pl.off = no; pulGeom(pl); } break; }
+  }
+}
+function gropePass(s) {
+  var moved = false;
+  for (var i = 0; i < s.gropes.length; i++) {
+    var rp = s.gropes[i], A = rp.A, B = rp.B;
+    if (rp.cut || !gTied(A) || !gTied(B)) { rp.taut = false; continue; }
+    var pa = gEndPos(rp, A, 0), pb = gEndPos(rp, B, 1), dx = pb[0] - pa[0], dy = pb[1] - pa[1], d = Math.sqrt(dx * dx + dy * dy);
+    rp.taut = d >= rp.len - 1.0;
+    if (d <= rp.len || d < 1e-9) continue;
+    var nx = dx / d, ny = dy / d, wa = gW(A, pa, nx, ny), wb = gW(B, pb, nx, ny), K = wa + wb;
+    if (K < 1e-12) continue;
+    var lam = (d - rp.len) / K;
+    gShift(A, pa, nx * lam, ny * lam); gShift(B, pb, -nx * lam, -ny * lam);
+    if (A.k === 'rb' || B.k === 'rb') moved = true;
+    pa = gEndPos(rp, A, 0); pb = gEndPos(rp, B, 1);
+    var dx2 = pb[0] - pa[0], dy2 = pb[1] - pa[1], d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+    if (d2 > rp.len + 1e-3) {   // the other end hit a stop (a pulley plate at its limit): the ball takes the rest
+      if (B.k === 'ball' && !B.b.fixed) { B.b.x = pa[0] + dx2 / d2 * rp.len; B.b.y = pa[1] + dy2 / d2 * rp.len; pb = [B.b.x, B.b.y]; wb = 1 / B.b.mass; if (A.k === 'plat') wa = 0; K = wa + wb; }
+      else if (A.k === 'ball' && !A.b.fixed) { A.b.x = pb[0] - dx2 / d2 * rp.len; A.b.y = pb[1] - dy2 / d2 * rp.len; pa = [A.b.x, A.b.y]; wa = 1 / A.b.mass; if (B.k === 'plat') wb = 0; K = wa + wb; }
+    }
+    var va = gV(A, pa), vb = gV(B, pb), vrel = (vb[0] - va[0]) * nx + (vb[1] - va[1]) * ny;
+    if (vrel > 0) { var j = vrel / K; gImp(A, pa, nx * j, ny * j); gImp(B, pb, -nx * j, -ny * j); }
+    [A, B].forEach(function (e) { if (e.k === 'ball' && !e.b.fixed) { e.b.vx *= 0.998; e.b.vy *= 0.998; } });
+  }
+  return moved;
+}
+// the visual chain: tied ends pinned to their tie points, loose ends hang under gravity; cut ropes split at the cut node
+function gropeChain(s) {
+  var dt = SUBSTEPS * DT, g = G * dt * dt;
+  for (var i = 0; i < s.gropes.length; i++) {
+    var rp = s.gropes[i], ch = rp.chain, n = ch.length - 1, seg = rp.len / n, tA = gTied(rp.A), tB = gTied(rp.B), k, q;
+    for (k = 0; k <= n; k++) {
+      q = ch[k]; var vx = (q.x - q.px) * GROPE.DAMP, vy = (q.y - q.py) * GROPE.DAMP; q.px = q.x; q.py = q.y; q.x += vx; q.y += vy + g;
+    }
+    var pa = tA ? gEndPos(rp, rp.A, 0) : null, pb = tB ? gEndPos(rp, rp.B, 1) : null;
+    for (var it = 0; it < GROPE.ITER; it++) {
+      if (pa) { ch[0].x = pa[0]; ch[0].y = pa[1]; }
+      if (pb) { ch[n].x = pb[0]; ch[n].y = pb[1]; }
+      for (k = 0; k < n; k++) {
+        if (rp.cut && k === rp.cutK) continue;
+        var a = ch[k], b = ch[k + 1], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= seg || d < 1e-9) continue;   // inextensible, free to bunch up (slack)
+        var fa = (k === 0 && pa) ? 0 : 1, fb = (k + 1 === n && pb) ? 0 : 1; if (!fa && !fb) continue;
+        var c = (d - seg) / d / (fa + fb); a.x += dx * c * fa; a.y += dy * c * fa; b.x -= dx * c * fb; b.y -= dy * c * fb;
+      }
+    }
+    if (pa) { ch[0].x = pa[0]; ch[0].y = pa[1]; }
+    if (pb) { ch[n].x = pb[0]; ch[n].y = pb[1]; }
+    for (k = 0; k <= n; k++) { q = ch[k]; if (q.y > FLOOR_TOP - 2) { q.y = FLOOR_TOP - 2; q.px = q.x - (q.x - q.px) * 0.5; } }
+    if (!rp.cut && tA && tB && Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) >= rp.len - 1) for (k = 1; k < n; k++) { var f = k / n; ch[k].x = ch[0].x + (ch[n].x - ch[0].x) * f; ch[k].y = ch[0].y + (ch[n].y - ch[0].y) * f; ch[k].px = ch[k].x; ch[k].py = ch[k].y; }
+    rp.ax = ch[0].x; rp.ay = ch[0].y; rp.bx = ch[n].x; rp.by = ch[n].y;
+  }
+}
+// nearest chain segment to a point: { d, k }
+function gropeNear(rp, x, y) {
+  var best = 1e9, bk = -1, ch = rp.chain;
+  for (var k = 0; k + 1 < ch.length; k++) { if (rp.cut && k === rp.cutK) continue; var d = segDist(x, y, ch[k].x, ch[k].y, ch[k + 1].x, ch[k + 1].y); if (d < best) { best = d; bk = k; } }
+  return { d: best, k: bk };
+}
+function gropeCut(s, rp, k, x, y) { if (rp.cut) return; rp.cut = true; rp.cutK = k; rp.cutAt = { x: x, y: y }; rp.taut = false; }
+
 function build(level, placed) {
   var s = { t: 0, bodies: [], segs: [], ropes: [], fans: [], scissors: [], gears: [], wires: [], batteries: [],
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
@@ -699,12 +842,13 @@ function build(level, placed) {
   var items = sceneryCopy(level).concat(placedCopy(placed, -1));
   settleBench(items, !!arguments[2]);
   s.settle = 0; s.settleDone = 0; s.fallers = [];   // no settle phase: unsupported bench parts fall in the same physics ticks as everything else
-  var ids = {}, ropes = [];
+  var ids = {}, ropes = [], gropes = [], refObj = {};
   items.forEach(function (it) {
     var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
     var dynB = isBench(t) && t !== 'candle' && !it.fixed && !it.pin && BENCH_MASS[t] != null;   // a loose bench part: rigid body (see makeBenchBody)
     CAP_MOVER = dynB ? { body: true, it: it } : it.fallD > 0 && t !== 'candle' ? { it: it, left: it.fallD, v: 0, objs: [], segs: [] } : null;
     if (CAP_MOVER && !CAP_MOVER.body) s.fallers.push(CAP_MOVER);
+    var nB0 = s.bodies.length, nR0 = s.rigid.length, nP0 = s.pulleys.length, nS0 = s.seesaws.length;
     switch (t) {
       case 'seg': addSeg(s, it.a[0], it.a[1], it.b[0], it.b[1], { hw: it.glass ? 3 : SHELF_HW, glass: it.glass, kind: it.glass ? 'glass' : 'shelf', e: it.glass ? 0.3 : 0.5 }); break;
       case 'block': addBox(s, it.x, it.y, it.w, it.h, 'block'); s.blocks = (s.blocks || []).concat([it]); break;
@@ -773,7 +917,7 @@ function build(level, placed) {
         })(scisDir(it));
         SCIS_BLADES.forEach(function (bl) { addSeg(s, x + scisDir(it) * bl[0], y + bl[1], x + scisDir(it) * bl[2], y + bl[3], { hw: 2.5, kind: 'blade', e: 0.3 }); });
         break;   // the solid handle side (the open blades and the rope gap stay clear)
-      case 'rope': ropes.push(it); break;
+      case 'rope': if (it.ends) gropes.push(it); else ropes.push(it); break;
       case 'hang': {   // free play: a bowling ball on a rope from the top of the cell
         var hb = { kind: 'bowling', x: x, y: it.r * CELL + 3 + HANG_L, vx: 0, vy: 0, r: BODY.bowling.r, mass: BODY.bowling.mass, e: BODY.bowling.e, grav: 1, drag: 0, ang: 0, alive: true, fixed: it.fixed };
         s.bodies.push(hb); ropes.push({ anchor: [x, it.r * CELL + 3], to: hb, direct: true, snap: true }); break;
@@ -840,6 +984,14 @@ function build(level, placed) {
       }
     }
     if (CAP_MOVER && CAP_MOVER.body) makeBenchBody(s, it, t, x, y, CAP_MOVER);
+    if (it.ref != null && t !== 'rope' && t !== 'wire') {   // what each part became, so a rope end can tie to it
+      var ro = { t: t, x: x, y: y };
+      if (s.bodies.length > nB0) ro.b = s.bodies[s.bodies.length - 1];
+      else if (s.rigid.length > nR0) ro.rb = s.rigid[s.rigid.length - 1];
+      else if (s.pulleys.length > nP0) ro.pl = s.pulleys[s.pulleys.length - 1];
+      else if (s.seesaws.length > nS0) ro.ss = s.seesaws[s.seesaws.length - 1];
+      refObj[it.ref] = ro;
+    }
   });
   CAP_MOVER = null; syncBench(s);
   var allObjs = [].concat(s.batteries, s.fans, s.motors, s.springs, s.candles, s.bells, s.baskets, s.scissors);
@@ -874,6 +1026,8 @@ function build(level, placed) {
     }
     s.ropes.push(rp);
   });
+  s.gropes = []; gropes.forEach(function (it) { var rp = makeGRope(s, it, refObj); if (rp) s.gropes.push(rp); });
+  if (s.gropes.length) { for (var gk = 0; gk < 90; gk++) gropeChain(s); s.gropes.forEach(function (rp) { rp.chain.forEach(function (q) { q.px = q.x; q.py = q.y; }); }); }   // a slack rope starts sagging, a loose end starts hanging
   var rowsD = {};
   s.dominoes.forEach(function (d) { (rowsD[d.r] = rowsD[d.r] || []).push(d); });
   Object.keys(rowsD).forEach(function (rk) {
@@ -999,9 +1153,37 @@ function clampToBoard(p) {
   if (fb.y0 < TOP) ex[1] = TOP - fb.y0; else if (fb.y1 > H) ex[1] = H - fb.y1;
   return { c: q.c + ex[0] / CELL, r: q.r + ex[1] / CELL };
 }
+/* What a rope end dropped at (x,y) ties to: the nearest part within tol px of its outline (scenery or placed), else the board's top edge,
+   else nothing (a loose end). Returns { to, ox, oy } (offset from the part's centre), { to:'top', x, y } or { x, y }. */
+function ropeTarget(level, placed, x, y, tol) {
+  tol = tol == null ? 8 : tol;
+  var items = sceneryCopy(level).concat(placedCopy(placed, -1)), best = null, bd = tol;
+  items.forEach(function (it) {
+    var t = it.part || it.t; if (t === 'rope' || t === 'wire' || t === 'star' || t === 'belt') return;
+    var sh = shapesOf(it); if (!sh.length) return;
+    var d = 1e9; sh.forEach(function (c) { d = Math.min(d, segDist(x, y, c.ax, c.ay, c.bx, c.by) - c.r); });
+    if (d <= bd) { bd = d; best = it; }
+  });
+  if (best) {
+    var bx = best.c != null ? cx(best.c) + (best.dx || 0) : 0, by = best.r != null ? cy(best.r) + (best.dy || 0) : 0;
+    return { to: best.ref, ox: Math.round((x - bx) * 10) / 10, oy: Math.round((y - by) * 10) / 10, part: best.part || best.t, cx: bx, cy: by };
+  }
+  if (y <= TOP + 10) return { to: 'top', x: Math.round(x), y: TOP, part: 'top' };
+  return { x: Math.round(x), y: Math.round(y) };
+}
+// where a stored rope end is now, on the build-time pose (for drawing handles before Run)
+function ropeEndXY(level, placed, e) {
+  if (!e) return null;
+  if (e.to == null || e.to === 'top') return [e.x, e.y];
+  var items = sceneryCopy(level).concat(placedCopy(placed, -1)), it = items.filter(function (q) { return q.ref === e.to; })[0];
+  if (!it) return e.x != null ? [e.x, e.y] : null;
+  var bx = it.c != null ? cx(it.c) + (it.dx || 0) : 0, by = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
+  if (isBall(it.part || it.t)) return [bx, by];
+  return [bx + (e.ox || 0), by + (e.oy || 0)];
+}
 /* Can a part go here? It must be on the board and its shape must not overlap any scenery or other placed part. */
 function placeProblem(level, placed, p, skip) {
-  if (PARTS[p.part] && PARTS[p.part].link) return null;
+  if (PARTS[p.part] && (PARTS[p.part].link || PARTS[p.part].rope)) return null;
   if (p.c == null || p.r == null) return 'out of grid';
   var fb = footprint(p);   // clamp on the rotated visible footprint, so a piece can sit flush with the board edge
   if (fb.x0 < -2.5 || fb.y0 < TOP - 2.5 || fb.x1 > W + 2.5 || fb.y1 > H + 2.5) return 'out of grid';
@@ -1099,7 +1281,7 @@ function substep(s) {
         }
       }
     }
-    if (BODY[b.kind] && BODY[b.kind].ferro) for (j = 0; j < s.magnets.length; j++) {   // magnets pull ferromagnetic free bodies only (the steel ball). Bowling ball, rubber ball, balloon, wood: ignored. Scissors and bells are fixed parts, never moved.
+    if (BODY[b.kind] && BODY[b.kind].ferro) for (j = 0; j < s.magnets.length; j++) {   // magnets pull the steel ball here; loose iron parts are pulled in magnetPullParts. Bowling ball, rubber ball, balloon, wood: ignored.
       var mg = s.magnets[j], mx = mg.px - b.x, my = mg.py - b.y, mdist = Math.sqrt(mx * mx + my * my);
       if (mdist < MAG_R && mdist > 0.5) {
         var ux = b.x - mg.x, uy = b.y - mg.y, ul = Math.sqrt(ux * ux + uy * uy) || 1;
@@ -1155,6 +1337,7 @@ function substep(s) {
       b.vx *= 0.998; b.vy *= 0.998;
     }
   }
+  if (s.gropes && s.gropes.length && gropePass(s)) syncBench(s);
   for (var it = 0; it < 2; it++)
     for (i = 0; i < bs.length; i++) {
       b = bs[i]; if (!b.alive) continue;
@@ -1197,6 +1380,7 @@ function substep(s) {
       b = bs[j]; if (b.kind === 'balloon' || !b.alive) continue;
       // a ball that hangs from the rope threaded through these blades never triggers them
       var own = false; for (var q = 0; q < s.ropes.length; q++) if (s.ropes[q].b === b && !s.ropes[q].cut && segDist(cpx, cpy, s.ropes[q].ax, s.ropes[q].ay, b.x, b.y) < 12) own = true;
+      if (s.gropes) s.gropes.forEach(function (gr) { if (!gr.cut && ((gr.A.k === 'ball' && gr.A.b === b) || (gr.B.k === 'ball' && gr.B.b === b)) && gropeNear(gr, cpx, cpy).d < 12) own = true; });
       if (own) continue;
       // only the handle loops trigger a snip
       var hit = false;
@@ -1208,12 +1392,37 @@ function substep(s) {
       s.ropes.forEach(function (rp2) {
         if (!rp2.cut && segDist(cpx, cpy, rp2.ax, rp2.ay, rp2.b.x, rp2.b.y) < SCISH.gapTol) { rp2.cut = true; rp2.cutAt = { x: cpx, y: cpy }; sc2.cut = true; }
       });
+      (s.gropes || []).forEach(function (rp3) {
+        if (rp3.cut) return; var nr = gropeNear(rp3, cpx, cpy);
+        if (nr.d < SCISH.gapTol) { gropeCut(s, rp3, nr.k, cpx, cpy); sc2.cut = true; }
+      });
       break;
     }
     sc2.touch = null;
   }
+  magnetPullParts(s);
   stepRigid(s);
   syncBench(s);
+}
+// a magnet pulls loose iron parts like the steel ball: force falls off with distance (zero at MAG_R), only in front of the pole.
+// Force = MAG_K * (1 - d/R) * (6 + S) * mi / (mi + S) with mi the part's iron mass, so the 6 kg steel ball keeps exactly its old pull
+// and acceleration = force / mass: a light pair of scissors jumps, a heavy motor creeps. Bolted / fixed parts are not bodies, so never move.
+function magnetPullParts(s) {
+  if (!s.magnets.length || !s.bench) return;
+  for (var i = 0; i < s.bench.length; i++) {
+    var rb = s.bench[i].rb, fe = BENCH_IRON[rb.part]; if (!fe || rb.fixed) continue;
+    var mi = rb.m * fe, ax = 0, ay = 0, rr = Math.min(rb.hw, rb.hh);
+    for (var j = 0; j < s.magnets.length; j++) {
+      var mg = s.magnets[j], mx = mg.px - rb.x, my = mg.py - rb.y, dc = Math.sqrt(mx * mx + my * my), md = Math.max(0.5, dc - rr);
+      if (md >= MAG_R || dc < 0.5) continue;
+      var ux = rb.x - mg.x, uy = rb.y - mg.y, ul = Math.sqrt(ux * ux + uy * uy) || 1;
+      if ((ux * mg.dx + uy * mg.dy) / ul <= -0.25) continue;
+      var F = MAG_K * (1 - md / MAG_R) * (6 + MAG_SAT) * mi / (mi + MAG_SAT), a = F / rb.m;
+      ax += mx / dc * a; ay += my / dc * a; mg.act = s.t;
+      if (md < MAG_POLE + 6) { var dmp = 1 - 8 * DT; rb.vx *= dmp; rb.vy *= dmp; rb.w *= dmp; }
+    }
+    if (ax || ay) { rb.vx += ax * DT; rb.vy += ay * DT; rb.asleep = false; rb.still = 0; }
+  }
 }
 
 
@@ -1304,6 +1513,7 @@ function step(s) {
     if (vm > 810000) { var DT0 = DT; DT = DT0 / 2; substep(s); substep(s); DT = DT0; } else substep(s);
   }
   s.t++;
+  if (s.gropes && s.gropes.length) gropeChain(s);
   // post-step guard: a fast ball pressed more than 1.5 px into a fixed collider (a bucket wall, a blade, a part's box) is pushed back out
   for (var dq = 0; dq < s.bodies.length; dq++) {
     var db = s.bodies[dq]; if (!db.alive || db.kind === 'balloon') continue;
@@ -1356,6 +1566,10 @@ function step(s) {
         if (cd.burn >= CANDLE_T) { rp.cut = true; rp.cutAt = { x: cd.fx, y: cd.fy }; cd.cutAt = s.t; s.events.push({ type: 'burn', x: cd.fx, y: cd.fy }); }
       }
     });
+    (s.gropes || []).forEach(function (rp) {
+      if (rp.cut) return; var nr = gropeNear(rp, cd.fx, cd.fy);
+      if (nr.d < 9) { near = true; cd.burn++; if (cd.burn >= CANDLE_T) { gropeCut(s, rp, nr.k, cd.fx, cd.fy); cd.cutAt = s.t; s.events.push({ type: 'burn', x: cd.fx, y: cd.fy }); } }
+    });
     cd.hot = near;
     s.bodies.forEach(function (b) {
       if (b.kind !== 'balloon' || !b.alive) return;
@@ -1370,7 +1584,7 @@ function step(s) {
 
 function stateHash(s) {
   return s.settleDone + ':' + s.bodies.map(function (b) { return [b.x, b.y, b.vx, b.vy].join(','); }).join('|') + '|' + s.won + '|' + s.winStep +
-    '|' + s.ropes.map(function (r) { return r.cut; }).join(',') + '|' + s.segs.map(function (g) { return g.broken ? 1 : 0; }).join('') +
+    '|' + s.ropes.map(function (r) { return r.cut; }).join(',') + '|' + (s.gropes || []).map(function (r) { return r.cut ? 1 : 0; }).join('') + '|' + s.segs.map(function (g) { return g.broken ? 1 : 0; }).join('') +
     '|' + s.bodies.map(function (b) { return b.alive ? 1 : 0; }).join('') + s.seesaws.map(function (q) { return q.th.toFixed(5); }).join(',') +
     s.pulleys.map(function (q) { return q.off.toFixed(4); }).join(',') + s.dominoes.map(function (d) { return d.st + ':' + d.th.toFixed(4); }).join(',') + s.bells.map(function (q) { return q.rings; }).join(',');
 }
@@ -1428,7 +1642,7 @@ FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
 root.RG = { MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
-  plankEnds: plankEnds, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT };
+  plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
 var RB = { DOM_M: 0.3, CANDLE_M: 0.9, E_DOM: 0.12, E_CANDLE: 0.05, FRIC: 0.45, SLEEP_V: 6, SLEEP_W: 0.25 };
 function rbInertia(m, hw, hh) { return m * (4 * hw * hw + 4 * hh * hh) / 12; }
@@ -2408,10 +2622,11 @@ function showSelect() {
   frow.appendChild(fb);
 }
 function cpP(p) {   // stored copy of a placed part (wires are links: from/to refs, no cell)
+  if (p.part === 'rope') return { part: 'rope', id: p.id, len: p.len, ends: (p.ends || []).map(function (e) { var o = {}; for (var k in e) o[k] = e[k]; return o; }) };
   if (p.from != null) { var w = { part: p.part, from: p.from, to: p.to, id: p.id }; if (p.side) w.side = p.side; if (p.anchor) w.anchor = p.anchor; return w; }
   var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; if (p.id) q.id = p.id; return q;
 }
-function loadPlaced(list) { return (list || []).filter(function (p) { return p.from != null || p.c != null; }).map(cpP); }
+function loadPlaced(list) { return (list || []).filter(function (p) { return p.from != null || p.c != null || p.ends; }).map(cpP); }
 var uidN = 1;
 function newId() { var id; do { id = 'u' + (uidN++); } while (placed.some(function (p) { return p.id === id; })); return id; }
 function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id || ('s' + i)) === ref; }) || placed.some(function (p) { return p.id === ref; }); }
@@ -2504,6 +2719,7 @@ function iconSpecial(c, k) {
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
   if (k === 'steel') { drawArt(c, 'steel', 24, 25, { scale: 1.9 }); return true; }
   if (k === 'rballoon') { drawRope(c, 24, 28, 24, 45, 3.2); drawArt(c, kindKey('balloon'), 24, 17, { scale: 0.7 }); return true; }
+  if (k === 'rope') { c.save(); c.lineCap = 'round'; var rx = [10, 14, 22, 30, 36, 38], ry = [8, 22, 34, 36, 28, 14]; for (var ri = 0; ri + 1 < rx.length; ri++) drawRope(c, rx[ri], ry[ri], rx[ri + 1], ry[ri + 1], 3.4); steelScrew(c, 10, 8, 2.6); c.restore(); return true; }
   if (k === 'hang') { drawRope(c, 24, 3, 24, 22, 3.4); drawArt(c, kindKey('bowling'), 24, 31, { scale: 0.72 }); return true; }
   return false;
 }
@@ -2559,7 +2775,7 @@ function qAt(q, t) { var u = 1 - t; return [u * u * q[0] + 2 * u * t * q[2] + t 
 function placedAt(x, y) {   // the placed part under a point: nearest shape within a few px; then wires (along the cable)
   var best = -1, bd = 5, P = ptCap(x, y);
   placed.forEach(function (p, i) {
-    if (p.from != null) return;
+    if (p.from != null || p.part === 'rope') return;
     RG.shapesOf(p).forEach(function (cp) { var d = RG.capDist(P, cp) - cp.r; if (d < bd) { bd = d; best = i; } });
   });
   if (best >= 0 || !preview) return best;
@@ -2608,6 +2824,7 @@ function trashSelected() {
 }
 function hideSelButtons() { ['selRot', 'selTrash'].forEach(function (id) { var b = $(id); if (b) b.style.display = 'none'; }); }
 function selPos(p) {   // world centre of a placed part (a wire: middle of its cable)
+  if (p.part === 'rope') { var gr = ropeOf(preview, p); if (gr) { var mc = gr.chain[gr.chain.length >> 1]; return { x: mc.x, y: mc.y }; } return { x: RG.W / 2, y: RG.H / 2 }; }
   if (p.from != null) {
     var wi = level.scenery.filter(function (o) { return o.part === 'wire'; }).length, at = null; placed.forEach(function (q) { if (q.part === 'wire') { if (q === p) at = wi; wi++; } });
     var w = preview && preview.wires[at], e = w && wireEnds(preview, w); if (!e) return { x: RG.W / 2, y: RG.H / 2 };
@@ -2616,7 +2833,7 @@ function selPos(p) {   // world centre of a placed part (a wire: middle of its c
   return { x: RG.cx(p.c), y: RG.cy(p.r) + (p.dy || 0) };
 }
 function partExtent(p) {   // rough half-size (world px) of a placed part, for putting buttons just outside it
-  if (p.from != null) return 8;
+  if (p.from != null || p.part === 'rope') return 8;
   if (p.part === 'curve') return 44;
   if (p.part === 'plank') return 40;
   if (p.part === 'square') return 22;
@@ -2651,6 +2868,91 @@ function layoutSelButtons() {
     b.style.left = bx + 'px'; b.style.top = by + 'px';
   });
 }
+/* ---------- generic Rope (proto7r): drop it, then drag each end handle onto a part; tap an end to untie it ---------- */
+var ropeDrag = null;   // { i, end, sx, sy, moved, x, y, tgt }
+var ROPE_HANDLE_R = 6;
+window.__ropeDragS = function () { return JSON.stringify(ropeDrag); };
+window.__ropeHandles = function () { return placed.filter(function (p) { return p.part === 'rope'; }).map(function (p) { var g = ropeOf(preview, p); return g ? [[g.chain[0].x, g.chain[0].y, g.A.k], [g.chain[g.chain.length - 1].x, g.chain[g.chain.length - 1].y, g.B.k]] : null; }); };
+function ropeOf(s, p) { if (!s || !s.gropes) return null; var ref = p.id; for (var k = 0; k < s.gropes.length; k++) if (s.gropes[k].ref === ref) return s.gropes[k]; return null; }
+function ropeHandleAt(x, y, touch) {   // nearest rope end handle within a finger's reach
+  var best = null, bd = touch ? 18 : 11;
+  placed.forEach(function (p, i) {
+    if (p.part !== 'rope') return; var gr = ropeOf(preview, p); if (!gr) return;
+    [0, 1].forEach(function (end) { var q = gr.chain[end ? gr.chain.length - 1 : 0], d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = { i: i, end: end, x: q.x, y: q.y }; } });
+  });
+  return best;
+}
+function ropeLineAt(x, y) {
+  var best = -1, bd = 7;
+  placed.forEach(function (p, i) { if (p.part !== 'rope') return; var gr = ropeOf(preview, p); if (!gr) return; var d = RG.gropeNear(gr, x, y).d; if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+function ropeEndFrom(t) {   // a ropeTarget result -> a stored end (makes sure a placed part it ties to has a stable id)
+  if (t.to == null) return { x: t.x, y: t.y };
+  if (t.to === 'top') return { to: 'top', x: t.x, y: t.y };
+  if (/^p\d+$/.test(t.to)) { var pi = +t.to.slice(1); if (placed[pi]) { if (!placed[pi].id) placed[pi].id = newId(); t.to = placed[pi].id; } }
+  return { to: t.to, ox: t.ox, oy: t.oy };
+}
+function ropeEndXY(e) { return RG.ropeEndXY(level, placed, e) || [RG.W / 2, RG.H / 2]; }
+function placeRope(x, y) {   // a new rope: the first end where it was dropped (tied if on a part), the other end hanging 80 px below, loose
+  var a = ropeEndFrom(RG.ropeTarget(level, placed, x, y)), pa = ropeEndXY(a), by = Math.min(RG.H - 8, pa[1] + 80);
+  var b = ropeEndFrom(RG.ropeTarget(level, placed, pa[0], by, 0));
+  var pb = ropeEndXY(b), len = Math.max(RG.GROPE.MIN, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]));
+  placed.push({ part: 'rope', id: newId(), ends: [a, b], len: Math.round(len * 10) / 10 }); SFX.place();
+}
+function ropeDrop(rd) {   // an end handle dropped: tie it to what is under it (or leave it loose there); the rope's length is the new distance
+  var p = placed[rd.i]; if (!p) return;
+  var e = ropeEndFrom(RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), rd.x, rd.y));
+  p.ends[rd.end] = e;
+  var other = ropeEndXY(p.ends[1 - rd.end]), me = ropeEndXY(e);
+  if (p.ends[1 - rd.end].to == null) {   // the other end is loose: it keeps hanging from this end at the old length
+    p.ends[1 - rd.end] = { x: me[0], y: Math.min(RG.H - 8, me[1] + p.len) };
+  } else p.len = Math.round(Math.max(RG.GROPE.MIN, Math.hypot(other[0] - me[0], other[1] - me[1])) * 10) / 10;
+  if (e.to != null) SFX.place(); else SFX.pick();
+}
+function ropeUntie(rd) {   // tap on a tied end: untie it; it stays where it is and hangs loose
+  var p = placed[rd.i]; if (!p) return; var e = p.ends[rd.end];
+  if (e.to == null) { selectPlaced(rd.i); return; }
+  p.ends[rd.end] = { x: Math.round(rd.x), y: Math.round(rd.y) }; SFX.remove();
+}
+function drawRopeTargetHL(c, x, y) {   // snap highlight: the part a dragged rope end would tie to glows; loose = a plain ring
+  var p = ropeDrag ? placed[ropeDrag.i] : null;
+  var t = RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), x, y);
+  c.save(); c.lineCap = 'round';
+  if (t.to != null && t.to !== 'top') {
+    var items = level.scenery.map(function (o, k) { var q = {}; for (var kk in o) q[kk] = o[kk]; q.ref = o.id || ('s' + k); return q; })
+      .concat(placed.map(function (o, k) { var q = {}; for (var kk in o) q[kk] = o[kk]; q.ref = o.id || ('p' + k); return q; }));
+    var it = items.filter(function (q) { return q.ref === t.to; })[0];
+    if (it) RG.shapesOf(it).forEach(function (cp) {
+      c.strokeStyle = 'rgba(90,230,120,0.35)'; c.lineWidth = cp.r * 2 + 8; c.beginPath(); c.moveTo(cp.ax, cp.ay); c.lineTo(cp.bx + 0.01, cp.by); c.stroke();
+    });
+    c.fillStyle = 'rgba(70,210,100,0.95)'; c.beginPath(); c.arc(x, y, 7, 0, 6.2832); c.fill();
+  } else if (t.to === 'top') { c.strokeStyle = 'rgba(70,210,100,0.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(x - 16, t.y + 2); c.lineTo(x + 16, t.y + 2); c.stroke(); }
+  else { c.strokeStyle = 'rgba(255,236,170,0.9)'; c.lineWidth = 2; c.setLineDash([3, 3]); c.beginPath(); c.arc(x, y, 8, 0, 6.2832); c.stroke(); }
+  c.restore();
+}
+function drawGRopes(c, s) {
+  (s.gropes || []).forEach(function (gr) {
+    var ch = gr.chain; c.save(); c.lineCap = 'round';
+    for (var k = 0; k + 1 < ch.length; k++) { if (gr.cut && k === gr.cutK) continue; drawRope(c, ch[k].x, ch[k].y, ch[k + 1].x + (ch[k + 1].x - ch[k].x) * 0.08, ch[k + 1].y + (ch[k + 1].y - ch[k].y) * 0.08, 3.6); }
+    c.restore();
+    [gr.A, gr.B].forEach(function (e, end) {
+      var q = ch[end ? ch.length - 1 : 0];
+      if (e.k === 'pt' || e.k === 'rb' || e.k === 'see' || e.k === 'plat') steelScrew(c, q.x, q.y, 2.6);   // a knot on the part
+    });
+    if (mode === 'build') [0, 1].forEach(function (end) {   // end handles: filled = tied, ring = loose
+      var q = ch[end ? ch.length - 1 : 0], tied = (end ? gr.B : gr.A).k !== 'free';
+      if (ropeDrag && ropeDrag.moved && placed[ropeDrag.i] && placed[ropeDrag.i].id === gr.ref && ropeDrag.end === end) return;
+      c.save(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.fillStyle = tied ? 'rgba(60,170,90,0.9)' : 'rgba(240,170,50,0.85)';
+      c.beginPath(); c.arc(q.x, q.y, ROPE_HANDLE_R, 0, 6.2832); c.fill(); c.stroke(); c.restore();
+    });
+  });
+  if (mode === 'build' && ropeDrag && ropeDrag.moved) {   // the end being dragged: a live rope from the other end to the finger
+    var p = placed[ropeDrag.i], gr2 = p && ropeOf(s, p);
+    if (gr2) { var o = gr2.chain[ropeDrag.end ? 0 : gr2.chain.length - 1]; drawRope(c, o.x, o.y, ropeDrag.x, ropeDrag.y, 3.6); }
+    drawRopeTargetHL(c, ropeDrag.x, ropeDrag.y);
+  }
+}
 /* ---------- input ---------- */
 function toBoard(e) { var r = board.getBoundingClientRect(); return { x: (e.clientX - r.left - ox) / scale, y: (e.clientY - r.top) / scale + RG.TOP, inside: e.clientX >= r.left + ox && e.clientX <= r.right - ox && e.clientY >= r.top && e.clientY <= r.bottom }; }
 function lift(e) { return e.pointerType === 'touch' ? 46 : 0; }
@@ -2672,6 +2974,7 @@ function moveDrag(e) {
   }
   if (!drag.moved) return;
   var b = toBoard({ clientX: e.clientX, clientY: e.clientY - drag.lift });
+  if (drag.part === 'rope') { drag.rp = b.inside ? { x: b.x, y: b.y } : null; drag.cell = null; drag.ok = !!drag.rp; ghost.style.display = 'none'; render(); return; }
   drag.cell = b.inside ? cellAt(b.x, b.y) : null;
   drag.dy = 0; drag.air = false;
   if (drag.cell) { var sq = snapFor(drag.part, drag.cell.c, drag.cell.r, drag.rot); drag.cell = { c: sq.c, r: sq.r, ac: sq.ac, ar: sq.ar }; drag.dy = sq.dy; drag.air = sq.air; }
@@ -2690,6 +2993,7 @@ function endDrag(e) {
     if (d.from != null && d.from >= 0) selectPlaced(d.from); else refresh();
     return;
   }
+  if (d.part === 'rope') { if (d.rp) placeRope(d.rp.x, d.rp.y); refresh(); return; }
   if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, ac: d.cell.ac, ar: d.cell.ar, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : ((RG.isBall(d.part) || d.part === 'dominoes') && d.dy ? d.dy : undefined), id: d.id || newId() }); SFX.place(); }
   else if (d.from === -1) SFX.remove();
   refresh();
@@ -2699,7 +3003,14 @@ board.addEventListener('pointerdown', function (e) {
   if (mode !== 'build') return;
   var b = toBoard(e), c = cellAt(b.x, b.y);
   if (tool && RG.PARTS[tool.part].link) { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; wireFrom = null; refresh(); return; } wireTap(b); return; }
+  if (!tool || tool.part === 'rope') {   // a rope end handle: drag it onto a part to tie it, tap it to untie it
+    var bl = toBoard({ clientX: e.clientX, clientY: e.clientY }), rh = ropeHandleAt(bl.x, bl.y, e.pointerType === 'touch');
+    if (rh) { e.preventDefault(); clearSel(); ropeDrag = { i: rh.i, end: rh.end, sx: e.clientX, sy: e.clientY, moved: false, x: rh.x, y: rh.y, hx: rh.x, hy: rh.y, lift: lift(e) }; refresh(); return; }
+  }
+  if (tool && tool.part === 'rope') { e.preventDefault(); clearSel(); if (!b.inside) { tool = null; refresh(); return; } placeRope(b.x, b.y); tool = null; refresh(); return; }   // one rope per tap; its end handles are next
   var i = placedAt(b.x, b.y);
+  if (i < 0 && !tool) i = ropeLineAt(b.x, b.y);
+  if (i >= 0 && placed[i].part === 'rope') { e.preventDefault(); selectPlaced(i); return; }   // tap on a rope's line: select it (trash button)
   if (tool) {   // tap-to-place
     e.preventDefault(); clearSel();
     var tiesOn = tool.part === 'rballoon' || tool.part === 'hang';   // a rope end may be dropped right on a pulley plate or a ball
@@ -2723,6 +3034,11 @@ window.addEventListener('pointermove', function (e) {
     }
   }
   if (drag) { e.preventDefault(); moveDrag(e); }
+  if (ropeDrag) {
+    e.preventDefault();
+    if (!ropeDrag.moved && Math.hypot(e.clientX - ropeDrag.sx, e.clientY - ropeDrag.sy) > 8) ropeDrag.moved = true;
+    if (ropeDrag.moved) { ropeDrag.x = Math.max(0, Math.min(RG.W, ropeDrag.hx + (e.clientX - ropeDrag.sx) / scale)); ropeDrag.y = Math.max(RG.TOP, Math.min(RG.H - 3, ropeDrag.hy + (e.clientY - ropeDrag.sy) / scale)); render(); }   // the handle keeps its offset from the finger, so it stays where you grabbed it
+  }
   if (!drag && tool && e.pointerType !== 'touch') { var hb = toBoard(e); hover = hb.inside ? { x: e.clientX, y: e.clientY } : null; }
   if (!drag && tool && RG.PARTS[tool.part].link) { var hb3 = toBoard(e); hover = hb3.inside ? { x: e.clientX, y: e.clientY } : null; }
 }, { passive: false });
@@ -2737,7 +3053,12 @@ window.addEventListener('pointerup', function (e) {
   refresh();
 });
 window.addEventListener('pointerup', endDrag);
-window.addEventListener('pointercancel', function () { if (drag) { if (drag.from === -1 || drag.from == null) {} drag = null; ghost.style.display = 'none'; refresh(); } });
+window.addEventListener('pointerup', function () {
+  if (!ropeDrag) return; var rd = ropeDrag; ropeDrag = null;
+  if (rd.moved) ropeDrop(rd); else ropeUntie({ i: rd.i, end: rd.end, x: rd.hx, y: rd.hy });
+  refresh();
+});
+window.addEventListener('pointercancel', function () { ropeDrag = null; if (drag) { if (drag.from === -1 || drag.from == null) {} drag = null; ghost.style.display = 'none'; refresh(); } });
 
 $('selRot').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); });
 $('selTrash').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); });
@@ -3032,6 +3353,7 @@ function render0() {
     ctx.fillRect(dx0 - 19, dy0 - 19, 38, 38);
     if (drag.ok) { ctx.save(); ctx.globalAlpha = 0.6; drawPart(ctx, { part: drag.part, rot: drag.rot, x: dx0, y: dy0 }); ctx.restore(); if (drag.air) fallHint(ctx, dx0, dy0); }
   }
+  if (drag && drag.moved && drag.part === 'rope' && drag.rp) { drawRope(ctx, drag.rp.x, drag.rp.y, drag.rp.x, Math.min(RG.H - 8, drag.rp.y + 80), 3.6); drawRopeTargetHL(ctx, drag.rp.x, drag.rp.y); }
   if (mode === 'build' && sel != null && placed[sel]) {   // soft highlight on the selected placed part
     var sp0 = placed[sel], spp = selPos(sp0), hx = spp.x, hy = spp.y, hr = partExtent(sp0) + 6;
     ctx.save(); var hg = ctx.createRadialGradient(hx, hy, hr * 0.3, hx, hy, hr);
@@ -3149,6 +3471,7 @@ function render0() {
     ctx.restore();
     if (!rp.plat && !rp.a2) steelScrew(ctx, rp.ax, rp.ay + (rp.ay < 5 ? 3.5 : rp.ay > RG.H - 10 ? -3.5 : 0), 3.2);   // wall anchor
   });
+  drawGRopes(ctx, s);
   s.scissors.forEach(function (sc0) { tilt(ctx, sc0, function (sc) {
     drawScissorsH(ctx, sc.x, sc.y, sc.dir || 1, sc.fired);
     if (sc.snap > 0) { // visible snip: a little burst at the blade crossing; a miss shows no spark
