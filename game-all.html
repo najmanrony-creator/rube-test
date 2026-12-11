@@ -100,6 +100,24 @@ header .btn{padding:0;width:44px;height:44px;display:inline-flex;align-items:cen
 #lostNote.show{opacity:1;transform:translate(-50%,0)}
 @keyframes resetGlow{0%,100%{box-shadow:0 0 0 0 rgba(255,214,110,0)}50%{box-shadow:0 0 0 5px rgba(255,214,110,.75),0 0 18px 4px rgba(255,200,80,.55)}}
 #reset.nudge{animation:resetGlow 1.4s ease-in-out infinite}
+/* proto8: bottom bar = Clear all | Reset | Play/Stop */
+#controls #start{flex:1.5}
+#controls .btn .ic{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+#controls .btn.dim{opacity:.5}
+#clearAll.armed{background:linear-gradient(#e8805a,#c24a2c 55%,#9a3118);color:#fff;animation:resetGlow 1s ease-in-out infinite}
+#controls .btn{white-space:nowrap;overflow:hidden}
+#dock.row #controls .btn{min-width:42px}
+#dock.row .sl{display:none}
+#dock.row #start{font-size:18px}
+@media (max-width:360px){#controls .rl{font-size:12px}}
+#tipNote{position:absolute;left:50%;bottom:10px;transform:translate(-50%,8px);max-width:88%;padding:7px 14px;border-radius:12px;background:rgba(60,30,10,.9);color:#ffe9b8;font-weight:700;font-size:14px;line-height:1.3;text-align:center;
+  border:1.5px solid #e0b25a;box-shadow:0 3px 10px rgba(0,0,0,.45);pointer-events:none;opacity:0;transition:opacity .3s,transform .3s;z-index:6;white-space:normal}
+#tipNote.show{opacity:1;transform:translate(-50%,0)}
+html.skin-modern #tipNote{background:rgba(30,31,34,.93);border:1px solid #45474c;color:#f3f0ea;font-weight:600}
+html.skin-modern #controls #clearAll{background:linear-gradient(#2a2a2c,#202022);border:1px solid #3a3a3d;color:#f1efea}
+html.skin-modern #controls #clearAll.armed{background:#a65640;border-color:#b86a53;color:#fff}
+html.skin-modern #controls #clearAll .rl{font-size:15px;font-weight:600;vertical-align:middle}
+html.skin-modern #controls .btn.dim{opacity:.45}
 /* proto7: selected tray tool + selected placed part buttons */
 .chip.toolsel{outline:3px solid #ffd66e;outline-offset:-2px;box-shadow:0 0 14px 3px rgba(255,214,110,.75),inset 0 0 10px rgba(255,214,110,.35);transform:translateY(-2px)}
 .selbtn{position:fixed;width:46px;height:46px;border-radius:50%;display:none;align-items:center;justify-content:center;z-index:40;padding:0;cursor:pointer;
@@ -172,9 +190,9 @@ html.skin-modern #menu .seg button.on{background:#2c2e32;color:#fff;border-color
 <body>
 <div id="app">
   <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><button class="btn brass" id="help" aria-label="Help"><span class="iv">?</span><span class="im"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".4"/></svg></span></button><button class="btn brass" id="sound" aria-label="Sound"></button></header>
-  <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div></div></div>
+  <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div><div id="tipNote"></div></div></div>
   <div id="dock"><div id="tray"></div>
-  <div id="controls"><button class="btn" id="reset" aria-label="Reset">↺<span class="rl"> Reset</span></button><button class="btn go" id="start">▶ Start</button></div></div>
+  <div id="controls"><button class="btn" id="clearAll" aria-label="Clear all"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg><span class="rl"> Clear all</span></button><button class="btn" id="reset" aria-label="Reset">↺<span class="rl"> Reset</span></button><button class="btn go" id="start" aria-label="Play">▶<span class="sl"> Play</span></button></div></div>
 </div>
 <div class="screen" id="select">
   <h2>⚙ Chain Reaction Workshop</h2>
@@ -203,7 +221,8 @@ var CELL = 40, COLS = 7, ROWS = 11, W = COLS * CELL, H = ROWS * CELL;
 var TOP = -60;   // the visible board extends above the old top edge (empty sky). Default 280 x 500; RG.setVH(h) makes it taller on tall screens (levels stay anchored to the bottom, only empty sky is added at the top)
 /* Placement grid: parts snap to multiples of SNAP cells (0.5 = half cells; 0.25 would give quarter cells).
    Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
-var SNAP = 0.5;
+var SNAP = 0.25;   // proto8: quarter cells (10 px) so parts can go where you want them (dominoes close together, tight fits)
+var REST_D = 20;    // a part dropped within this many px above a surface sits on it (was tied to SNAP)
 var MINVH = 440;   // shortest view: the 11-row grid, no extra sky. Taller screens add sky at the top (RG.setVH).
 function snapV(v) { return Math.round(v / SNAP) * SNAP; }
 var SUBSTEPS = 4, DT = 1 / 60 / SUBSTEPS, G = 720;
@@ -223,6 +242,7 @@ function bGeom(ballKind) {
 /* Scissors (sprite rotated so the open blades point up). Offsets from the pivot screw. */
 /* ---- parts added in proto6 ---- */
 var SPRING_ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4], SPRING_V = 470, SPRING_VH = 390;
+var SPRING_TIP = 0.35, SPRING_EDGE = 0.55;   // proto8: a hit near the plate's edge tips it: none in the stiff middle (|offset| < 55% of the half plate), growing to tan 0.35 (about 19 degrees) at the edge; past the edge the rounded corner's own normal is used
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
 var SEE = { L: 48, LIM: 0.42, I: 3800, WMAX: 14 };                      // seesaw: half length, tilt limit, inertia, max spin
@@ -231,6 +251,7 @@ var DOM = { H: 28, T: 8, SP: 40 / 3, ALPHA: 38.6, MAXTH: 1.4 };         // domin
 var CANDLE_T = 70;                                                    // steps of flame on a rope before it burns through
 var BELL_R = 12;
 var RB_LEN = 40, RB_SLACK = 15;   // balloon + rope: rope length, and how far the balloon starts below taut
+var ROPE_LEN = 160;   // proto8: a new Rope is 4 cells long (was 2)
 var HANG_L = 100;                                                     // free-play "rope + ball": rope length
 var SCIS = { cutY: -17, cutTol: 4.5, h1: [-10.6, 17.6], h2: [7.6, 18.4], hr: 8.5 };
 /* proto7b: scissors lie HORIZONTAL. Their origin (x,y) is the blade gap. Pivot screw is 19 to the handle side, handles span about 27..45 from the origin,
@@ -248,44 +269,49 @@ var BODY = {
 /* The player's part set. rots = how many orientations a tap cycles through. */
 var PARTS = {
   plank:    { label: 'Plank',        rots: 8, info: 'Select it and use the rotate button to tilt. Balls roll along it.' },
-  curve:    { label: 'Curved Plank', rots: 4, info: 'A quarter-circle wooden ramp. Turns a falling ball into a roll, and a roll into a drop. Use the rotate button to turn.' },
+  curve:    { label: 'Curved Plank', rots: 8, info: 'A quarter-circle wooden ramp. Turns a falling ball into a roll, and a roll into a drop. Use the rotate button to turn it in 45° steps.' },
   bouncy:   { label: 'Bouncy',  rots: 1, info: 'Light and springy.' },
   bowling:  { label: 'Bowling', rots: 1, info: 'Heavy. Smashes glass.' },
   steel:    { label: 'Steel Ball', rots: 1, info: 'Small, dense and magnetic: a magnet pulls it. Smashes glass.' },
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
-  fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
+  fan:      { label: 'Fan',          rots: 8, info: 'Blows where its head points: the rotate button tilts the head in 45° steps (right, down, left, up and the diagonals). Needs power from a battery.' },
   battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
   wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Passes turning to touching gears.' },
-  scissors: { label: 'Scissors',     rots: 2, info: 'Snip! Cuts a rope when a ball hits them.' },
+  scissors: { label: 'Scissors',     rots: 8, info: 'Snip! Cuts a rope when a ball hits the handles. Rotate them in 45° steps.' },
   spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
   square:   { label: 'Square Block', rots: 1, info: 'A small plywood square bolted to the wall through its centre. Solid: things rest on it, lean against it and bounce off it.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
-  magnet:   { label: 'Magnet',       rots: 4, info: 'Always on. Pulls the steel ball and loose iron parts (bell, bucket, spring, scissors, motor); light parts jump, heavy ones creep. Bolted parts stay put. Holds a spring beside it compressed. Rotate to aim it.' },
-  dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor; near another domino it snaps to a good gap for a chain.' },
+  magnet:   { label: 'Magnet',       rots: 8, info: 'Always on. Pulls the steel ball and loose iron parts (bell, bucket, spring, scissors, motor); light parts jump, heavy ones creep. Bolted parts stay put. Holds a spring beside it compressed. Rotate to aim it (45° steps).' },
+  dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor. Put them close together (less than a domino height apart) and the first one knocks the rest down.' },
   seesaw:   { label: 'Seesaw',       rots: 1, info: 'A weight on one end launches what sits on the other.' },
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
   bell:     { label: 'Bell',         rots: 1, info: 'Rings when hit. A goal or a trigger.' },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
   motor:    { label: 'Motor',        rots: 1, info: 'Powered by a battery, it turns touching gears. Free Play only.', free: true },
-  rope:     { label: 'Rope',         rots: 1, info: 'Ties anything to anything. Drag each end onto a part to tie it there; an end left loose just hangs. It never stretches past its length. Tap an end to untie it.', rope: true },
+  rope:     { label: 'Rope',         rots: 1, info: 'Drop the rope on a part (or the top edge) to tie its first end there. Then drag the glowing loose end onto another part to tie it. The rope is 4 cells long; tap an end to untie it.', rope: true },
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'square', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
   'battery', 'wire', 'fan', 'motor', 'gear', 'scissors', 'candle', 'bell', 'rope'];   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
-var FAN_DIRS = [[1, 0], [-1, 0]]; // rot 0 blows right, rot 1 blows left (mirrored drawing)
-var MAG_DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // magnet poles: up, right, down, left
+/* proto8: 8 orientations for every rotating part, one rotate tap = 45 degrees clockwise.
+   Fan: the head tilts on its stand; rot k blows at k x 45 degrees clockwise from right (0 right, 2 down, 4 left, 6 up). */
+var R2 = Math.SQRT1_2;
+var FAN_DIRS = [[1, 0], [R2, R2], [0, 1], [-R2, R2], [-1, 0], [-R2, -R2], [0, -1], [R2, -R2]];
+function fanAng(rot) { return ((rot || 0) % 8) * Math.PI / 4; }
+var MAG_DIRS = [[0, -1], [R2, -R2], [1, 0], [R2, R2], [0, 1], [-R2, R2], [-1, 0], [-R2, -R2]]; // magnet poles: up, then 45 degrees clockwise per rot (2 right, 4 down, 6 left)
+function magAng(rot) { return ((rot || 0) % 8) * Math.PI / 4; }
 
 function cx(c) { return c * CELL + CELL / 2; }
 function cy(r) { return r * CELL + CELL / 2; }
 function key(c, r) { return c + ',' + r; }
 /* Curved plank: quarter-circle wooden ramp, 2x2 cells. rot 0: the arc's centre of curvature is the top-right corner of the
    2x2 box, the arc runs from the top-left corner (vertical tangent) to the bottom-right corner (horizontal tangent).
-   Each rot turns it 90 degrees clockwise. CURVE.ri = rolling (inner) surface radius, CURVE.t = wood thickness. */
+   Each rot turns it 45 degrees clockwise about the 2x2 box centre (proto8: 8 rots; old rot k = new rot 2k). CURVE.ri = rolling (inner) surface radius, CURVE.t = wood thickness. */
 var CURVE = { R: 80, ri: 80, t: 13, n: 10, hw: 2 };
 function curveGeom(x, y, rot) {
-  var a = (rot || 0) % 4 * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+  var a = (rot || 0) % 8 * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
   var lx = CURVE.R / 2, ly = -CURVE.R / 2;           // centre of curvature, local (rot 0: top-right corner)
   return { cx: x + lx * c - ly * s, cy: y + lx * s + ly * c, a0: Math.PI + a, a1: Math.PI / 2 + a };
 }
@@ -505,7 +531,7 @@ function benchBox(it, t, x, y) {   // the part's body box (centre, half sizes), 
   if (t === 'motor') return [x, y, 15, 13];
   if (t === 'fan') return [x, y + 11.5, 14, 25.5];
   if (t === 'bell') return [x, y + 1.5, 12, 15.5];
-  if (t === 'scissors') { var sd = scisDir(it); return [x - sd * 24, y - 4.35, 21, 16.05]; }   // handles + pivot: where the steel (and the mass) is; the thin blades only stop balls
+  if (t === 'scissors') { var sd = scisDir(it); if (scisTilt(it)) return [x - sd * 16, y - 4.35, 29, 16.05]; return [x - sd * 24, y - 4.35, 21, 16.05]; }   // proto8: turned scissors: the box spans the blades too (otherwise they would poke through what they lie on)   // handles + pivot: where the steel (and the mass) is; the thin blades only stop balls
   if (t === 'spring') return [x, y + 1, 14, 17];   // coil + plate, built upright; a rotated spring is turned about (x,y) afterwards (makeBenchBody)
   if (t === 'bucket') { var G2 = bGeom('bowling'), by = it.r * CELL + CELL - 2 + (it.dy || 0); return [cx(it.c), by - G2.yTop / 2, (G2.sw / 2 - 3) * 0.92, G2.yTop / 2]; }
   return null;
@@ -526,11 +552,11 @@ function makeBenchBody(s, it, t, x, y, capt) {
     if (obj.ang != null && obj.nx != null) obj.ang0 = obj.ang;
   }
   s.rigid.push(rb); (s.bench = s.bench || []).push({ rb: rb, segs: segs, obj: obj });
-  if (t === 'spring' && it._sa) {   // rotated in the editor: turn the upright body about the spring's centre
+  if (it._sa && (t === 'spring' || t === 'scissors')) {   // rotated in the editor: turn the upright (level) body about the part's origin
     var ca = Math.cos(it._sa), sa3 = Math.sin(it._sa), ox = rb.x - x, oy = rb.y - y;
     rb.x = x + ox * ca - oy * sa3; rb.y = y + ox * sa3 + oy * ca; rb.th = it._sa;
   }
-  if (t !== 'spring' || !it._sa) seatOnSlope(s, rb);
+  if (!it._sa) seatOnSlope(s, rb);
 }
 // a part set down on a sloped plank or curve is seated flat on it (as you'd put it there), not balanced on one corner
 function seatOnSlope(s, rb) {
@@ -584,6 +610,7 @@ function isBench(t) { return BENCH[t] != null; }
 function benchB(it) {   // spring: the lowest corner of its (rotated) coil+plate box
   var t = it.part || it.t;
   if (t === 'spring') { var a = SPRING_ANG[(it.rot || 0) % 8], c = Math.cos(a), s = Math.sin(a), m = -1e9; [[-14, -16], [14, -16], [14, 18], [-14, 18]].forEach(function (p) { m = Math.max(m, p[0] * s + p[1] * c); }); return m; }
+  if (t === 'scissors') { var sa4 = scisTilt(it); if (sa4) { var sd4 = scisDir(it), c4 = Math.cos(sa4), s4 = Math.sin(sa4), m4 = -1e9; [[-sd4 * 16 - 29, -4.35 - 16.05], [-sd4 * 16 + 29, -4.35 - 16.05], [-sd4 * 16 - 29, -4.35 + 16.05], [-sd4 * 16 + 29, -4.35 + 16.05]].forEach(function (p) { m4 = Math.max(m4, p[0] * s4 + p[1] * c4); }); return m4; } }
   return BENCH[t];
 }
 function supportsOf(items, skip) {
@@ -639,8 +666,13 @@ function sweepDrop(items, it, maxD) {
   }
   return best;
 }
-function benchX(it) { var t = it.part || it.t; return cx(it.c) + (it.dx || 0) + (t === 'scissors' ? scisDir(it) * -34 : 0); }
-function scisDir(it) { return ((it.rot || 0) % 2) ? -1 : 1; }
+function benchX(it) { var t = it.part || it.t; if (t !== 'scissors') return cx(it.c) + (it.dx || 0); var a = scisTilt(it); if (!a) return cx(it.c) + (it.dx || 0) + scisDir(it) * -34; return cx(it.c) + (it.dx || 0) + scisDir(it) * -16 * Math.cos(a) + 4.35 * Math.sin(a); }
+/* proto8 scissors: rot k points the blades k x 45 degrees clockwise from right. The left half (k 3,4,5) uses the mirrored part (handles stay
+   underneath, blades left) tilted by the rest; so rot 4 = the old rot 1 (blades left). */
+function scisDir(it) { var k = (it.rot || 0) % 8; return (k >= 3 && k <= 5) ? -1 : 1; }
+function scisTilt(it) { var k = (it.rot || 0) % 8, a = k * Math.PI / 4 - (scisDir(it) < 0 ? Math.PI : 0); if (a > Math.PI) a -= 2 * Math.PI; return a; }
+function scisW(sc, lx, ly) { var a = sc.th || 0, c = Math.cos(a), s2 = Math.sin(a), x0 = (sc.dir || 1) * lx; return [sc.x + x0 * c - ly * s2, sc.y + x0 * s2 + ly * c]; }   // a point given in the unmirrored, untilted scissors frame -> world
+function rotSegs(s, n0, x, y, a) { if (!a) return; var c = Math.cos(a), sn = Math.sin(a); for (var i = n0; i < s.segs.length; i++) { var g = s.segs[i], ax = g.ax - x, ay = g.ay - y, bx = g.bx - x, by = g.by - y; g.ax = x + ax * c - ay * sn; g.ay = y + ax * sn + ay * c; g.bx = x + bx * c - by * sn; g.by = y + bx * sn + by * c; } }
 function benchLanding(items, it, B) {
   var x = benchX(it), base = cy(it.r) + (it.dy || 0) + B, best = FLOOR_TOP;
   var plank = false;
@@ -673,7 +705,7 @@ function benchSnap(level, placed, p, skip, zone) {
   var it = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: 0 }, L = benchLanding(items, it, B), start = cy(p.r) + B;
   // close above a surface (within one snap step, or a little below it): sit on it. Otherwise it stays where it was put, in the air,
   // and falls when the run starts.
-  if (L - start <= SNAP * CELL + 0.01 && L - start >= -SNAP * CELL / 2) return { c: p.c, r: p.r, dy: L - B - cy(p.r), air: false };
+  if (L - start <= REST_D + 0.01 && L - start >= -REST_D / 2) return { c: p.c, r: p.r, dy: L - B - cy(p.r), air: false };
   return { c: p.c, r: p.r, dy: 0, air: true, fall: L - start };
 }
 function isBall(t) { return t === 'bouncy' || t === 'bowling' || t === 'steel' || t === 'balloon'; }
@@ -700,7 +732,7 @@ function restSnap(level, placed, p, skip) {
   restSurfaces(level, placed, skip == null ? -1 : skip).forEach(function (s) {
     if (x < s.x1 || x > s.x2) return;
     var gap = s.top - bottom;                      // >0: surface below the object
-    if (gap >= -SNAP * CELL * 0.6 && gap <= SNAP * CELL + 0.01 && (best == null || s.top < best)) best = s.top;
+    if (gap >= -REST_D * 0.6 && gap <= REST_D + 0.01 && (best == null || s.top < best)) best = s.top;
   });
   if (best == null) return null;
   return { dy: best - B - cy(p.r) };
@@ -892,7 +924,7 @@ function build(level, placed) {
           var rcap = rc + CURVE.hw + 1;
           cs.push(addSeg(s, g.cx + rcap * Math.cos(ae), g.cy + rcap * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
         });
-        s.curves.push({ x: x, y: y, rot: (it.rot || 0) % 4, fixed: it.fixed, segs: cs });
+        s.curves.push({ x: x, y: y, rot: (it.rot || 0) % 8, fixed: it.fixed, segs: cs });
         break;
       }
       case 'square': {   // plywood square bolted through its centre: solid box (balls hit its edges, rigid parts rest on / lean against it)
@@ -909,8 +941,8 @@ function build(level, placed) {
         b.ref = it.id || it.ref; s.bodies.push(b); if (b.ref) ids[b.ref] = b; break;
       }
       case 'fan': {
-        var d = FAN_DIRS[(it.rot || 0) % 2];
-        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 2, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
+        var d = FAN_DIRS[(it.rot || 0) % 8];
+        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: (it.rot || 0) % 8, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         addBox(s, x - 14, y - 14, 28, 28, 'fan');
         addSeg(s, x, y + 14, x, y + 30, { hw: 3, kind: 'fan' }); addSeg(s, x - 12, y + 34, x + 12, y + 34, { hw: 3, kind: 'fan' });   // stand and foot are solid too
         break;
@@ -923,13 +955,14 @@ function build(level, placed) {
         var yy = cy(it.r), sg = addSeg(s, it.c1 * CELL + 6, yy, (it.c2 + 1) * CELL - 6, yy, { hw: 8, kind: 'belt', e: 0.1 });
         s.belts.push({ c1: it.c1, c2: it.c2, r: it.r, drive: it.drive, seg: sg, dir: 0, ang: 0 }); break;
       }
-      case 'scissors': s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: it.rot || 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
+      case 'scissors': var nS0g = s.segs.length, scT = scisTilt(it); s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: (it.rot || 0) % 8, th: dynB ? 0 : scT, px: x, py: y, lx: 0, ly: 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         (function (sd) {   // solid: the two handle rings (a little inside the trigger radius, so touching a handle still snips), the pivot arm and the blades
           var so = s.scissors[s.scissors.length - 1];   // touching a handle ring or the pivot arm presses the scissors shut (snip), even if they are knocked away
           [SCISH.h1, SCISH.h2].forEach(function (h) { var g = addSeg(s, x + sd * h[0], y + h[1] - 0.5, x + sd * h[0], y + h[1] + 0.5, { hw: SCISH.hr - 1.5, kind: 'scissors', e: 0.3 }); g.sc = so; });
           addSeg(s, x - sd * 28, y - 2, x - sd * 9, y, { hw: 4, kind: 'scissors', e: 0.3 }).sc = so;
         })(scisDir(it));
         SCIS_BLADES.forEach(function (bl) { addSeg(s, x + scisDir(it) * bl[0], y + bl[1], x + scisDir(it) * bl[2], y + bl[3], { hw: 2.5, kind: 'blade', e: 0.3 }); });
+        if (dynB) it._sa = scT; else rotSegs(s, nS0g, x, y, scT);   // tilted: a loose pair is built level and turned as a rigid body (makeBenchBody); fixed ones are turned in place
         break;   // the solid handle side (the open blades and the rope gap stay clear)
       case 'rope': if (it.ends) gropes.push(it); else ropes.push(it); break;
       case 'hang': {   // free play: a bowling ball on a rope from the top of the cell
@@ -956,9 +989,9 @@ function build(level, placed) {
         break;
       }
       case 'magnet': {
-        var md = MAG_DIRS[(it.rot || 0) % 4];
-        s.magnets.push({ c: it.c, r: it.r, x: x, y: y, dx: md[0], dy: md[1], rot: it.rot || 0, px: x + md[0] * MAG_POLE, py: y + md[1] * MAG_POLE, hold: 0, fixed: it.fixed });
-        addBox(s, x - 11, y - 12, 22, 24, 'magnet'); break;
+        var md = MAG_DIRS[(it.rot || 0) % 8];
+        s.magnets.push({ c: it.c, r: it.r, x: x, y: y, dx: md[0], dy: md[1], rot: (it.rot || 0) % 8, px: x + md[0] * MAG_POLE, py: y + md[1] * MAG_POLE, hold: 0, fixed: it.fixed });
+        var nM0 = s.segs.length; addBox(s, x - 11, y - 12, 22, 24, 'magnet'); rotSegs(s, nM0, x, y, magAng(it.rot)); break;
       }
       case 'candle': {
         var cnd = { c: it.c, r: it.r, x: x, y: y, fx: x, fy: y - 11, burn: 0, hot: false, fixed: it.fixed, fallD: 0, _it: it, lit: true, th: 0, smoke: 0, flick: 0, blow: 0 };
@@ -1117,11 +1150,12 @@ function shapesOf(it) {
       break;
     }
     case 'belt': out.push(cap(it.c1 * CELL + 6, cy(it.r), (it.c2 + 1) * CELL - 6, cy(it.r), 8)); break;
-    case 'plank': { var e = plankEnds(x, y, rot); out.push(cap(e[0], e[1], e[2], e[3], 7)); break; }
+    case 'plank': { var e = plankEnds(x, y, rot), pc = cap(e[0], e[1], e[2], e[3], 7); pc.fl = true; out.push(pc); break; }
     case 'curve': {
       // the band's square ends sit exactly at the arc ends, so the capsules stop one radius short (their round caps reach the end, no further): two curves, or a curve and a plank, can sit flush
       var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8, sg2 = g.a1 > g.a0 ? 1 : -1, da = sg2 * (CURVE.t / 2) / rm, b0 = g.a0 + da, b1 = g.a1 - da;
-      for (var i = 0; i < n; i++) { var a0 = b0 + (b1 - b0) * i / n, a1 = b0 + (b1 - b0) * (i + 1) / n; out.push(cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2)); }
+      for (var i = 0; i < n; i++) { var a0 = b0 + (b1 - b0) * i / n, a1 = b0 + (b1 - b0) * (i + 1) / n; var cb = cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2); cb.fl = true; out.push(cb); }
+      [g.a0, g.a1].forEach(function (ae) { var rcp = CURVE.ri + CURVE.hw + 1, rop = CURVE.ri + CURVE.t - CURVE.hw; var ec = cap(g.cx + rcp * Math.cos(ae), g.cy + rcp * Math.sin(ae), g.cx + rop * Math.cos(ae), g.cy + rop * Math.sin(ae), CURVE.hw + 0.5); ec.fl = ec.ec = true; out.push(ec); });   // the real end caps (they stick out ~2.5 px past the square ends): nothing may be placed with a corner inside one
       break;
     }
     case 'bouncy': case 'bowling': case 'steel': case 'balloon': c2(0, 0, 0, 0, BODY[t].r); break;
@@ -1133,14 +1167,17 @@ function shapesOf(it) {
     case 'fan': c2(0, -8, 0, 22, 14); c2(-10.5, 33.5, 10.5, 33.5, 3.5); break;
     case 'gear': c2(0, 0, 0, 0, 17); break;
     case 'magnet': c2(0, -1, 0, 1, 11); break;
-    case 'scissors': { var sd = scisDir(it); c2(sd * SCISH.h1[0], SCISH.h1[1], sd * SCISH.h1[0], SCISH.h1[1], SCISH.hr); c2(sd * SCISH.h2[0], SCISH.h2[1], sd * SCISH.h2[0], SCISH.h2[1], SCISH.hr); c2(-sd * 28, -2, -sd * 9, 0, 4); c2(-sd * 8, 1, sd * 11, 1, 5); break; }   // handle rings, pivot arm, blades (as the colliders)
+    case 'scissors': { var sd = scisDir(it), nSh = out.length; c2(sd * SCISH.h1[0], SCISH.h1[1], sd * SCISH.h1[0], SCISH.h1[1], SCISH.hr); c2(sd * SCISH.h2[0], SCISH.h2[1], sd * SCISH.h2[0], SCISH.h2[1], SCISH.hr); c2(-sd * 28, -2, -sd * 9, 0, 4); SCIS_BLADES.forEach(function (bl) { c2(sd * bl[0], bl[1], sd * bl[2], bl[3], 2.5); });   // the real blade colliders (the old sd*11 blade shape stopped short, so a turned pair could be placed with a blade inside a curve)
+      var tS = scisTilt(it); if (tS) { var bxS = benchBox(it, 'scissors', x, y); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (k5) { out.push(cap(bxS[0] + k5[0] * bxS[2], bxS[1] + k5[1] * bxS[3], bxS[0] + k5[0] * bxS[2], bxS[1] + k5[1] * bxS[3], 1.5)); }); }   // a turned pair is one rigid box: its four corners (inside the blades' hull, but not covered by them) must not sit in what it lies on
+      if (tS) for (var iS = nSh; iS < out.length; iS++) { var o5 = out[iS], pa5 = rotP(o5.ax - x, o5.ay - y, tS), pb5 = rotP(o5.bx - x, o5.by - y, tS); o5.ax = x + pa5[0]; o5.ay = y + pa5[1]; o5.bx = x + pb5[0]; o5.by = y + pb5[1]; }
+      break; }   // handle rings, pivot arm, blades (as the colliders), turned with the part
     case 'square': c2(-3, -3, 3, -3, 4); c2(-3, 3, 3, 3, 4); break;   // 14x14, corners rounded by 4
     case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); c2(-9, 14, 9, 14, 3); c2(-9, -11, 9, -11, 3); break;   // dome + the corners of its rigid box
-    case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
+    case 'dominoes': c2(0, -6 - DOM.H + DOM.T / 2, 0, -6 - DOM.T / 2, DOM.T / 2); break;   // proto8: the domino's own 8 x 28 box (was a 39 px wide blob: dominoes could not stand close enough to topple each other)
     case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
     case 'pulley': c2(0, 3, 0, 3, 18.5); c2(0, -13, 0, -13, 6.5); c2(0, -23, 0, -23, 4.5); c2(0, -32, 0, -32, 3.2); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
   }
@@ -1148,7 +1185,7 @@ function shapesOf(it) {
 }
 var OVERLAP_TOL = 3;   // shapes may touch (a bench part resting on a plank) but not overlap
 function shapesOverlap(A, B) {
-  for (var i = 0; i < A.length; i++) for (var j = 0; j < B.length; j++) if (capDist(A[i], B[j]) < A[i].r + B[j].r - OVERLAP_TOL) return true;
+  for (var i = 0; i < A.length; i++) for (var j = 0; j < B.length; j++) if (!((A[i].ec && B[j].fl) || (B[j].ec && A[i].fl)) && capDist(A[i], B[j]) < A[i].r + B[j].r - OVERLAP_TOL) return true;   // a curve's end caps only count against parts that are not curves / planks, so curve+curve and curve+plank joints stay flush
   return false;
 }
 // axis-aligned bounds of a part's visible shape (world px)
@@ -1160,10 +1197,13 @@ function footprint(p) {
   return { x0: x0, y0: y0, x1: x1, y1: y1 };
 }
 // nearest SNAP-grid position (in cells) for a part, then pushed in just enough that its footprint stays on the board
+/* proto8: a part may hang over the left or right edge (a plank sticking out past the side is fine); only its centre must stay on the board,
+   so it can always be grabbed again. The top and bottom still keep the whole part on the board. */
+var EDGE_IN = 6;   // the centre stays at least this far inside the left / right edge
 function clampToBoard(p) {
   var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy, dx: p.dx };
-  var fb = footprint(q), ex = [0, 0];
-  if (fb.x0 < 0) ex[0] = -fb.x0; else if (fb.x1 > W) ex[0] = W - fb.x1;
+  var fb = footprint(q), ex = [0, 0], xc = cx(q.c) + (q.dx || 0);
+  if (xc < EDGE_IN) ex[0] = EDGE_IN - xc; else if (xc > W - EDGE_IN) ex[0] = W - EDGE_IN - xc;
   if (fb.y0 < TOP) ex[1] = TOP - fb.y0; else if (fb.y1 > H) ex[1] = H - fb.y1;
   return { c: q.c + ex[0] / CELL, r: q.r + ex[1] / CELL };
 }
@@ -1200,7 +1240,8 @@ function placeProblem(level, placed, p, skip) {
   if (PARTS[p.part] && (PARTS[p.part].link || PARTS[p.part].rope)) return null;
   if (p.c == null || p.r == null) return 'out of grid';
   var fb = footprint(p);   // clamp on the rotated visible footprint, so a piece can sit flush with the board edge
-  if (fb.x0 < -2.5 || fb.y0 < TOP - 2.5 || fb.x1 > W + 2.5 || fb.y1 > H + 2.5) return 'out of grid';
+  var xc0 = cx(p.c) + (p.dx || 0);
+  if (xc0 < EDGE_IN - 0.5 || xc0 > W - EDGE_IN + 0.5 || fb.y0 < TOP - 2.5 || fb.y1 > H + 2.5) return 'out of grid';   // sides: the part may overhang, its centre stays on the board
   var mine = shapesOf(p);
   var sc = level.scenery;
   for (var i = 0; i < sc.length; i++) if (shapesOverlap(mine, shapesOf(sc[i]))) {
@@ -1230,12 +1271,22 @@ function collideSeg(s, b, sg) {
   if (sg.glass && b.mass >= 3 && vn < -150) { sg.broken = true; s.events.push({ type: 'break', x: b.x, y: b.y }); return; }
   if (sg.spring && !sg.spring.latched && vn < -25 && nx * sg.spring.nx + ny * sg.spring.ny > 0.3) {   // spring pad: launch along the pad's direction
     var ovx0 = b.vx, ovy0 = b.vy, qx0 = b.x - px, qy0 = b.y - py;
-    var sp1 = sg.spring, V = b.kind === 'balloon' ? 330 : b.mass >= 3 ? SPRING_VH : SPRING_V, tgx = -sp1.ny, tgy = sp1.nx, vtg = b.vx * tgx + b.vy * tgy;
+    var sp1 = sg.spring, V = b.kind === 'balloon' ? 330 : b.mass >= 3 ? SPRING_VH : SPRING_V;
     b.x += nx * (R - d); b.y += ny * (R - d);
-    // the spring never adds energy: the rebound along its axis is the incoming speed times a restitution below 1 (capped at the old launch speed)
-    var vin = -vn, eS = b.kind === 'balloon' ? SPRING_E_LIGHT : b.mass >= 3 ? SPRING_E_HEAVY : SPRING_E_LIGHT;
+    /* proto8: an off-centre hit tilts the pad. A coil pressed near one edge of its plate squashes more on that side, so the plate tips
+       away from the centre and the push (always along the plate's normal at the contact) has a sideways part: a ball landing near the edge
+       is thrown outward instead of bouncing straight up and down forever. Beyond the plate's end (its rounded corner) the contact normal
+       itself already points outward; whichever is tipped more is used. A centred hit still launches along the spring's axis. */
+    var u = Math.max(-1, Math.min(1, (t - 0.5) * 2)), ax5 = sp1.nx, ay5 = sp1.ny, tgx0 = -ay5, tgy0 = ax5;
+    var enx, eny;
+    if (t <= 0 || t >= 1) { enx = nx; eny = ny; }   // hit on the plate's rounded corner: pushed along the real contact normal (outward), not up the axis
+    else { var au = Math.abs(u), tip = au > SPRING_EDGE ? SPRING_TIP * (u > 0 ? 1 : -1) * (au - SPRING_EDGE) / (1 - SPRING_EDGE) : 0;   // on the flat near an edge: the plate tips a little
+      enx = ax5 + tgx0 * tip; eny = ay5 + tgy0 * tip; var el = Math.sqrt(enx * enx + eny * eny); enx /= el; eny /= el; }
+    var tgx = -eny, tgy = enx, vtg = b.vx * tgx + b.vy * tgy, ven = b.vx * enx + b.vy * eny;
+    // the spring never adds energy: the rebound along the push is the incoming speed times a restitution below 1 (capped at the old launch speed)
+    var vin = Math.max(0, -ven), eS = b.kind === 'balloon' ? SPRING_E_LIGHT : b.mass >= 3 ? SPRING_E_HEAVY : SPRING_E_LIGHT;
     var vout = Math.min(V, eS * vin); if (vin < SPRING_MIN_IN) vout = 0;   // gentle touches just rest on the pad
-    b.vx = sp1.nx * vout + tgx * vtg * 0.25; b.vy = sp1.ny * vout + tgy * vtg * 0.25; sp1.comp = 12; b.contact = false;
+    b.vx = enx * vout + tgx * vtg * 0.25; b.vy = eny * vout + tgy * vtg * 0.25; sp1.comp = 12; b.contact = false;
     s.events.push({ type: 'spring', x: sp1.x, y: sp1.y });
     if (sg.body) rbApplyImp(sg.body, null, qx0, qy0, -(b.vx - ovx0) * b.mass, -(b.vy - ovy0) * b.mass);   // the spring is pushed back as hard as it pushes
     return;
@@ -1393,7 +1444,8 @@ function substep(s) {
       b = bs[j]; if (b.kind !== 'balloon' || !b.alive) continue;
       var popped = false;
       SCIS_BLADES.forEach(function (bl) {
-        if (segDist(b.x, b.y, scb.x + sdir * bl[0], scb.y + bl[1], scb.x + sdir * bl[2], scb.y + bl[3]) < b.r + 1.5) popped = true;
+        var pA = scisW(scb, bl[0], bl[1]), pB = scisW(scb, bl[2], bl[3]);
+        if (segDist(b.x, b.y, pA[0], pA[1], pB[0], pB[1]) < b.r + 1.5) popped = true;
       });
       if (popped) popBalloon(s, b);
     }
@@ -1409,7 +1461,7 @@ function substep(s) {
       if (own) continue;
       // only the handle loops trigger a snip
       var hit = false;
-      [SCISH.h1, SCISH.h2].forEach(function (h) { var ex = b.x - (sc2.x + sd * h[0]), ey = b.y - (sc2.y + h[1]); if (ex * ex + ey * ey < (SCISH.hr + b.r) * (SCISH.hr + b.r)) hit = true; });
+      [SCISH.h1, SCISH.h2].forEach(function (h) { var hw5 = scisW(sc2, h[0], h[1]), ex = b.x - hw5[0], ey = b.y - hw5[1]; if (ex * ex + ey * ey < (SCISH.hr + b.r) * (SCISH.hr + b.r)) hit = true; });
       if (sc2.touch === b) hit = true;
       if (!hit) continue;
       sc2.fired = true; sc2.snap = 16; s.events.push({ type: 'snip' });
@@ -1665,7 +1717,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
@@ -1717,7 +1769,8 @@ function closestOnSeg(px, py, ax, ay, bx, by) {
   t = t < 0 ? 0 : t > 1 ? 1 : t; return [ax + t * dx, ay + t * dy];
 }
 // box vs static capsule (segment + radius hw)
-function rbSegContacts(b, sg) {
+function rbSegContacts(b, sg) { var o0 = rbSegContactsRaw(b, sg); for (var z0 = 0; z0 < o0.length; z0++) o0[z0].sg = sg; return o0; }
+function rbSegContactsRaw(b, sg) {
   var out = [], cs = rbCorners(b), i;
   for (i = 0; i < 4; i++) {
     var q = closestOnSeg(cs[i][0], cs[i][1], sg.ax, sg.ay, sg.bx, sg.by);
@@ -1792,7 +1845,8 @@ function rbKM(b, o, px, py, nx, ny) {
   if (o) { k += o.im; if (o.iI) { var ro = (px - o.x) * ny - (py - o.y) * nx; k += o.iI * ro * ro; } }
   return k;
 }
-function rbSolve(list, iters) {
+function rbSolve(list, iters, sim) {
+  for (var q0 = 0; q0 < list.length; q0++) { var bq = list[q0].b; bq._psv = { x: bq.x, y: bq.y, th: bq.th }; }
   var i, c;
   for (i = 0; i < list.length; i++) {
     c = list[i]; var vb = rbVelAt(c.b, c.px, c.py), vo = rbOtherVel(c.o, c.px, c.py);
@@ -1830,6 +1884,33 @@ function rbSolve(list, iters) {
     }
   }
   for (i = 0; i < list.length; i++) { c = list[i]; if (c.o && c.o.src) { c.o.src.vx = c.o.vx; c.o.src.vy = c.o.vy; c.o.src.x = c.o.x; c.o.src.y = c.o.y; } }
+  // proto8: a position correction must not carry a loose part's corner across a thin fixed plank / curve it was clear of
+  // (a curve end poking into a box corner can flip the push direction and shove the part through the wood)
+  var seenB = [];
+  for (i = 0; i < list.length; i++) {
+    var bb = list[i].b; if (!bb.compound || seenB.indexOf(bb) >= 0) continue; seenB.push(bb);
+    var sv = bb._psv; if (!sv) continue;
+    if (rbCrossedThin(bb, sv, sim ? sim.segs : [])) { bb.x = sv.x; bb.y = sv.y; bb.th = sv.th; }
+  }
+}
+function rbCrossedThin(b, sv, segs) {
+  var c0 = Math.cos(sv.th), s0 = Math.sin(sv.th), c1 = Math.cos(b.th), s1 = Math.sin(b.th);
+  var K = [[-b.hw, -b.hh], [b.hw, -b.hh], [b.hw, b.hh], [-b.hw, b.hh]];
+  for (var k = 0; k < 4; k++) {
+    var px = sv.x + K[k][0] * c0 - K[k][1] * s0, py = sv.y + K[k][0] * s0 + K[k][1] * c0;
+    var qx = b.x + K[k][0] * c1 - K[k][1] * s1, qy = b.y + K[k][0] * s1 + K[k][1] * c1;
+    for (var j = 0; j < segs.length; j++) {
+      var g = segs[j]; if (g.body || g.hw < 2) continue;
+      var ex = g.bx - g.ax, ey = g.by - g.ay; if (ex * ex + ey * ey <= 16) continue;
+      var d1 = ex * (py - g.ay) - ey * (px - g.ax), d2 = ex * (qy - g.ay) - ey * (qx - g.ax);
+      if ((d1 > 0) === (d2 > 0) || d1 === 0 || d2 === 0) continue;
+      var d3 = (qx - px) * (g.ay - py) - (qy - py) * (g.ax - px), d4 = (qx - px) * (g.by - py) - (qy - py) * (g.bx - px);
+      if ((d3 > 0) === (d4 > 0)) continue;
+      var t = ((px - g.ax) * ex + (py - g.ay) * ey) / (ex * ex + ey * ey); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      return true;   // the corner went through the wood to its other side
+    }
+  }
+  return false;
 }
 // fast boxes take two half steps, so a corner can't skip across a thin collider (blade, bucket wall) in one substep
 function stepRigid(s) {
@@ -1886,7 +1967,7 @@ function stepRigid1(s) {
     if (A.compound && B.compound) continue;   // two parts touch through each other's colliders (above)
     add(A, B, rbBoxContacts(A, B), Math.min(A.e, B.e), A.compound || B.compound ? mu(A.mat || 'wood', B.mat || (B.kind === 'candle' ? 'wax' : 'wood')) : RB.FRIC);
   }
-  rbSolve(list, 8);
+  rbSolve(list, 8, s);
   for (i = 0; i < list.length; i++) { var cc = list[i]; if (cc.kin && cc.kin.react) cc.kin.react(cc.b, cc.jn * cc.nx + cc.jt * cc.tx, cc.jn * cc.ny + cc.jt * cc.ty, cc.px, cc.py); }
   for (i = 0; i < R.length; i++) {
     b = R[i]; if (!b.alive) continue;
@@ -1996,7 +2077,7 @@ RG.LEVELS = [
   ],
   snap: [{ parts: ['scissors'], cells: [[5, 6], [5, 7]] }, { parts: ['fan'], cells: [[0, 2]] }, { parts: ['battery'], cells: [[0, 6]] }],
   solution: [{ part: 'fan', c: 0, r: 2, rot: 0, id: 'f1' }, { part: 'battery', c: 0, r: 6, id: 'b1' }, { part: 'wire', from: 'b1', to: 'f1' },
-    { part: 'plank', c: 1, r: 4, rot: 2 }, { part: 'plank', c: 2, r: 6, rot: 1 }, { part: 'scissors', c: 5, r: 7, rot: 1 }]
+    { part: 'plank', c: 1, r: 4, rot: 2 }, { part: 'plank', c: 2, r: 6, rot: 1 }, { part: 'scissors', c: 5, r: 7, rot: 4 }]
 }
 ];
 
@@ -2452,6 +2533,8 @@ function modernRopePath(c, pts, w) {
     var t = 0;
     while (t < L - 0.001) {
       var off = ph % tw, segw = Math.min(tw - off, L - t);
+      // floating point: when the carried phase lands a hair below a whole tile, segw can be ~1e-14 and t += segw does not move t -> endless loop (froze the page)
+      if (!(segw > 1e-6) || !(t + segw > t)) break;   // nothing visible left to draw (or t cannot advance): stop
       c.drawImage(im, im.naturalWidth * off / tw, 0, im.naturalWidth * segw / tw, im.naturalHeight, t, -th / 2, segw + 0.25, th);
       t += segw; ph += segw;
     }
@@ -2526,10 +2609,13 @@ var $ = function (id) { return document.getElementById(id); };
 var board = $('board'), ctx = board.getContext('2d'), ghost = $('ghost'), gctx = ghost.getContext('2d');
 var STORE = 'rgproto1';
 var save = { done: {}, layouts: {} };
-try { var raw = localStorage.getItem(STORE); if (raw) { var p = JSON.parse(raw); save.done = p.done || {}; save.layouts = p.layouts || {}; } } catch (e) {}
+try { var raw = localStorage.getItem(STORE); if (raw) { var p = JSON.parse(raw); save.done = p.done || {}; save.layouts = p.layouts || {}; save.rotv = p.rotv || 0; } } catch (e) {}
+/* proto8: every rotating part has 8 orientations (45 degree steps). Old saves: fan / scissors rot 1 (left) -> 4; curve / magnet rot k (90 degrees) -> 2k. */
+if (save.rotv !== 8) { Object.keys(save.layouts || {}).forEach(function (k) { (save.layouts[k] || []).forEach(function (q) { if (!q || q.rot == null) return;
+  if (q.part === 'fan' || q.part === 'scissors') q.rot = (q.rot % 2) ? 4 : 0; else if (q.part === 'curve' || q.part === 'magnet') q.rot = (q.rot % 4) * 2; }); }); save.rotv = 8; }
 function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) {} }
 
-var cur = 0, level = null, placed = [], mode = 'build', sim = null, preview = null, acc = 0, last = 0, frozen = false;
+var cur = 0, level = null, placed = [], mode = 'build', sim = null, preview = null, acc = 0, last = 0, frozen = false, paused = false, clearArmed = 0;
 var ox = 0;   // CSS px of paper margin on each side when a very short screen forces height-fit (the playable world stays centered)
 var drag = null, scale = 1, particles = [], runTime = 0, winShown = false, nowT = 0;
 var SCIS_ANG = -0.995, SCIS_ANG_SHUT = -0.812, trayPage = 0;
@@ -2769,7 +2855,7 @@ var uidN = 1;
 function newId() { var id; do { id = 'u' + (uidN++); } while (placed.some(function (p) { return p.id === id; })); return id; }
 function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id || ('s' + i)) === ref; }) || placed.some(function (p) { return p.id === ref; }); }
 function loadFree() {
-  cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; particles = []; winShown = false; trayPage = 0;
+  cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false; trayPage = 0;
   placed = loadPlaced(save.layouts.free);
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme(RG.CHAPTERS[0].theme);
@@ -2778,7 +2864,7 @@ function loadFree() {
   refresh(); resize();
 }
 function loadLevel(i) {
-  cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; particles = []; winShown = false;
+  cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
   placed = loadPlaced(save.layouts[i]);
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme(RG.CHAPTERS[level.chapter || 0].theme);
@@ -2823,9 +2909,14 @@ function buildTray() {
   });
   if (level.free) tr.appendChild(nav(1, '▶'));
 }
-function updateButtons() {
-  $('start').textContent = mode === 'run' ? '■ Stop' : '▶ Start';
-  $('start').classList.toggle('running', mode === 'run');
+function updateButtons() {   // proto8: Play / Stop pauses the run where it is; Reset goes back to your layout; Clear all empties the board
+  var running = mode === 'run' && !paused;
+  $('start').innerHTML = running ? '■<span class="sl"> Stop</span>' : '▶<span class="sl"> Play</span>';
+  $('start').classList.toggle('running', running);
+  $('start').setAttribute('aria-label', running ? 'Stop' : 'Play');
+  $('reset').classList.toggle('dim', mode !== 'run');
+  $('clearAll').classList.toggle('armed', !!clearArmed && performance.now() - clearArmed < 2600);
+  $('clearAll').classList.toggle('dim', !placed.some(function (p) { return true; }));
 }
 function iconDraw(cv, k) {
   var c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); c.save(); c.scale(cv.width / 48, cv.height / 48);
@@ -2894,7 +2985,7 @@ function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone
       var qx = RG.cx(q.c), qy = RG.cy(q.r) + (q.dy || 0);
       [-1, 1].forEach(function (sd) {
         var tx = qx + sd * gap, d = Math.abs(RG.cx(out.c) - tx) + Math.abs(RG.cy(out.r) + (out.dy || 0) - qy);
-        if (d < 16 && d < bd) { bd = d; bestD = { c: (tx - RG.CELL / 2) / RG.CELL, dy: q.dy }; }
+        if (d < 6 && d < bd) { bd = d; bestD = { c: (tx - RG.CELL / 2) / RG.CELL, dy: q.dy }; }   // proto8: only a gentle pull (the finer grid lets you set any gap)
       });
     });
     if (bestD) { out.c = bestD.c; if (bestD.dy != null) out.dy = bestD.dy; }
@@ -2954,11 +3045,14 @@ function selectPlaced(i) { clearTool(); sel = i; SFX.pick(); refresh(); }
 function rotateSelected() {   // turn to the next angle that fits (skips angles that would hit something)
   if (sel == null || !placed[sel]) return;
   var p = placed[sel], n = RG.PARTS[p.part].rots, old = { rot: p.rot, c: p.c, r: p.r, dy: p.dy }, ok = false;
+  var NUDGE = [[0, 0], [0, -0.25], [0.25, 0], [-0.25, 0], [0, 0.25], [0, -0.5], [0.5, 0], [-0.5, 0], [0.25, -0.25], [-0.25, -0.25]];   // proto8: a small shift (quarter cells) rather than skipping an angle
   for (var k = 1; k < n && !ok; k++) {
-    p.rot = ((old.rot || 0) + k) % n; p.c = old.c; p.r = old.r; p.dy = old.dy;
-    if (RG.isBench(p.part)) { var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; }
-    else if (p.ac != null) { var cb = RG.clampToBoard({ part: p.part, c: p.ac, r: p.ar, rot: p.rot, dy: p.dy }); p.c = cb.c; p.r = cb.r; }   // re-clamp the aimed spot for the new footprint
-    ok = canPlace(p, sel);
+    for (var nk = 0; nk < NUDGE.length && !ok; nk++) {
+      p.rot = ((old.rot || 0) + k) % n; p.c = old.c + NUDGE[nk][0]; p.r = old.r + NUDGE[nk][1]; p.dy = old.dy;
+      if (RG.isBench(p.part)) { var cb0 = RG.clampToBoard({ part: p.part, c: p.c, r: p.r, rot: p.rot, dy: p.dy }); p.c = cb0.c; p.r = cb0.r; var rs = RG.benchSnap(level, placed, p, sel, false); p.c = rs.c; p.r = rs.r; p.dy = rs.dy; }   // a turned part that would poke out of the board is lifted back on first
+      else if (p.ac != null) { var cb = RG.clampToBoard({ part: p.part, c: p.ac + NUDGE[nk][0], r: p.ar + NUDGE[nk][1], rot: p.rot, dy: p.dy }); p.c = cb.c; p.r = cb.r; }   // re-clamp the aimed spot for the new footprint
+      ok = canPlace(p, sel);
+    }
   }
   if (!ok) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; if (n > 1) SFX.bad(); } else SFX.rotate();
   refresh();
@@ -3015,12 +3109,15 @@ function layoutSelButtons() {
 }
 /* ---------- generic Rope (proto7r): drop it, then drag each end handle onto a part; tap an end to untie it ---------- */
 var ropeDrag = null;   // { i, end, sx, sy, moved, x, y, tgt }
-var ROPE_HANDLE_R = 6;
+var ropeTipAt = 0, tipTimer = null;
+function tip(txt, ms) { var el = $('tipNote'); if (!el) return; el.textContent = txt; el.classList.add('show'); clearTimeout(tipTimer); tipTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 3800); }
+function hideTip() { var el = $('tipNote'); if (el) el.classList.remove('show'); clearTimeout(tipTimer); }
+var ROPE_HANDLE_R = 8, ROPE_TIE_TOL = 14;   // proto8: bigger end handles; an end ties to a part within 14 px of its outline (was 8)
 window.__ropeDragS = function () { return JSON.stringify(ropeDrag); };
 window.__ropeHandles = function () { return placed.filter(function (p) { return p.part === 'rope'; }).map(function (p) { var g = ropeOf(preview, p); return g ? [[g.chain[0].x, g.chain[0].y, g.A.k], [g.chain[g.chain.length - 1].x, g.chain[g.chain.length - 1].y, g.B.k]] : null; }); };
 function ropeOf(s, p) { if (!s || !s.gropes) return null; var ref = p.id; for (var k = 0; k < s.gropes.length; k++) if (s.gropes[k].ref === ref) return s.gropes[k]; return null; }
 function ropeHandleAt(x, y, touch) {   // nearest rope end handle within a finger's reach
-  var best = null, bd = touch ? 18 : 11;
+  var best = null, bd = touch ? 26 : 15;
   placed.forEach(function (p, i) {
     if (p.part !== 'rope') return; var gr = ropeOf(preview, p); if (!gr) return;
     [0, 1].forEach(function (end) { var q = gr.chain[end ? gr.chain.length - 1 : 0], d = Math.hypot(q.x - x, q.y - y); if (d < bd) { bd = d; best = { i: i, end: end, x: q.x, y: q.y }; } });
@@ -3039,15 +3136,16 @@ function ropeEndFrom(t) {   // a ropeTarget result -> a stored end (makes sure a
   return { to: t.to, ox: t.ox, oy: t.oy };
 }
 function ropeEndXY(e) { return RG.ropeEndXY(level, placed, e) || [RG.W / 2, RG.H / 2]; }
-function placeRope(x, y) {   // a new rope: the first end where it was dropped (tied if on a part), the other end hanging 80 px below, loose
-  var a = ropeEndFrom(RG.ropeTarget(level, placed, x, y)), pa = ropeEndXY(a), by = Math.min(RG.H - 8, pa[1] + 80);
-  var b = ropeEndFrom(RG.ropeTarget(level, placed, pa[0], by, 0));
-  var pb = ropeEndXY(b), len = Math.max(RG.GROPE.MIN, Math.hypot(pb[0] - pa[0], pb[1] - pa[1]));
-  placed.push({ part: 'rope', id: newId(), ends: [a, b], len: Math.round(len * 10) / 10 }); SFX.place();
+function placeRope(x, y) {   // a new rope (proto8: 160 px = 4 cells, was 80): the first end where it was dropped (tied if on a part), the other end hanging below, loose
+  var a = ropeEndFrom(RG.ropeTarget(level, placed, x, y, ROPE_TIE_TOL)), pa = ropeEndXY(a), by = Math.min(RG.H - 8, pa[1] + RG.ROPE_LEN);
+  var b = { x: Math.round(pa[0]), y: Math.round(by) };   // the loose end (near the floor it just lies there: the rope keeps its full length)
+  placed.push({ part: 'rope', id: newId(), ends: [a, b], len: RG.ROPE_LEN }); SFX.place();
+  ropeTipAt = performance.now();
+  tip(a.to != null ? 'Tied! Now drag the glowing loose end onto another part to tie it.' : 'Drag each glowing end onto a part to tie it there.');
 }
 function ropeDrop(rd) {   // an end handle dropped: tie it to what is under it (or leave it loose there); the rope's length is the new distance
   var p = placed[rd.i]; if (!p) return;
-  var e = ropeEndFrom(RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), rd.x, rd.y));
+  var e = ropeEndFrom(RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), rd.x, rd.y, ROPE_TIE_TOL));
   p.ends[rd.end] = e;
   var other = ropeEndXY(p.ends[1 - rd.end]), me = ropeEndXY(e);
   if (p.ends[1 - rd.end].to == null) {   // the other end is loose: it keeps hanging from this end at the old length
@@ -3062,7 +3160,7 @@ function ropeUntie(rd) {   // tap on a tied end: untie it; it stays where it is 
 }
 function drawRopeTargetHL(c, x, y) {   // snap highlight: the part a dragged rope end would tie to glows; loose = a plain ring
   var p = ropeDrag ? placed[ropeDrag.i] : null;
-  var t = RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), x, y);
+  var t = RG.ropeTarget(level, placed.filter(function (q) { return q !== p; }), x, y, ROPE_TIE_TOL);
   c.save(); c.lineCap = 'round';
   if (t.to != null && t.to !== 'top') {
     var items = level.scenery.map(function (o, k) { var q = {}; for (var kk in o) q[kk] = o[kk]; q.ref = o.id || ('s' + k); return q; })
@@ -3097,7 +3195,11 @@ function drawGRopes(c, s) {
     if (mode === 'build') [0, 1].forEach(function (end) {   // end handles: filled = tied, ring = loose
       var q = ch[end ? ch.length - 1 : 0], tied = (end ? gr.B : gr.A).k !== 'free';
       if (ropeDrag && ropeDrag.moved && placed[ropeDrag.i] && placed[ropeDrag.i].id === gr.ref && ropeDrag.end === end) return;
-      c.save(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.fillStyle = tied ? 'rgba(60,170,90,0.9)' : 'rgba(240,170,50,0.85)';
+      if (!tied) {   // a loose end pulses so it is obvious it can be dragged
+        var ph = (performance.now() / 900) % 1;
+        c.save(); c.strokeStyle = 'rgba(255,190,60,' + (0.75 * (1 - ph)).toFixed(3) + ')'; c.lineWidth = 2.2; c.beginPath(); c.arc(q.x, q.y, ROPE_HANDLE_R + 2 + ph * 9, 0, 6.2832); c.stroke(); c.restore();
+      }
+      c.save(); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.95)'; c.fillStyle = tied ? 'rgba(60,170,90,0.9)' : 'rgba(240,170,50,0.9)';
       c.beginPath(); c.arc(q.x, q.y, ROPE_HANDLE_R, 0, 6.2832); c.fill(); c.stroke(); c.restore();
     });
   });
@@ -3219,15 +3321,26 @@ $('selTrash').addEventListener('pointerdown', function (e) { e.preventDefault();
 $('selRot').onclick = function (e) { e.stopPropagation(); audio(); rotateSelected(); };
 $('selTrash').onclick = function (e) { e.stopPropagation(); audio(); trashSelected(); };
 $('start').onclick = function () {
-  audio();
-  if (mode === 'run') { resetRun(); return; }
+  audio(); disarmClear();
+  if (mode === 'run') { paused = !paused; acc = 0; if (!paused) SFX.start(); updateButtons(); return; }   // Stop freezes everything where it is; Play carries on
   if (mode !== 'build') return;
-  clearSel(); clearTool(); hover = null;
-  mode = 'run'; sim = RG.build(level, placed); acc = 0; runTime = 0; particles = []; winShown = false; SFX.start(); buildTray(); updateButtons();
+  clearSel(); clearTool(); hover = null; hideTip();
+  mode = 'run'; paused = false; sim = RG.build(level, placed); acc = 0; runTime = 0; particles = []; winShown = false; SFX.start(); buildTray(); updateButtons();
 };
-$('reset').onclick = function () { audio(); if (mode === 'run') resetRun(); else if (placed.length) { placed = []; SFX.remove(); refresh(); } };
+// Reset only goes back to the parts as you placed them before Play (your layout is never touched)
+$('reset').onclick = function () { audio(); disarmClear(); if (mode === 'run') resetRun(); else SFX.bad(); };
+// Clear all starts again from an empty board; it asks for a second tap so one slip never wipes your work
+function disarmClear() { if (clearArmed) { clearArmed = 0; updateButtons(); } }
+$('clearAll').onclick = function () {
+  audio();
+  if (!placed.length) { SFX.bad(); return; }
+  if (!clearArmed || performance.now() - clearArmed > 2600) { clearArmed = performance.now(); tip('Tap Clear all again to remove every part.', 2600); updateButtons(); setTimeout(function () { if (clearArmed && performance.now() - clearArmed >= 2550) disarmClear(); }, 2650); return; }
+  clearArmed = 0; hideTip();
+  if (mode === 'run') { mode = 'build'; sim = null; paused = false; frozen = false; particles = []; $('win').classList.remove('show'); clearLostNote(); }
+  clearSel(); clearTool(); placed = []; SFX.remove(); refresh();
+};
 function clearLostNote() { $('lostNote').classList.remove('show'); $('reset').classList.remove('nudge'); }
-function resetRun() { clearLostNote(); mode = 'build'; sim = null; frozen = false; particles = []; $('win').classList.remove('show'); SFX.reset(); refresh(); }
+function resetRun() { clearLostNote(); mode = 'build'; sim = null; frozen = false; paused = false; particles = []; $('win').classList.remove('show'); SFX.reset(); refresh(); }
 var SOUND_SVG_ON = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 var SOUND_SVG_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 function setSoundIcon() { $('sound').innerHTML = '<span class="iv">' + (muted ? '🔇' : '🔊') + '</span><span class="im">' + (muted ? SOUND_SVG_OFF : SOUND_SVG_ON) + '</span>'; }
@@ -3289,14 +3402,14 @@ function onWin() {
 }
 function loop(ts) {
   var dt = Math.min(0.1, (ts - last) / 1000 || 0); last = ts; nowT += dt;
-  if (mode === 'run' && sim && !frozen) {
+  if (mode === 'run' && sim && !frozen && !paused) {
     acc += dt; var n = 0;
     while (acc >= 1 / 60 && n < 5) { RG.step(sim); acc -= 1 / 60; n++; hitCool--; handleEvents(sim); }
     runTime += dt;
   }
   particles.forEach(function (p) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; });
   particles = particles.filter(function (p) { return p.life > 0; });
-  ambient(mode === 'run' && sim && !frozen ? sim : null);
+  ambient(mode === 'run' && sim && !frozen && !paused ? sim : null);
   render();
   requestAnimationFrame(loop);
 }
@@ -3365,14 +3478,14 @@ function drawPart(c, o) {
   else if (k === 'fan') drawFan(c, o);
   else if (k === 'wire') { drawArt(c, 'wireNode', o.x, o.y, o); }
   else if (k === 'gear') drawArt(c, 'gear', o.x, o.y, { ang: o.ang || 0 });
-  else if (k === 'scissors') drawScissorsH(c, o.x, o.y, ((o.rot || 0) % 2) ? -1 : 1, false);
+  else if (k === 'scissors') { var stl = RG.scisTilt({ rot: o.rot || 0 }); c.save(); c.translate(o.x, o.y); c.rotate(stl); drawScissorsH(c, 0, 0, RG.scisDir({ rot: o.rot || 0 }), false); c.restore(); }
   else drawArt(c, kindKey(k), o.x, o.y, o);
 }
-var MAG_ANG = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];
+function MAGA(rot) { return RG.magAng(rot); }   // proto8: 8 magnet orientations
 function drawNewPart(c, k, x, y, rot) {
   if (k === 'spring') { drawArt(c, 'spring', x, y, { ang: RG.SPRING_ANG[rot % 8] }); return true; }
   if (k === 'square') { drawSquare(c, x, y); return true; }
-  if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAG_ANG[rot % 4] }); return true; }
+  if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAGA(rot) }); return true; }
   if (k === 'seesaw') { drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, {}); return true; }
   if (k === 'pulley') { drawPulleyAt(c, x, y + 2, 0); return true; }
   if (k === 'dominoes') { drawArt(c, 'domino', x, y - 6 - 14, {}); return true; }
@@ -3411,10 +3524,10 @@ function drawPulleyAt(c, x, y, off) {
 /* The original front-view fan art (sprite). rot 0 blows right; rot 1 is the same drawing mirrored horizontally (blows left).
    The base stays level. No direction arrow: the faint air lines while running show the direction. */
 var _fanBl = null, FAN3 = { cx: 6.83, cy: -6, sx: 0.68 };   // angled fan (3/4 view facing right): blade centre in the part frame, and the horizontal squash of the blade disc
-function drawFanModern(c, spin, pw) {   // angled housing + stand, blades turning inside the elliptical guard (squashed, lit by a fixed light), wire guard / hub in front
+function drawFanModern(c, spin, pw, noSh) {   // angled housing + stand, blades turning inside the elliptical guard (squashed, lit by a fixed light), wire guard / hub in front
   if (!modImgOK('fan3_base') || !modImgOK('fan3_front') || !modImgOK('fan_blades')) return false;
   c.save(); c.translate(0, 1.4);   // the angled stand's foot sits right on the shelf
-  modDraw(c, 'fan3_base', 0, 0, { shadow: true, sa: 0.95 });
+  modDraw(c, 'fan3_base', 0, 0, noSh ? {} : { shadow: true, sa: 0.95 });
   if (!_fanBl && typeof document !== 'undefined') { _fanBl = document.createElement('canvas'); _fanBl.width = _fanBl.height = 96; }
   if (_fanBl) {
     var g = _fanBl.getContext('2d'), S = 3, z = MODSPR.fan_blades;
@@ -3431,16 +3544,55 @@ function drawFanModern(c, spin, pw) {   // angled housing + stand, blades turnin
   }
   modDraw(c, 'fan3_front', 0, 0, {}); c.restore(); return true;
 }
+/* proto8: 8 fan orientations. The stand stays put and the head tilts on it (like a real desk fan's tilting head): rot k blows k x 45 degrees
+   clockwise from right. Left-blowing angles use the mirrored fan. The head is drawn turned about its pivot; the stand below the neck is not. */
+var FAN_NECK = 12, FAN_PIV = 0;   // part frame: the head is everything above y = FAN_NECK; it turns about (0, FAN_PIV)
+function fanPose(rot) { var k = (rot || 0) % 8, flip = k >= 3 && k <= 5, t = k * Math.PI / 4 - (flip ? Math.PI : 0); if (t > Math.PI) t -= 2 * Math.PI; return { flip: flip, tilt: t }; }
+/* A tilted modern fan is drawn in two clipped pieces (stand, tilted head). A shadow drawn inside each clip is cut off along the clip rectangle (faint grey boxes), so the pieces are drawn WITHOUT shadows and the shadow of the finished silhouette
+   (stand + tilted head) is cached once per angle as a pseudo-sprite and drawn in one go, offset in board directions like every other shadow. */
+var FAN_SIL = { x: -40, y: -50, w: 80, h: 130, S: 2 };
+function fanTiltedPieces(c, o, fp, whole) {
+  c.save(); c.beginPath(); c.rect(-40, FAN_NECK, 80, 60); c.clip(); whole(); c.restore();   // the stand, as it is
+  c.save(); c.translate(0, FAN_PIV); c.rotate(fp.flip ? -fp.tilt : fp.tilt); c.translate(0, -FAN_PIV);   // the head, tilted (mirrored frame turns the other way)
+  c.beginPath(); c.rect(-40, -50, 80, 50 + FAN_NECK); c.clip(); whole(); c.restore();
+}
+function fanSilKey(rot, fp) {   // cached shadow source for this tilt: the silhouette of the whole tilted fan in the part frame (mirroring is the caller's transform)
+  var key = 'fansil' + ((rot || 0) % 8); if (MODIMG[key]) return key;
+  if (typeof document === 'undefined') return null;
+  var F = FAN_SIL, cv = document.createElement('canvas'); cv.width = F.w * F.S; cv.height = F.h * F.S;
+  var g = cv.getContext('2d'); g.setTransform(F.S, 0, 0, F.S, -F.x * F.S, -F.y * F.S);
+  fanTiltedPieces(g, null, fp, function () { drawFanModern(g, 0, false, true); });
+  cv.complete = true; cv.naturalWidth = cv.width;   // modImgOK() reads these
+  MODSPR[key] = { w: F.w, h: F.h, ox: F.x + F.w / 2, oy: F.y + F.h / 2 }; MODIMG[key] = cv; return key;
+}
+var _fanTmp = null;
 function drawFan(c, o) {
-  var flip = (o.rot || 0) % 2 === 1;
-  if (SKIN === 'modern' && modImgOK('fan3_base')) { c.save(); c.translate(o.x, o.y); if (flip) c.scale(-1, 1); drawFanModern(c, o.spin, o.powered); c.restore(); }
+  var fp = fanPose(o.rot), modern = SKIN === 'modern' && modImgOK('fan3_base');
+  var whole = function (g, noSh) {
+    if (modern) drawFanModern(g, o.spin, o.powered, noSh); else drawArt(g, 'fan', 0, 0, noSh ? { noShadow: true } : {});
+    if (o.powered && !modern) { // spinning blade blur over the cage
+      g.save(); g.translate(0, -6); g.globalAlpha = SKIN === 'modern' ? 0.14 : 0.35; g.strokeStyle = 'rgba(255,230,150,0.9)'; g.lineWidth = 3; g.lineCap = 'round';
+      for (var i = 0; i < 4; i++) { var a = (o.spin || 0) + i * 1.5708; g.beginPath(); g.arc(0, 0, 10, a, a + 0.9); g.stroke(); } g.restore();
+    }
+  };
+  c.save(); c.translate(o.x, o.y); if (fp.flip) c.scale(-1, 1);
+  if (!fp.tilt) whole(c, false);
   else {
-  if (flip) { c.save(); c.translate(o.x, o.y); c.scale(-1, 1); drawArt(c, 'fan', 0, 0, {}); c.restore(); } else drawArt(c, 'fan', o.x, o.y, {});
+    if (modern) {
+      if (modImgOK('fan3_front') && modImgOK('fan_blades')) { var sk = fanSilKey(o.rot, fp); if (sk) modShadowAt(c, sk, FAN_SIL.x, FAN_SIL.y, FAN_SIL.w, FAN_SIL.h, 0.95); }
+      fanTiltedPieces(c, o, fp, function () { whole(c, true); });
+    } else if (typeof document !== 'undefined') {   // vintage: the pieces go (shadow-less) onto a scratch canvas, which is drawn once WITH the theme shadow: one clean silhouette shadow, no clip-edge boxes
+      var F = FAN_SIL, m = c.getTransform(), S = Math.max(1, Math.hypot(m.a, m.b)), W = Math.ceil(F.w * S), H = Math.ceil(F.h * S);
+      if (!_fanTmp) _fanTmp = document.createElement('canvas'); if (_fanTmp.width !== W || _fanTmp.height !== H) { _fanTmp.width = W; _fanTmp.height = H; }
+      var g = _fanTmp.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(S, 0, 0, S, -F.x * S, -F.y * S);
+      fanTiltedPieces(g, o, fp, function () { whole(g, true); });
+      c.save(); if (TH.glow) { c.shadowColor = TH.glow; c.shadowBlur = 5 * PX; c.shadowOffsetX = 0; c.shadowOffsetY = 0; } else shadowOn(c);
+      c.drawImage(_fanTmp, F.x, F.y, W / S, H / S); c.restore();
+    } else fanTiltedPieces(c, o, fp, function () { whole(c, false); });
+    c.save(); c.fillStyle = modern ? '#3a3d42' : '#4a3a26'; c.strokeStyle = modern ? 'rgba(220,224,230,0.55)' : 'rgba(255,225,170,0.5)'; c.lineWidth = 0.8;   // the tilt knob on the neck
+    c.beginPath(); c.arc(0, FAN_NECK + 1, 3.2, 0, 6.2832); c.fill(); c.stroke(); c.restore();
   }
-  if (o.powered && !(SKIN === 'modern' && modImgOK('fan3_base'))) { // spinning blade blur over the cage
-    c.save(); c.translate(o.x, o.y - 6); c.globalAlpha = SKIN === 'modern' ? 0.14 : 0.35; c.strokeStyle = 'rgba(255,230,150,0.9)'; c.lineWidth = 3; c.lineCap = 'round';
-    for (var i = 0; i < 4; i++) { var a = (o.spin || 0) + i * 1.5708; c.beginPath(); c.arc(0, 0, 10, a, a + 0.9); c.stroke(); } c.restore();
-  }
+  c.restore();
 }
 function rivet(c, x, y, r) {
   var g = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
@@ -3510,8 +3662,8 @@ function drawNails(c, s) {
   s.gears.forEach(function (g) { steelScrew(c, g.x, g.y, 3.2); });
   s.pulleys.forEach(function (p) { steelScrew(c, p.x - 1.6, p.y - 24.5 * RG.PUL.S, 2.8); });
   s.magnets.forEach(function (m) {
-    var rot = (m.rot || 0) % 4, ang = MAG_ANG[rot];
-    if (rot % 2 === 0) {                     // upright (opening up or down): one screw through the crown of the arch
+    var rot = (m.rot || 0) % 8, ang = MAGA(rot);
+    if (rot % 4 !== 2) {                     // upright (opening up or down): one screw through the crown of the arch
       var back = rotCW(0, 12.5, ang);
       steelScrew(c, m.x + back[0], m.y + back[1], 2.4);
     } else {                                // sideways: one screw through the middle of each arm (top and bottom)
@@ -3560,7 +3712,7 @@ function render0() {
     ctx.fillRect(dx0 - 19, dy0 - 19, 38, 38);
     if (drag.ok) { ctx.save(); ctx.globalAlpha = 0.6; drawPart(ctx, { part: drag.part, rot: drag.rot, x: dx0, y: dy0 }); ctx.restore(); if (drag.air) fallHint(ctx, dx0, dy0); }
   }
-  if (drag && drag.moved && drag.part === 'rope' && drag.rp) { drawRope(ctx, drag.rp.x, drag.rp.y, drag.rp.x, Math.min(RG.H - 8, drag.rp.y + 80), 3.6); drawRopeTargetHL(ctx, drag.rp.x, drag.rp.y); }
+  if (drag && drag.moved && drag.part === 'rope' && drag.rp) { drawRope(ctx, drag.rp.x, drag.rp.y, drag.rp.x, Math.min(RG.H - 8, drag.rp.y + RG.ROPE_LEN), 3.6); drawRopeTargetHL(ctx, drag.rp.x, drag.rp.y); }
   if (mode === 'build' && sel != null && placed[sel]) {   // soft highlight on the selected placed part
     var sp0 = placed[sel], spp = selPos(sp0), hx = spp.x, hy = spp.y, hr = partExtent(sp0) + 6;
     ctx.save(); var hg = ctx.createRadialGradient(hx, hy, hr * 0.3, hx, hy, hr);
@@ -3570,7 +3722,7 @@ function render0() {
   }
   if (mode === 'build' && tool && !drag && !RG.PARTS[tool.part].link) {   // tap-to-place: faint dots on the free snap points
     var dk = tool.part + '|' + tool.rot;
-    if (!dotCache || dotCache.k !== dk) { dotCache = { k: dk, pts: [] }; for (var gc = 0; gc <= RG.COLS - 1 + 1e-9; gc += RG.SNAP) for (var gr = 0; gr <= RG.ROWS - 1 + 1e-9; gr += RG.SNAP) if (canPlace({ part: tool.part, c: gc, r: gr, rot: tool.rot })) dotCache.pts.push([RG.cx(gc), RG.cy(gr)]); }
+    if (!dotCache || dotCache.k !== dk) { dotCache = { k: dk, pts: [] }; for (var gc = -0.5 + RG.EDGE_IN / RG.CELL; gc <= RG.COLS - 0.5 - RG.EDGE_IN / RG.CELL + 1e-9; gc += RG.SNAP) for (var gr = 0; gr <= RG.ROWS - 1 + 1e-9; gr += RG.SNAP) if (canPlace({ part: tool.part, c: gc, r: gr, rot: tool.rot })) dotCache.pts.push([RG.cx(gc), RG.cy(gr)]); }
     ctx.save(); ctx.fillStyle = 'rgba(255,236,170,0.42)'; dotCache.pts.forEach(function (pt) { ctx.beginPath(); ctx.arc(pt[0], pt[1], 1.6, 0, 6.2832); ctx.fill(); }); ctx.restore();
     if (hover) {   // mouse only: faint ghost following the pointer, snapped like a drop (amber when it would fall on Start)
       var hb2 = toBoard({ clientX: hover.x, clientY: hover.y }), hc = cellAt(hb2.x, hb2.y), hq = snapFor(tool.part, hc.c, hc.r, tool.rot);
@@ -3653,16 +3805,16 @@ function render0() {
   drawNewParts(ctx, s);
   s.fans.forEach(function (f0) { tilt(ctx, f0, function (f) {
     if (f.powered && mode === 'run') {   // 3 faint wavy air lines in front of the cage, drifting out in the blow direction
-      var dir = f.dx >= 0 ? 1 : -1, x0 = f.x + dir * 24;
+      var dir = 1, x0 = 24; ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.atan2(f.dy, f.dx) - (f.th || 0));   // drawn along the blow direction (any of the 8), in the head's frame
       ctx.save(); ctx.strokeStyle = (SKIN === 'modern' || TH.name === 'parchment') ? 'rgba(43,85,163,' : 'rgba(255,255,255,'; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
       for (var i = -1; i <= 1; i++) {
-        var ph = ((nowT * 0.9 + (i + 1) / 3) % 1), xs = x0 + dir * ph * 10, ln = 20 + ph * 6, yy = f.y + 3 + i * 11 + Math.sin(nowT * 3 + i) * 1.2;
+        var ph = ((nowT * 0.9 + (i + 1) / 3) % 1), xs = x0 + dir * ph * 10, ln = 20 + ph * 6, yy = 3 + i * 11 + Math.sin(nowT * 3 + i) * 1.2;
         ctx.strokeStyle = ((SKIN === 'modern' || TH.name === 'parchment') ? 'rgba(43,85,163,' : 'rgba(255,255,255,') + (0.42 * Math.sin(ph * Math.PI)).toFixed(3) + ')';
         ctx.beginPath(); ctx.moveTo(xs, yy);
         for (var k = 1; k <= 8; k++) { var t = k / 8; ctx.lineTo(xs + dir * ln * t, yy + Math.sin(t * 6.2832 + nowT * 5 + i) * 1.8); }
         ctx.stroke();
       }
-      ctx.restore();
+      ctx.restore(); ctx.restore();
     }
     drawPart(ctx, { part: 'fan', rot: f.rot, x: f.x, y: f.y, powered: f.powered, spin: f.ang });
   }); });
@@ -3748,7 +3900,7 @@ function drawNewParts(c, s) {
       c.save(); c.strokeStyle = 'rgba(200,40,40,0.35)'; c.lineWidth = 1.2; c.setLineDash([3, 5]); c.beginPath();
       var a0 = Math.atan2(m.dy, m.dx); c.arc(m.px, m.py, RG.MAG_R, a0 - 1.2, a0 + 1.2); c.stroke(); c.restore();
     }
-    drawArt(c, 'magnet', m.x, m.y, { ang: MAG_ANG[m.rot % 4] });
+    drawArt(c, 'magnet', m.x, m.y, { ang: MAGA(m.rot) });
     if (on && mode === 'run') {
       c.save(); c.strokeStyle = 'rgba(255,80,60,0.55)'; c.lineWidth = 1.8; c.lineCap = 'round';
       for (var i = 0; i < 3; i++) { var f = ((s.t * 0.05 + i / 3) % 1), rr0 = 8 + f * 40, a1 = Math.atan2(m.dy, m.dx); c.globalAlpha = 1 - f; c.beginPath(); c.arc(m.px, m.py, rr0, a1 - 0.9, a1 + 0.9); c.stroke(); }
