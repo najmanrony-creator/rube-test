@@ -567,7 +567,7 @@ function bodyHit(s, b, rb, nx, ny, pen, qx, qy, e) {
 /* ---------- proto7: wall parts are pinned, bench parts rest on a surface ---------- */
 var BENCH = { battery: 11, motor: 13, fan: 37, bucket: 18, candle: 16, bell: 17, spring: 18, scissors: 11.7 };   // distance from the part centre down to its base
 var SUPTOP = { battery: [-11, 16], motor: [-13, 16], fan: [-25, 14], gear: [-20, 20], magnet: [-12, 12], wire: [-6, 20] };   // [top offset, half width] of parts that can carry a bench part
-var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5, SQ = 40;
+var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5, SQ = 14;   // Square Block side = a plank's thickness (2 x 7)
 function isBench(t) { return BENCH[t] != null; }
 function benchB(it) {   // spring: the lowest corner of its (rotated) coil+plate box
   var t = it.part || it.t;
@@ -1122,7 +1122,7 @@ function shapesOf(it) {
     case 'gear': c2(0, 0, 0, 0, 17); break;
     case 'magnet': c2(0, -1, 0, 1, 11); break;
     case 'scissors': { var sd = scisDir(it); c2(sd * SCISH.h1[0], SCISH.h1[1], sd * SCISH.h1[0], SCISH.h1[1], SCISH.hr); c2(sd * SCISH.h2[0], SCISH.h2[1], sd * SCISH.h2[0], SCISH.h2[1], SCISH.hr); c2(-sd * 28, -2, -sd * 9, 0, 4); c2(-sd * 8, 1, sd * 11, 1, 5); break; }   // handle rings, pivot arm, blades (as the colliders)
-    case 'square': c2(-10, -10, 10, -10, 10); c2(-10, 10, 10, 10, 10); break;   // 40x40, corners rounded by 10
+    case 'square': c2(-3, -3, 3, -3, 4); c2(-3, 3, 3, 3, 4); break;   // 14x14, corners rounded by 4
     case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
@@ -2204,7 +2204,7 @@ var MOD = {
     c.fillStyle = 'rgba(255,240,205,0.55)'; c.fillRect(-44, 2.3, 88, 0.7); c.strokeStyle = 'rgba(110,70,25,0.45)'; c.lineWidth = 0.4;
     for (var li = 1; li < 4; li++) { c.beginPath(); c.moveTo(-44, 2.5 + li * 1.25); c.lineTo(44, 2.5 + li * 1.25); c.stroke(); }
     c.restore();
-    hexBolt(c, -37, -1.5, 2.5); hexBolt(c, 37, -1.5, 2.5);
+    hexBolt(c, 0, -1.5, 2.5);   // one bolt, at the centre
   },
   seesawBoard: function (c) { plyBoard(c, -48, -4.5, 96, 9); hexBolt(c, -43, 0, 2.1); hexBolt(c, 43, 0, 2.1); },
   seesawBase: function (c) {
@@ -3190,8 +3190,16 @@ function drawCurve(c, x, y, rot) {
   c.beginPath(); c.arc(g.cx, g.cy, ri + 1.2, g.a0, g.a1, true); c.stroke();
   c.restore();
 }
-function drawSquare(c, x, y) {   // Square Block: a plywood square bolted to the wall through its centre
-  var h = 20;
+function modernPlate(c, x, y) {   // pulley plate: a short piece of the same birch ply as the planks (lit face, ply front edge, cast shadow)
+  var w = RG.PUL.HW * 2, h = 7, x0 = x - w / 2, y0 = y - 3;
+  c.save(); c.shadowBlur = 6 * PX; c.shadowOffsetX = 1 * PX; c.shadowOffsetY = 3.5 * PX; c.shadowColor = 'rgba(40,34,26,0.45)';
+  plyBoard(c, x0, y0, w, h); noSh(c);
+  c.save(); rr(c, x0, y0, w, h, 1.6); c.clip(); var fe = c.createLinearGradient(0, y0 + h - 2.4, 0, y0 + h); fe.addColorStop(0, 'rgba(150,105,50,0.15)'); fe.addColorStop(1, 'rgba(90,58,20,0.50)'); c.fillStyle = fe; c.fillRect(x0, y0 + h - 2.4, w, 2.4); c.restore();
+  c.restore();
+}
+function drawSquare(c, x, y) {   // Square Block: a small plywood square (side = a plank's thickness) bolted to the wall through its centre
+  var h = RG.SQ / 2;
+  if (SKIN === 'modern') { c.save(); c.shadowBlur = 6 * PX; c.shadowOffsetX = 1 * PX; c.shadowOffsetY = 3.5 * PX; c.shadowColor = 'rgba(40,34,26,0.45)'; plyBoard(c, x - h, y - h, 2 * h, 2 * h); noSh(c); c.restore(); hexBolt(c, x, y - 0.5, 2.2); return; }
   c.save(); shadowOn(c); c.beginPath(); c.rect(x - h, y - h, 2 * h, 2 * h);
   c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c);
   c.clip();
@@ -3200,8 +3208,8 @@ function drawSquare(c, x, y) {   // Square Block: a plywood square bolted to the
   c.fillStyle = 'rgba(255,240,205,0.35)'; c.fillRect(x - h, y - h, 2 * h, 2);          // lit top edge
   c.fillStyle = 'rgba(70,40,10,0.22)'; c.fillRect(x - h, y + h - 2.5, 2 * h, 2.5);      // shaded bottom edge
   c.restore();
-  c.save(); c.strokeStyle = OUTC(); c.lineWidth = 1.4; c.strokeRect(x - h + 0.7, y - h + 0.7, 2 * h - 1.4, 2 * h - 1.4); c.restore();
-  steelScrew(c, x, y, 3.2);
+  c.save(); c.strokeStyle = OUTC(); c.lineWidth = 1.2; c.strokeRect(x - h + 0.6, y - h + 0.6, 2 * h - 1.2, 2 * h - 1.2); c.restore();
+  steelScrew(c, x, y, 2.2);
 }
 function drawPart(c, o) {
   var k = o.part;
@@ -3246,6 +3254,7 @@ function drawPulleyAt(c, x, y, off) {
   for (var k = 0; k < 4; k++) { var a = k * Math.PI / 2; c.beginPath(); c.moveTo(Math.cos(a) * 9, Math.sin(a) * 9); c.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); c.stroke(); }
   c.restore();
   [[x - P.X, yl], [x + P.X, yr]].forEach(function (pt) {
+    if (SKIN === 'modern') { modernPlate(c, pt[0], pt[1]); return; }
     c.save(); shadowOn(c); rr(c, pt[0] - P.HW, pt[1] - 3, P.HW * 2, 6, 2.5); c.fillStyle = woodPattern(c, 0, 0.3) || THEME.wood; c.fill(); shadowOff(c);
     c.strokeStyle = THEME.brass; c.lineWidth = 1.8; rr(c, pt[0] - P.HW, pt[1] - 3, P.HW * 2, 6, 2.5); c.stroke(); c.restore();
     brassBolt(c, pt[0], pt[1] - 3, 2.2);
@@ -3317,7 +3326,7 @@ function drawNail(c, x, y, r) { steelScrew(c, x, y, r); }
 // small steel Phillips screws drawn ON the wall parts themselves (no mounting plates)
 function rotCW(x, y, ang) { var c = Math.cos(ang), s = Math.sin(ang); return [x * c - y * s, x * s + y * c]; }
 function drawNails(c, s) {
-  s.planks.forEach(function (p) {
+  if (SKIN !== 'modern') s.planks.forEach(function (p) {   // modern planks carry their single centre bolt in the art
     steelScrew(c, p.x, p.y, 3.0);
     var a = (p.rot || 0) * Math.PI / 8;   // end bolts of the plank sprite (about +-35 along the plank)
     [1, -1].forEach(function (sd) { var q = rotCW(sd * 35, 0, a); steelScrew(c, p.x + q[0], p.y + q[1], 2.8); });
