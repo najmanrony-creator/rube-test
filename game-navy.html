@@ -483,6 +483,8 @@ var MU = { 'rubber|wood': 0.8, 'rubber|steel': 0.7, 'rubber|plastic': 0.7, 'rubb
   'steel|wood': 0.35, 'steel|steel': 0.25, 'steel|glass': 0.2, 'steel|wax': 0.3,
   'wood|wood': 0.5, 'wood|glass': 0.35, 'wood|wax': 0.45, 'glass|glass': 0.3, 'glass|wax': 0.3, 'wax|wax': 0.4 };
 function mu(a, b) { var v = MU[a + '|' + b]; if (v == null) v = MU[b + '|' + a]; return v == null ? 0.45 : v; }
+// rolling resistance coefficients by surface material (drag = coefficient x normal force; a soft rubber ball deforms more: x1.5)
+var ROLL_RES = { wood: 0.012, glass: 0.004, steel: 0.005, plastic: 0.015, rubber: 0.05 };
 var SEG_MAT = { plank: 'wood', shelf: 'wood', block: 'wood', square: 'wood', wedge: 'wood', bound: 'wood', wall: 'wood', glass: 'glass', basket: 'steel', battery: 'plastic', motor: 'steel', fan: 'plastic',
   gear: 'steel', magnet: 'steel', springpad: 'steel', springbody: 'steel', scissors: 'steel', blade: 'steel', pulleywheel: 'steel', pulleybrace: 'steel', belt: 'rubber', candle: 'wax' };
 function segMat(sg) { return sg.mat || SEG_MAT[sg.kind] || 'wood'; }
@@ -1237,11 +1239,22 @@ function collideSeg(s, b, sg) {
   if (vn < 0) {
     var e = vn < -40 ? (b.kind === 'bouncy' ? 0.82 * Math.min(1, sg.e / 0.5) : b.e * sg.e * 1.25) : 0;
     if (e > 0.9) e = 0.9;
-    b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny;
+    b.vx -= (1 + e) * vn * nx; b.vy -= (1 + e) * vn * ny; var jnA = -(1 + e) * vn;
     if (vn < -90 && b.kind !== 'balloon') s.events.push({ type: 'hit', kind: b.kind, v: -vn, surf: sg.kind });
   }
   var tx = -ny, ty = nx, vt = b.vx * tx + b.vy * ty, dv;
   if (sg.belt) { var L3 = Math.sqrt(L2), target = sg.belt * ((dx / L3) * tx + (dy / L3) * ty); dv = (target - vt) * 0.12; }
+  else if (b.kind !== 'balloon' && sg.fric <= 0.01) {
+    // proto7s real rolling: the ball spins (w). Friction at the contact acts only while it slips (Coulomb, capped by the normal push),
+    // so it rolls down a slope at about 5/7 g sin(angle) and keeps rolling on the flat, losing only rolling resistance (by surface material and ball)
+    var kI = b.kind === 'bouncy' ? 0.55 : 0.4, w0 = b.w || 0, slip = vt - w0 * b.r;
+    var Nimp = (jnA || 0) + G * DT * Math.max(0, -ny), cap = (b.kind === 'bouncy' ? 0.8 : 0.35) * (Nimp + 1);
+    var J = -slip * kI / (1 + kI); if (J > cap) J = cap; else if (J < -cap) J = -cap;
+    b.w = w0 - J / (kI * b.r);
+    // rolling resistance: a small constant drag (coefficient x normal push), so a rolling ball slows steadily and does stop
+    var v1 = vt + J, rr = (ROLL_RES[segMat(sg)] || ROLL_RES.wood) * (b.kind === 'bouncy' ? 1.5 : 1) * Nimp;
+    var dr = v1 > 0 ? -Math.min(v1, rr) : Math.min(-v1, rr); dv = J + dr; b.w += dr / b.r;
+  }
   else dv = -vt * sg.fric;
   b.vx += tx * dv; b.vy += ty * dv;
   b.contact = true;
@@ -1577,7 +1590,7 @@ function step(s) {
       if (ddx * ddx + ddy * ddy < (b.r + 4) * (b.r + 4)) popBalloon(s, b);
     });
   });
-  s.bodies.forEach(function (b) { if (b.kind !== 'balloon' && b.contact) b.ang += b.vx / b.r * spin; });
+  s.bodies.forEach(function (b) { if (b.kind !== 'balloon') { if (b.w != null) b.ang += b.w * spin; else if (b.contact) b.ang += b.vx / b.r * spin; } });
   checkGoal(s);
   loseOffBoard(s);
 }
@@ -1642,7 +1655,7 @@ FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
 root.RG = { MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
-  plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
+  plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
 /* ---------- rigid boxes (dominoes, candles): dynamic bodies with rotation, restitution and friction ---------- */
 var RB = { DOM_M: 0.3, CANDLE_M: 0.9, E_DOM: 0.12, E_CANDLE: 0.05, FRIC: 0.45, SLEEP_V: 6, SLEEP_W: 0.25 };
 function rbInertia(m, hw, hh) { return m * (4 * hw * hw + 4 * hh * hh) / 12; }
@@ -1893,7 +1906,8 @@ RG.LEVELS = [
     { t: 'block', x: 118, y: 340, w: 14, h: 100 },
     { t: 'basket', c: 1, r: 10, ball: 'bouncy' },
     { t: 'block', x: 266, y: 130, w: 14, h: 80 },
-    { t: 'block', x: 0, y: 150, w: 14, h: 80 }
+    { t: 'block', x: 0, y: 150, w: 14, h: 80 },
+    { t: 'block', x: 0, y: 290, w: 14, h: 150 }   // proto7s (real rolling): a backstop left of the bucket, the rolling ball now arrives faster
   ],
   solution: [{ part: 'plank', c: 4, r: 8, rot: 0 }, { part: 'plank', c: 6, r: 6, rot: 5 }]
 },
@@ -1910,10 +1924,10 @@ RG.LEVELS = [
     { t: 'block', x: 166, y: 114.5, w: 36, h: 9 },
     { t: 'seg', a: [190, 265], b: [260, 265], glass: true },
     { t: 'seg', a: [270, 330], b: [110, 360] },
-    { t: 'basket', c: 2, r: 10, ball: 'bowling' }
+    { t: 'basket', c: 1, r: 10, ball: 'bowling' }   // proto7s (real rolling): one cell left (was c 2); the bowling ball now rolls off the ramp faster
   ],
   snap: [{ parts: ['scissors'], cells: [[5, 2]] }],
-  solution: [{ part: 'scissors', c: 5, r: 2, rot: 0 }, { part: 'plank', c: 1.5, r: 2, rot: 1 }, { part: 'plank', c: 4, r: 3, rot: 0 }]
+  solution: [{ part: 'scissors', c: 5, r: 2, rot: 0 }, { part: 'plank', c: 2, r: 2, rot: 1 }, { part: 'plank', c: 4, r: 3, rot: 0 }]   // proto7s: first plank half a cell right (was c 1.5)
 },
 {
   name: 'Power Up', chapter: 1, teaches: 'fan',
