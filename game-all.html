@@ -944,7 +944,8 @@ function shapesOf(it) {
     case 'basket': case 'bucket': {
       var G2 = bGeom(it.ball || (t === 'bucket' ? 'bowling' : 'bouncy')), by = it.r * CELL + CELL - 2 + (t === 'bucket' ? (it.dy || 0) : 0), hw = G2.sw / 2 - 3;
       out.push(cap(x - hw, by - G2.yTop, x - hw * 0.85, by - 3, 3), cap(x + hw, by - G2.yTop, x + hw * 0.85, by - 3, 3), cap(x - hw * 0.85, by - 3, x + hw * 0.85, by - 3, 3));
-      if (t === 'bucket') { var bb2 = benchBox(it, 'bucket', x, y); if (bb2) { out.push(cap(bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, 2.5), cap(bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, 2.5)); } }   // rim corners of its rigid box
+      if (t === 'bucket') { var bb2 = benchBox(it, 'bucket', x, y); if (bb2) { out.push(cap(bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, 2.5));   // a loose bucket is one rigid box: nothing may be placed through its rim line
+ out.push(cap(bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, bb2[0] - bb2[2] + 2, bb2[1] - bb2[3] + 2, 2.5), cap(bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, bb2[0] + bb2[2] - 2, bb2[1] - bb2[3] + 2, 2.5)); } }   // rim corners of its rigid box
       break;
     }
     case 'belt': out.push(cap(it.c1 * CELL + 6, cy(it.r), (it.c2 + 1) * CELL - 6, cy(it.r), 8)); break;
@@ -970,7 +971,7 @@ function shapesOf(it) {
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
-    case 'bell': c2(0, 3, 0, 3, 13); break;
+    case 'bell': c2(0, 3, 0, 3, 13); c2(-9, 14, 9, 14, 3); c2(-9, -11, 9, -11, 3); break;   // dome + the corners of its rigid box
     case 'dominoes': c2(-6, -19, 6, -19, 13.5); break;
     case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
     case 'pulley': c2(0, 3, 0, 3, 18.5); c2(0, -13, 0, -13, 6.5); c2(0, -23, 0, -23, 4.5); c2(0, -32, 0, -32, 3.2); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
@@ -1168,7 +1169,11 @@ function substep(s) {
     A.x -= nx2 * pen * ia; A.y -= ny2 * pen * ia; B.x += nx2 * pen * ib; B.y += ny2 * pen * ib;
     var vn2 = (B.vx - A.vx) * nx2 + (B.vy - A.vy) * ny2;
     if (vn2 < 0) {
-      var e2 = Math.min(A.e, B.e), jj = -(1 + e2) * vn2 / (ia + ib);
+      // ball on ball: the low e of a hard ball is how a wooden board soaks up its bounce; two hard balls (resin, steel) click apart fairly elastically,
+      // and a rubber ball is springy whatever hits it. Balloons stay soft; gentle touches (resting stacks) stay damped.
+      var e2 = Math.min(A.e, B.e);
+      if (vn2 < -40 && A.kind !== 'balloon' && B.kind !== 'balloon') e2 = (A.kind === 'bouncy' || B.kind === 'bouncy') ? 0.8 : 0.6;
+      var jj = -(1 + e2) * vn2 / (ia + ib);
       A.vx -= jj * ia * nx2; A.vy -= jj * ia * ny2; B.vx += jj * ib * nx2; B.vy += jj * ib * ny2;
       if (vn2 < -90) s.events.push({ type: 'clack' });
     }
