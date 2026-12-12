@@ -1090,7 +1090,7 @@ function build(level, placed) {
   var s = { t: 0, bodies: [], segs: [], ropes: [], fans: [], scissors: [], gears: [], wires: [], batteries: [],
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
     springs: [], pulleys: [], magnets: [], dominoes: [], rigid: [], seesaws: [], candles: [], bells: [], kins: [],
-    goal: level.goal, jam: false, level: level, dbelts: [], gearLinks: [] };
+    goal: level.goal, jam: false, level: level, placed: placed || [], dbelts: [], gearLinks: [] };
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
   // proto7: no invisible left, right or top walls; loose objects that fully leave those edges are lost (see loseOffBoard)
   var items = sceneryCopy(level).concat(placedCopy(placed, -1));
@@ -1896,10 +1896,23 @@ function loseOffBoard(s) {
     }
   });
 }
+function goalBallKind(s) {
+  var lv = s.level || {}, g = s.goal || {}, kinds = {}, n = 0;
+  if (g.kind !== 'basket') return null;
+  var all = [].concat(lv.scenery || [], s.placed || []);
+  all.forEach(function (o) { var t = o.part || o.t; if ((t === 'bouncy' || t === 'bowling' || t === 'steel') && !kinds[t]) { kinds[t] = 1; n++; } });
+  if (n < 2) return null;
+  if (/steel/i.test(lv.hint || '') && kinds.steel) return 'steel';
+  var bk = null; (lv.scenery || []).forEach(function (o) { if (!bk && (o.t === 'basket' || o.t === 'bucket') && o.ball) bk = o.ball; });
+  return bk && kinds[bk] ? bk : null;
+}
 function isGoalObject(s, b) {
   var g = s.goal; if (!g || g.kind === 'free' || s.won) return false;
   if (g.who === 'any') return true;
-  if (g.who === 'ball') return b.kind !== 'balloon';
+  if (g.who === 'ball') {   // p14: 'ball' = any ball, but a level with several ball kinds has one ball that wins (the basket's ball, or the steel ball
+    var gk = goalBallKind(s);   // where the goal says so): a counterweight of another kind (the bowling ball on the seesaw levels) is not needed to win
+    return gk ? b.kind === gk : b.kind !== 'balloon';
+  }
   return g.who === b.kind;
 }
 /* Unsupported bench parts (spring, battery, bucket, fan...) fall under the same gravity, from the first tick of the run. */
@@ -3219,7 +3232,7 @@ function setObjective(txt, free) { $('objText').textContent = txt; $('objective'
 /* ---------- screens ---------- */
 function showSelect() {
   countFail(); hintFx = null;
-  clearLostNote(); mode = 'select'; $('win').classList.remove('show'); $('select').classList.add('show'); menuOpen(false); clearSel(); clearTool(); hideTip();
+  clearNotices(); mode = 'select'; $('win').classList.remove('show'); $('select').classList.add('show'); menuOpen(false); clearSel(); clearTool(); hideTip();
   buildMap();
 }
 function cpP(p) {   // stored copy of a placed part (wires are links: from/to refs, no cell)
@@ -3232,7 +3245,7 @@ var uidN = 1;
 function newId() { var id; do { id = 'u' + (uidN++); } while (placed.some(function (p) { return p.id === id; })); return id; }
 function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id || ('s' + i)) === ref; }) || placed.some(function (p) { return p.id === ref; }); }
 function loadFree() {
-  countFail(); hintFx = null;
+  countFail(); hintFx = null; clearNotices();
   cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false; trayPage = 0;
   placed = loadPlaced(save.layouts.free).filter(function (p) { return p.part === 'rope' || level.tray[p.part]; });   // proto10: parts that left the tray (the Bell) are dropped, not the whole layout; p13: blocked pieces stay (red)
   setTheme('parchment');
@@ -3246,7 +3259,7 @@ function trimPlaced(list) {   // p13: drop only what the tray can't cover (and w
   return out;
 }
 function loadLevel(i) {
-  countFail(); hintFx = null;
+  countFail(); hintFx = null; clearNotices();
   cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
   placed = trimPlaced(loadPlaced(save.layouts[i]));   // p13: a saved piece in a blocked spot stays (red) instead of wiping the whole layout
   setTheme('parchment');
@@ -3806,10 +3819,12 @@ $('clearAll').onclick = function () {
   if (!clearArmed || performance.now() - clearArmed > 2600) { clearArmed = performance.now(); tip('Tap Clear all again to remove every part.', 2600); updateButtons(); setTimeout(function () { if (clearArmed && performance.now() - clearArmed >= 2550) disarmClear(); }, 2650); return; }
   clearArmed = 0; hideTip();
   if (mode === 'run') { countFail(); mode = 'build'; sim = null; paused = false; frozen = false; particles = []; $('win').classList.remove('show'); clearLostNote(); }
+  clearLostNote();
   clearSel(); clearTool(); placed = []; SFX.remove(); refresh();
 };
 function clearLostNote() { $('lostNote').classList.remove('show'); $('reset').classList.remove('nudge'); }
-function resetRun() { countFail(); clearLostNote(); mode = 'build'; sim = null; frozen = false; paused = false; particles = []; $('win').classList.remove('show'); SFX.reset(); refresh(); }
+function clearNotices() { clearLostNote(); hideTip(); disarmClear(); }   // p14: no toast / banner / Reset highlight carries over into another level or state
+function resetRun() { countFail(); clearNotices(); mode = 'build'; sim = null; frozen = false; paused = false; particles = []; $('win').classList.remove('show'); SFX.reset(); refresh(); }
 var SOUND_SVG_ON = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>';
 var SOUND_SVG_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
 function setSoundIcon() { var on = $('sndOn'), off = $('sndOff'); if (on) { on.classList.toggle('on', !muted); off.classList.toggle('on', muted); } }
@@ -4218,8 +4233,8 @@ function handleEvents(s) {
     else if (ev.type === 'pop') { SFX.pop(); balloonShreds(ev); }
     else if (ev.type === 'beltSlip') { SFX.snip(); }
     else if (ev.type === 'bucketWin') SFX.ding();
-    else if (ev.type === 'win') onWin();
-    else if (ev.type === 'lost' && ev.goal && !s.won && level.goal.kind !== 'free') {
+    else if (ev.type === 'win') { clearLostNote(); onWin(); }   // p14: the win card never appears with "Ball lost!" behind it
+    else if (ev.type === 'lost' && ev.goal && !s.won && !winShown && level.goal.kind !== 'free') {
       $('lostNote').textContent = (ev.kind === 'balloon' ? 'Balloon lost!' : 'Ball lost!') + '  Tap ↺ Reset to try again.';
       $('lostNote').classList.add('show'); $('reset').classList.add('nudge');
     }
