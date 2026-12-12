@@ -292,6 +292,22 @@ html:not(.skin-modern) #objective span{color:var(--ink);background:linear-gradie
 #map.grid .tooltag canvas{width:30px;height:30px;border-radius:7px}
 #map.grid .tooltag .tn{align-items:center}
 #map.grid .tooltag .tn small{font-size:7.5px}
+/* p13: difficulty tiers (Hard, Real Challenge, Insane, Mad Genius) */
+:root{--t-hard:#e8890c;--t-challenge:#d0283a;--t-insane:#6a2bb5;--t-genius:#0f8f8a}
+.tierpill{font-size:7.6px;font-weight:900;letter-spacing:.5px;line-height:1.05;color:#fff;border-radius:7px;padding:3px 4px 2px;text-align:center;max-width:100%;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.tierpill.tier-hard{background:var(--t-hard)}.tierpill.tier-challenge{background:var(--t-challenge)}.tierpill.tier-insane{background:var(--t-insane)}
+.tierpill.tier-genius{background:linear-gradient(90deg,#0f8f8a,#6a2bb5);font-size:7.2px}
+#map.grid .node.tier-hard{box-shadow:0 0 0 4px var(--t-hard),0 5px 0 #8a4f06,0 8px 12px rgba(0,0,0,.25)}
+#map.grid .node.tier-challenge{box-shadow:0 0 0 4px var(--t-challenge),0 5px 0 #7c1422,0 8px 12px rgba(0,0,0,.25)}
+#map.grid .node.tier-insane{box-shadow:0 0 0 4px var(--t-insane),0 5px 0 #3b166a,0 8px 12px rgba(0,0,0,.25)}
+#map.grid .node.tier-genius{box-shadow:0 0 0 4px #0f8f8a,0 0 0 7px #6a2bb5,0 6px 0 #3b166a,0 9px 14px rgba(0,0,0,.3)}
+#map.grid .node.cur.tier-hard,#map.grid .node.cur.tier-challenge,#map.grid .node.cur.tier-insane,#map.grid .node.cur.tier-genius{outline:4px solid rgba(243,185,60,.7);outline-offset:4px}
+.mgbadge{position:absolute;left:-9px;top:-11px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #6a2bb5,0 2px 4px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:2}
+.mgbadge svg{width:31px;height:31px}
+#title[data-tier]::after{content:attr(data-tier);display:inline-block;vertical-align:middle;margin-left:6px;font-size:8.5px;font-weight:900;letter-spacing:.6px;color:#fff;padding:3px 6px 2px;border-radius:7px;font-family:system-ui,-apple-system,sans-serif;line-height:1.1;transform:translateY(-2px)}
+#title[data-tk=hard]::after{background:var(--t-hard)}#title[data-tk=challenge]::after{background:var(--t-challenge)}#title[data-tk=insane]::after{background:var(--t-insane)}#title[data-tk=genius]::after{background:linear-gradient(90deg,#0f8f8a,#6a2bb5)}
+#objective[data-tk=hard]{box-shadow:inset 0 -3px 0 var(--t-hard),0 2px 6px rgba(0,0,0,.28)}#objective[data-tk=challenge]{box-shadow:inset 0 -3px 0 var(--t-challenge),0 2px 6px rgba(0,0,0,.28)}
+#objective[data-tk=insane]{box-shadow:inset 0 -3px 0 var(--t-insane),0 2px 6px rgba(0,0,0,.28)}#objective[data-tk=genius]{box-shadow:inset 0 -3px 0 #6a2bb5,0 2px 6px rgba(0,0,0,.28)}
 .gsoon{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 0;padding:12px;border-radius:16px;border:2px dashed rgba(70,76,86,.3);color:#5c616a;font-size:13px;font-weight:800;letter-spacing:.4px}
 .gsoon svg{width:18px;height:18px;fill:currentColor}
 html:not(.skin-modern) .ghead{color:#f6e7c4;font-family:Georgia,serif;background:#5a3a18;border:2px solid #c99a45;border-radius:999px;padding:3px 6px 3px 3px;box-shadow:0 2px 6px rgba(60,35,10,.25)}
@@ -372,7 +388,9 @@ var SPRING_ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Ma
 var SPRING_TIP = 0.35, SPRING_EDGE = 0.55;   // proto8: a hit near the plate's edge tips it: none in the stiff middle (|offset| < 55% of the half plate), growing to tan 0.35 (about 19 degrees) at the edge; past the edge the rounded corner's own normal is used
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
-var SEE = { L: 48, LIM: 0.42, I: 3800, WMAX: 14 };                      // seesaw: half length, tilt limit, inertia, max spin
+var SEE = { L: 48, LIM: 0.42, I: 1600, WMAX: 14, CLX: 2, CLW: 1.6, CLT: 3.5 };   // p13: cleat inset from the end, cleat half-width, cleat top above the board surface
+SEE.CLH = 4 + SEE.CLT - SEE.CLW;   // cleat segment length from the board centreline (board hw 4)
+function seeTh(rot) { var k = (rot || 0) % 3; return k === 1 ? SEE.LIM : k === 2 ? -SEE.LIM : 0; }   // p13: 0 flat, 1 left side up, 2 right side up                      // seesaw: half length, tilt limit, inertia, max spin
 var PUL = { half: 34, X: 18, HW: 12, mid: 80, top: 14, rope: 1.0, MP: 0.6, wheelBot: 22, S: 1.6, R: 17.6 };   // X: platform centre offset = where the rope leaves the wheel, so the ropes hang vertically      // pulley: plate travel, plate x offset, plate half width, rest depth below the cell centre
 var DOM = { H: 28, T: 8, SP: 40 / 3, ALPHA: 38.6, MAXTH: 1.4 };         // dominoes: height, thickness, lattice spacing
 var CANDLE_T = 70;                                                    // steps of flame on a rope before it burns through
@@ -413,7 +431,7 @@ var PARTS = {
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
   magnet:   { label: 'Magnet',       rots: 8, info: 'Always on. Pulls the steel ball and loose iron parts (bell, bucket, spring, scissors, motor); light parts jump, heavy ones creep. Bolted parts stay put. Holds a spring beside it compressed. Rotate to aim it (45° steps).' },
   dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor. Put them close together (less than a domino height apart) and the first one knocks the rest down.' },
-  seesaw:   { label: 'Seesaw',       rots: 1, info: 'A weight on one end launches what sits on the other.' },
+  seesaw:   { label: 'Seesaw',       rots: 3, info: 'A weight on one end launches what sits on the other. Small wooden cleats at both ends hold a resting ball. Rotate: flat, left side up, right side up.' },
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
   bell:     { label: 'Bell',         rots: 1, info: 'A level goal: ring it (once or N times). Levels stand it on a shelf or bolt it to the wall.', prop: true },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
@@ -538,9 +556,18 @@ function domPre(s, b, nx, ny, vn, k) {
 function seeGeom(ss) {
   var c = Math.cos(ss.th), sn = Math.sin(ss.th), L = SEE.L, m = ss.main;
   m.ax = ss.x - L * c; m.ay = ss.y - L * sn; m.bx = ss.x + L * c; m.by = ss.y + L * sn;
-  var nxu = sn, nyu = -c, e1 = L - 1.5;
-  ss.lipL.ax = ss.x - e1 * c; ss.lipL.ay = ss.y - e1 * sn; ss.lipL.bx = ss.lipL.ax + 9 * nxu; ss.lipL.by = ss.lipL.ay + 9 * nyu;
-  ss.lipR.ax = ss.x + e1 * c; ss.lipR.ay = ss.y + e1 * sn; ss.lipR.bx = ss.lipR.ax + 9 * nxu; ss.lipR.by = ss.lipR.ay + 9 * nyu;
+  var nxu = sn, nyu = -c, e1 = L - SEE.CLX, ch = SEE.CLH;   // p13: small wooden end cleats, their tops SEE.CLT px above the board surface
+  ss.lipL.ax = ss.x - e1 * c; ss.lipL.ay = ss.y - e1 * sn; ss.lipL.bx = ss.lipL.ax + ch * nxu; ss.lipL.by = ss.lipL.ay + ch * nyu;
+  ss.lipR.ax = ss.x + e1 * c; ss.lipR.ay = ss.y + e1 * sn; ss.lipR.bx = ss.lipR.ax + ch * nxu; ss.lipR.by = ss.lipR.ay + ch * nyu;
+}
+/* p13: a ball and the seesaw share momentum (two-body contact): the board's effective mass at the contact is I / arm^2, so a heavy ball
+   landing on one end no longer bounces as if off a wall while also kicking the board. A board resting on its stop is rigid in that direction. */
+function seePre(s, b, nx, ny, vn, k) {
+  var ss = k.owner, c = Math.cos(ss.th), sn = Math.sin(ss.th), arm = (b.x - ss.x) * c + (b.y - ss.y) * sn, a2 = Math.max(arm * arm, 64), tq = arm >= 0 ? 1 : -1;   // tq: a push down on this side turns the board this way (+ = th grows)
+  k.e = (b.vx * nx + b.vy * ny) < -40 ? 0.15 : 0;   // a ball landing on the board bounces a little; a ball the moving board pushes (resting on it) rides it, no bounce
+  if (k.lip) { var qx = b.x - nx * b.r - ss.x, qy = b.y - ny * b.r - ss.y, lev = Math.abs(qx * ny - qy * nx); k.md = SEE.I / Math.max(lev * lev, 4); return; }   // a cleat pushes along the board, nearly through the pivot: the board barely turns that way (huge effective mass)
+  if ((ss.th >= SEE.LIM - 1e-4 && tq > 0) || (ss.th <= -SEE.LIM + 1e-4 && tq < 0)) { k.md = 0; return; }   // on its stop: rigid
+  k.md = SEE.I / a2;   // effective mass of the board at this contact (I / arm^2)
 }
 function seeVel(ss) { return function (px, py) { return [-ss.w * (py - ss.y), ss.w * (px - ss.x)]; }; }
 function seeReact(ss) {
@@ -575,8 +602,8 @@ function updateKin(s) {
   for (i = 0; i < s.seesaws.length; i++) {
     var ss = s.seesaws[i]; ss.s_t = s.t;
     ss.w *= (1 - 1.2 * DT); ss.th += ss.w * DT;
-    if (ss.th > SEE.LIM) { ss.th = SEE.LIM; if (ss.w > 0) ss.w = -ss.w * 0.2; }
-    if (ss.th < -SEE.LIM) { ss.th = -SEE.LIM; if (ss.w < 0) ss.w = -ss.w * 0.2; }
+    if (ss.th > SEE.LIM) { ss.th = SEE.LIM; if (ss.w > 0) ss.w = ss.w > 1.5 ? -ss.w * 0.2 : 0; }   // p13: a board resting on its stop stays there (only a real slam rebounds)
+    if (ss.th < -SEE.LIM) { ss.th = -SEE.LIM; if (ss.w < 0) ss.w = ss.w < -1.5 ? -ss.w * 0.2 : 0; }
     seeGeom(ss);
   }
   for (i = 0; i < s.pulleys.length; i++) {
@@ -632,10 +659,6 @@ function collideKin(s, b, k) {
   var d = Math.sqrt(d2), nx, ny;
   if (d < 1e-6) { var L = Math.sqrt(L2) || 1; nx = -dy / L; ny = dx / L; d = 0; } else { nx = px / d; ny = py / d; }
   var vs = k.vf(qx, qy), rvx = b.vx - vs[0], rvy = b.vy - vs[1], vn = rvx * nx + rvy * ny;
-  if (k.lip && vn < 0) {   // an end lip must not bat a ball that is being launched upward back across the seesaw
-    var so = k.owner;
-    if (b.vy < -150 && (b.x - so.x) * k.lip > 0) { if (b.vx * k.lip < 0) b.vx = -b.vx; return; }
-  }
   if (k.pre) k.pre(s, b, nx, ny, vn, k);
   if (k.owner && k.owner.st === 1 && k.vf) { vs = k.vf(qx, qy); rvx = b.vx - vs[0]; rvy = b.vy - vs[1]; vn = rvx * nx + rvy * ny; }
   b.x += nx * (R - d); b.y += ny * (R - d);
@@ -1200,11 +1223,11 @@ function build(level, placed) {
         break;
       }
       case 'seesaw': {
-        var ss = { c: it.c, r: it.r, x: x, y: y + 2, th: 0, w: 0, fixed: it.fixed, hitAt: -1 };
+        var ss = { c: it.c, r: it.r, x: x, y: y + 2, th: seeTh(it.rot), rot: (it.rot || 0) % 3, w: 0, fixed: it.fixed, hitAt: -1 };
         var mk = function (hw) { return { ax: 0, ay: 0, bx: 0, by: 0, hw: hw, e: 0.15, md: 0, fric: 0.012, owner: ss }; };
-        ss.main = mk(4); ss.lipL = mk(2); ss.lipR = mk(2); ss.lipL.lip = -1; ss.lipR.lip = 1;
-        // no end lips: they were invisible posts that held balls at the low end; a ball now rolls off the end like off a real board
-        [ss.main].forEach(function (k) { k.vf = seeVel(ss); k.react = seeReact(ss); s.kins.push(k); });
+        ss.main = mk(4); ss.lipL = mk(SEE.CLW); ss.lipR = mk(SEE.CLW); ss.lipL.lip = -1; ss.lipR.lip = 1;
+        // p13: real, visible wooden end cleats (drawn on the board): just tall enough to hold a ball resting at the low end, low enough that a launched or fast-rolling ball clears them
+        [ss.main, ss.lipL, ss.lipR].forEach(function (k) { k.vf = seeVel(ss); k.react = seeReact(ss); k.pre = seePre; s.kins.push(k); });   // a cleat's push runs along the board (nearly through the pivot): it turns the board negligibly
         seeGeom(ss); s.seesaws.push(ss); break;
       }
       case 'pulley': {
@@ -1491,7 +1514,8 @@ function shapesOf(it) {
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); c2(-9, 14, 9, 14, 3); c2(-9, -11, 9, -11, 3); break;   // dome + the corners of its rigid box
     case 'dominoes': c2(0, -6 - DOM.H + DOM.T / 2, 0, -6 - DOM.T / 2, DOM.T / 2); break;   // proto8: the domino's own 8 x 28 box (was a 39 px wide blob: dominoes could not stand close enough to topple each other)
-    case 'seesaw': c2(-44, 2, 44, 2, 4); c2(0, 8, 0, 14, 6); break;
+    case 'seesaw': { var thS = seeTh(rot), csS = Math.cos(thS), snS = Math.sin(thS), yb = 2; c2(-44 * csS, yb - 44 * snS, 44 * csS, yb + 44 * snS, 4); c2(0, 8, 0, 14, 6);
+      [-1, 1].forEach(function (sg) { var ex = sg * (SEE.L - SEE.CLX); c2(ex * csS + 3 * snS, yb + ex * snS - 3 * csS, ex * csS + (SEE.CLH - 0.5) * snS, yb + ex * snS - (SEE.CLH - 0.5) * csS, SEE.CLW); }); break; }
     case 'pulley': c2(0, 3, 0, 3, 18.5); c2(0, -13, 0, -13, 6.5); c2(0, -23, 0, -23, 4.5); c2(0, -32, 0, -32, 3.2); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
   }
   return out;
@@ -2058,7 +2082,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
@@ -2322,351 +2346,64 @@ function stepRigid1(s) {
 /* ===== LEVELS (Phase 2: 25-level campaign). Grid is 7 x 11 cells of 40px; c = column, r = row (cell centre x = 40c+20, y = 40r+20).
    Every level: plain number title (the UI shows "Level N"), a one-line goal (hint), pure pass/fail, a verified solution (ids where links point at parts).
    newTools = the tray tools this level introduces (shown on the Main Menu map); teaches = the first of them. ===== */
-RG.CHAPTERS = [
-  { name: 'Gravity & Momentum', theme: 'parchment' },
-  { name: 'Curves & Bounce',    theme: 'parchment' },
-  { name: 'Air, Fire & Flight', theme: 'parchment' },
-  { name: 'Power & Machines',   theme: 'parchment' },
-  { name: 'Master Contraptions', theme: 'parchment' }
-];
+/* p13: no chapters. One continuous numbered campaign; tougher levels carry a difficulty tier (badge on the Main Menu tile + header). */
+RG.TIERS = {
+  hard:      { label: 'Hard',           rank: 1 },
+  challenge: { label: 'Real Challenge', rank: 2 },
+  insane:    { label: 'Insane',         rank: 3 },
+  genius:    { label: 'Mad Genius',     rank: 4 }
+};
 RG.LEVELS = [
-/* ---------- Chapter 1: Gravity & Momentum ---------- */
-{ chapter: 0, newTools: ['plank'],
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 110], b: [64, 122] },
-    { part: 'bowling', c: 0, r: 1.75, dx: 2 },
-    { t: 'block', x: 140, y: 372, w: 14, h: 68 },
-    { t: 'basket', c: 5, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'plank', c: 1.75, r: 4.5, rot: 2 }] },
-{ chapter: 0,
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { plank: 2 },
-  scenery: [
-    { t: 'seg', a: [0, 110], b: [64, 122] },
-    { part: 'bowling', c: 0, r: 1.75, dx: 2 },
-    { t: 'block', x: 196, y: 296, w: 84, h: 144 },
-    { t: 'basket', c: 5.75, r: 6.45, ball: 'bowling' }
-  ],
-  solution: [{ part: 'plank', c: 0.5, r: 3, rot: 1, id: 'p1' }, { part: 'plank', c: 2.5325, r: 3.8419, rot: 1, id: 'p2' }] },
-{ chapter: 0, newTools: ['dominoes'],
-  hint: 'Knock the red ball into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { dominoes: 4 },
-  scenery: [
-    { t: 'seg', a: [0, 244], b: [42, 251] },
-    { part: 'bouncy', c: 0, r: 5.205, dx: -4, id: 'tr' },
-    { part: 'plank', c: 1.6, r: 6, rot: 0 },
-    { part: 'plank', c: 3.8, r: 6, rot: 0 },
-    { part: 'bouncy', c: 4.5, r: 5.5, id: 'tg' },
-    { t: 'basket', c: 5.5, r: 10, ball: 'bouncy' }
-  ],
-  solution: [{ part: 'dominoes', c: 2.5, r: 5 }, { part: 'dominoes', c: 3, r: 5 }, { part: 'dominoes', c: 3.5, r: 5 }, { part: 'dominoes', c: 3.875, r: 5 }] },
-{ chapter: 0, newTools: ['bowling', 'bell'],
-  hint: 'Roll the bowling ball into the bell.',
-  goal: { kind: 'ring_bell', n: 1 }, tray: { bowling: 1, plank: 2 },
-  scenery: [
-    { t: 'block', x: 160, y: 300, w: 120, h: 12 },
-    { part: 'bell', c: 5.75, r: 6.575, id: 'bell' },
-    { t: 'block', x: 200, y: 240, w: 80, h: 10 }
-  ],
-  solution: [{ part: 'bowling', c: 2.5, r: 3 }, { part: 'plank', c: 2, r: 4.5, rot: 2 }] },
-{ chapter: 0, newTools: ['bouncy'],
-  hint: 'Bounce the rubber ball into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 70], b: [56, 80] },
-    { part: 'bouncy', c: 0, r: 0.8875, dx: 2 },
-    { t: 'block', x: 196, y: 250, w: 84, h: 190 },
-    { t: 'basket', c: 5.75, r: 5.3, ball: 'bouncy' }
-  ],
-  solution: [{ part: 'plank', c: 2, r: 4.25, rot: 1 }] }
-,
-/* ---------- Chapter 2: Curves & Bounce ---------- */
-{ chapter: 1, newTools: ['curve'],
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { curve: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 120], b: [44, 128] },
-    { part: 'bowling', c: 0, r: 2, dx: 2 },
-    { t: 'block', x: 120, y: 300, w: 90, h: 12 },
-    { t: 'block', x: 268, y: 250, w: 12, h: 190 },
-    { t: 'basket', c: 5.5, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'curve', c: 1.75, r: 4.75, rot: 0 }] },
-{ chapter: 1, newTools: ['spring'],
-  hint: 'Launch the rubber ball into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { spring: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 262], b: [64, 274] },
-    { part: 'bouncy', c: 0, r: 5.65, dx: 2 },
-    { t: 'block', x: 120, y: 418, w: 12, h: 22 },
-    { t: 'block', x: 268, y: 290, w: 12, h: 150 },
-    { t: 'basket', c: 5.5, r: 10, ball: 'bouncy' }
-  ],
-  solution: [{ part: 'spring', c: 2, r: 10, rot: 1, dy: -4.6274 }] },
-{ chapter: 1, newTools: ['glass'],
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'bowling' }, tray: { plank: 1 },
-  scenery: [
-    { t: 'seg', a: [236, 92], b: [280, 84] },
-    { part: 'bowling', c: 6, r: 1.1625, dx: -2 },
-    { t: 'seg', a: [20, 60], b: [60, 66] },
-    { part: 'bouncy', c: 0.75, r: 0.65 },
-    { t: 'block', x: 32, y: 300, w: 10, h: 140 },
-    { t: 'block', x: 138, y: 300, w: 10, h: 140 },
-    { t: 'seg', a: [37, 300], b: [143, 300], glass: true },
-    { t: 'basket', c: 1.75, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'plank', c: 4.5, r: 5, rot: 6 }] }
-,
-{ chapter: 1,
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1, curve: 1 },
-  scenery: [
-    { t: 'seg', a: [236, 92], b: [280, 84] },
-    { part: 'bowling', c: 6, r: 1.1625, dx: -2 },
-    { t: 'block', x: 120, y: 330, w: 100, h: 12 },
-    { t: 'block', x: 196, y: 278, w: 84, h: 12 },
-    { t: 'block', x: 268, y: 290, w: 12, h: 150 },
-    { t: 'basket', c: 5.5, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'plank', c: 4.5, r: 3, rot: 7 }, { part: 'curve', c: 1.5, r: 6, rot: 0 }] },
-{ chapter: 1,
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'bowling' }, tray: { curve: 1, plank: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 120], b: [44, 128] },
-    { part: 'bowling', c: 0, r: 2, dx: 2 },
-    { t: 'seg', a: [20, 40], b: [70, 48] },
-    { part: 'bouncy', c: 0.75, r: 0.1613 },
-    { t: 'block', x: 150, y: 240, w: 130, h: 12 },
-    { t: 'seg', a: [156, 252], b: [156, 330], glass: true },
-    { t: 'block', x: 150, y: 330, w: 12, h: 110 },
-    { t: 'block', x: 268, y: 252, w: 12, h: 188 },
-    { t: 'basket', c: 5.25, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'curve', c: 1.5, r: 6, rot: 0 }] }
-,
-/* ---------- Chapter 3: Air, Fire & Flight ---------- */
-{ chapter: 2, newTools: ['fan', 'wire'],
-  hint: 'Get the ball over the wall into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { fan: 1, wire: 1 },
-  scenery: [
-    { t: 'seg', a: [62, 128], b: [150, 128] },
-    { part: 'bouncy', c: 1, r: 2, dx: 8, dy: 10 },
-    { part: 'battery', c: 0, r: 7, id: 'bat' },
-    { t: 'block', x: 0, y: 311, w: 60, h: 12 },
-    { t: 'block', x: 0, y: 137, w: 62, h: 9 },
-    { t: 'block', x: 176, y: 236, w: 14, h: 204 },
-    { t: 'basket', c: 6, r: 10, ball: 'bouncy' },
-    { t: 'block', x: 262, y: 150, w: 18, h: 100 }
-  ],
-  snap: [{ parts: ['fan'], cells: [[0.5, 2]] }],
-  solution: [{ part: 'fan', c: 0.5, r: 2, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }] },
-{ chapter: 2, newTools: ['scissors', 'balloon'],
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { scissors: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 180], b: [160, 250] },
-    { part: 'bouncy', c: 0, r: 3.6713, dx: -5 },
-    { t: 'block', x: 150, y: 300, w: 52, h: 9 },
-    { part: 'balloon', c: 5, r: 4, id: 'bl' },
-    { t: 'rope', anchor: [220, 438], to: 'bl' }
-  ],
-  snap: [{ parts: ['scissors'], cells: [[5, 6.7075]] }],
-  solution: [{ part: 'scissors', c: 5, r: 6.7075, rot: 0 }] },
-{ chapter: 2, newTools: ['candle'],
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1 },
-  scenery: [
-    { t: 'block', x: 150, y: 330, w: 130, h: 12 },
-    { part: 'balloon', c: 4.5, r: 3.5, id: 'bl' },
-    { t: 'rope', anchor: [200, 330], to: 'bl' },
-    { t: 'block', x: 0, y: 220, w: 110, h: 12 }
-  ],
-  solution: [{ part: 'candle', c: 4.5, r: 7, dy: 14 }] }
-,
-{ chapter: 2,
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1 },
-  scenery: [
-    { t: 'rope', anchor: [160, 10], to: 'bb' },
-    { part: 'bowling', c: 3.5, r: 2.5, id: 'bb' },
-    { t: 'block', x: 70, y: 80, w: 84, h: 10 },
-    { t: 'block', x: 166, y: 80, w: 22, h: 10 },
-    { t: 'seg', a: [124, 210], b: [236, 210], glass: true },
-    { t: 'block', x: 112, y: 210, w: 10, h: 90 },
-    { t: 'block', x: 238, y: 210, w: 10, h: 90 },
-    { t: 'block', x: 112, y: 300, w: 136, h: 10 },
-    { part: 'balloon', c: 4.75, r: 5.5, id: 'bl' }
-  ],
-  snap: [{ parts: ['candle'], cells: [[3.5, 1]] }],
-  solution: [{ part: 'candle', c: 3.5, r: 1, dy: 4.8672 }] }
-,
-{ chapter: 2,
-  hint: 'Save the balloon: float it off the top.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { fan: 1, wire: 1, scissors: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 180], b: [160, 250] },
-    { part: 'bouncy', c: 0, r: 3.6713, dx: -5 },
-    { t: 'block', x: 150, y: 300, w: 52, h: 9 },
-    { part: 'balloon', c: 5, r: 5, id: 'bl' },
-    { t: 'rope', anchor: [220, 438], to: 'bl' },
-    { part: 'candle', c: 5, r: 2, dy: -4, pin: true },
-    { t: 'block', x: 70, y: 125, w: 105, h: 10 },
-    { part: 'battery', c: 2, r: 2.35, id: 'bat' },
-    { t: 'block', x: 266, y: 30, w: 14, h: 180 }
-  ],
-  snap: [{ parts: ['scissors'], cells: [[5, 6.7075]] }],
-  solution: [{ part: 'fan', c: 3.25, r: 1.75, rot: 0, id: 'f1', dy: -2 }, { part: 'wire', from: 'bat', to: 'f1' }, { part: 'scissors', c: 5, r: 6.7075, rot: 0 }] }
-,
-/* ---------- Chapter 4: Power & Machines ---------- */
-{ chapter: 3, newTools: ['motor', 'drivebelt'],
-  hint: 'Carry the ball into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { motor: 1, drivebelt: 1 },
-  scenery: [
-    { part: 'battery', c: 0.5, r: 10, dy: 7, id: 'bat' },
-    { part: 'conveyor', c: 3, r: 7, rot: 0, id: 'cv' },
-    { part: 'bouncy', c: 3.25, r: 6.4438 },
-    { t: 'basket', c: 5.5, r: 10, ball: 'bouncy' }
-  ],
-  snap: [{ parts: ['motor'], cells: [[1.25, 10]] }],
-  solution: [{ part: 'motor', c: 1.25, r: 10, id: 'm1', dy: 5 }, { part: 'drivebelt', from: 'm1', to: 'cv' }] },
-{ chapter: 3, newTools: ['gear'],
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'bowling' }, tray: { gear: 4, drivebelt: 1 },
-  scenery: [
-    { part: 'battery', c: 0, r: 9, dy: 1 },
-    { t: 'motor', c: 1, r: 9, dy: -1, id: 'mot' },
-    { t: 'block', x: 0, y: 392, w: 84, h: 12 },
-    { t: 'belt', c1: 1, c2: 3, r: 3, drive: 1 },
-    { part: 'bowling', c: 2, r: 3, dy: -24 },
-    { t: 'seg', a: [130, 196], b: [200, 208] },
-    { t: 'seg', a: [220, 310], b: [278, 310], glass: true },
-    { t: 'basket', c: 6, r: 10, ball: 'bowling' }
-  ],
-  snap: [{ parts: ['gear'], cells: [[1, 6.6], [1, 5.7], [1, 4.8], [1, 3.9]] }],
-  solution: [{ part: 'gear', c: 1, r: 6.6, id: 'g1' }, { part: 'gear', c: 1, r: 5.7 }, { part: 'gear', c: 1, r: 4.8 }, { part: 'gear', c: 1, r: 3.9 }, { part: 'drivebelt', from: 'mot', to: 'g1' }] },
-{ chapter: 3, newTools: ['conveyor'],
-  hint: 'Carry the bowling ball into the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { conveyor: 1, drivebelt: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 120], b: [44, 128] },
-    { part: 'bowling', c: 0, r: 2, dx: 2 },
-    { part: 'battery', c: 0.5, r: 10, dy: 7, id: 'bat' },
-    { part: 'motor', c: 1.25, r: 10, dy: 5, id: 'mot' },
-    { t: 'block', x: 124, y: 350, w: 12, h: 90 },
-    { t: 'basket', c: 5, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'conveyor', c: 2, r: 7, rot: 0, id: 'pc' }, { part: 'drivebelt', from: 'mot', to: 'pc' }] },
-{ chapter: 3, newTools: ['magnet', 'steel'],
-  hint: 'Drop the steel ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { magnet: 1 },
-  scenery: [
-    { t: 'seg', a: [0, 160], b: [110, 245] },
-    { t: 'seg', a: [120, 246.25], b: [150, 250] },
-    { part: 'steel', c: 0, r: 3.3088, dx: -5 },
-    { t: 'block', x: 150, y: 330, w: 130, h: 10 },
-    { t: 'basket', c: 5.5, r: 7.3, ball: 'bouncy' }
-  ],
-  solution: [{ part: 'magnet', c: 5.5, r: 5.5, rot: 0 }] }
-,
-{ chapter: 3,
-  hint: 'Drop the steel ball in the basket.',
-  goal: { kind: 'basket', who: 'ball' }, tray: { gear: 1, drivebelt: 1, magnet: 1 },
-  scenery: [
-    { part: 'battery', c: 6, r: 10, dy: 7, id: 'bat' },
-    { part: 'motor', c: 5.25, r: 10, dy: 5, id: 'mot' },
-    { part: 'conveyor', c: 3.5, r: 5.5, rot: 1, id: 'cv' },
-    { part: 'steel', c: 3.25, r: 5.0188 },
-    { t: 'block', x: 50, y: 340, w: 80, h: 10 },
-    { t: 'basket', c: 1.75, r: 7.55, ball: 'bouncy' }
-  ],
-  solution: [{ part: 'gear', c: 4.6451, r: 6.3882, id: 'g1' }, { part: 'drivebelt', from: 'mot', to: 'g1' }, { part: 'magnet', c: 1.5, r: 8.75, rot: 0 }] }
-,
-/* ---------- Chapter 5: Master Contraptions ---------- */
-{ chapter: 4,
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { motor: 1, drivebelt: 1, plank: 1, scissors: 1 },
-  scenery: [
-    { t: 'block', x: 0, y: 260, w: 70, h: 10 },
-    { part: 'battery', c: 0, r: 5.5, dy: 9, id: 'bat' },
-    { part: 'conveyor', c: 2, r: 3, rot: 0, id: 'cv' },
-    { part: 'bowling', c: 1.75, r: 2.3688 },
-    { t: 'block', x: 196, y: 60, w: 10, h: 120 },
-    { t: 'block', x: 150, y: 300, w: 52, h: 9 },
-    { part: 'balloon', c: 5, r: 4.5, id: 'bl' },
-    { t: 'rope', anchor: [220, 438], to: 'bl' }
-  ],
-  snap: [{ parts: ['scissors'], cells: [[5, 6.7075]] }, { parts: ['motor'], cells: [[0.75, 5.5413]] }],
-  solution: [{ part: 'motor', c: 0.75, r: 5.5413, id: 'm1', dy: 5.348 }, { part: 'drivebelt', from: 'm1', to: 'cv' }, { part: 'scissors', c: 5, r: 6.7075, rot: 0 }, { part: 'plank', c: 3, r: 5, rot: 2 }] },
-{ chapter: 4,
-  hint: 'Ring the bell.',
-  goal: { kind: 'ring_bell', n: 1 }, tray: { candle: 1, plank: 1 },
-  scenery: [
-    { t: 'rope', anchor: [160, 10], to: 'bb' },
-    { part: 'bowling', c: 3.5, r: 2.5, id: 'bb' },
-    { t: 'block', x: 70, y: 80, w: 84, h: 10 },
-    { t: 'block', x: 166, y: 80, w: 22, h: 10 },
-    { t: 'block', x: 112, y: 200, w: 10, h: 30 },
-    { t: 'block', x: 198, y: 200, w: 10, h: 30 },
-    { t: 'seg', a: [128, 202], b: [192, 202], glass: true },
-    { t: 'block', x: 160, y: 380, w: 120, h: 12 },
-    { part: 'bell', c: 5.75, r: 8.575, id: 'bell' },
-    { t: 'block', x: 200, y: 320, w: 80, h: 10 }
-  ],
-  snap: [{ parts: ['candle'], cells: [[3.5, 1]] }],
-  solution: [{ part: 'candle', c: 3.5, r: 1, dy: 4.8672 }, { part: 'plank', c: 2.75, r: 8, rot: 2 }] }
-,
-{ chapter: 4,
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1, fan: 1, wire: 1 },
-  scenery: [
-    { t: 'block', x: 0, y: 80, w: 160, h: 10 },
-    { t: 'block', x: 0, y: 150, w: 40, h: 8 },
-    { t: 'block', x: 0, y: 330, w: 150, h: 12 },
-    { part: 'battery', c: 0, r: 7.5, dy: -1, id: 'bat' },
-    { part: 'balloon', c: 2, r: 5, id: 'bl' },
-    { t: 'rope', anchor: [100, 330], to: 'bl' }
-  ],
-  snap: [{ parts: ['fan'], cells: [[0, 2.325]] }, { parts: ['candle'], cells: [[2, 7.35]] }],
-  solution: [{ part: 'candle', c: 2, r: 7.35 }, { part: 'fan', c: 0, r: 2.325, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }] }
-,
-{ chapter: 4,
-  hint: 'Drop the bowling ball in the basket.',
-  goal: { kind: 'basket', who: 'bowling' }, tray: { gear: 1, drivebelt: 1, curve: 1 },
-  scenery: [
-    { part: 'battery', c: 6, r: 10, dy: 7, id: 'bat' },
-    { part: 'motor', c: 5.25, r: 10, dy: 5, id: 'mot' },
-    { part: 'conveyor', c: 3.5, r: 5.5, rot: 1, id: 'cv' },
-    { part: 'bowling', c: 3.25, r: 4.8687 },
-    { t: 'block', x: 14, y: 296, w: 8, h: 34 },
-    { t: 'block', x: 98, y: 296, w: 8, h: 34 },
-    { t: 'seg', a: [28, 300], b: [92, 300], glass: true },
-    { t: 'basket', c: 3, r: 10, ball: 'bowling' }
-  ],
-  solution: [{ part: 'gear', c: 4.6451, r: 6.3882, id: 'g1' }, { part: 'drivebelt', from: 'mot', to: 'g1' }, { part: 'curve', c: 0, r: 9, rot: 3 }] }
-,
-{ chapter: 4,
-  hint: 'Float the balloon off the top of the screen.',
-  goal: { kind: 'top', who: 'balloon' }, tray: { motor: 1, drivebelt: 1, scissors: 1 },
-  scenery: [
-    { t: 'block', x: 0, y: 260, w: 70, h: 10 },
-    { part: 'battery', c: 0, r: 5.5, dy: 9, id: 'bat' },
-    { part: 'conveyor', c: 2, r: 3, rot: 0, id: 'cv' },
-    { part: 'bowling', c: 1.75, r: 2.3688 },
-    { t: 'block', x: 196, y: 60, w: 10, h: 120 },
-    { t: 'block', x: 132, y: 232, w: 8, h: 24 },
-    { t: 'block', x: 200, y: 232, w: 8, h: 24 },
-    { t: 'seg', a: [146, 236], b: [194, 236], glass: true },
-    { t: 'block', x: 150, y: 400, w: 52, h: 9 },
-    { part: 'balloon', c: 5, r: 7, id: 'bl' },
-    { t: 'rope', anchor: [220, 438], to: 'bl' }
-  ],
-  snap: [{ parts: ['scissors'], cells: [[5, 9.2075]] }, { parts: ['motor'], cells: [[0.75, 5.5413]] }],
-  solution: [{ part: 'motor', c: 0.75, r: 5.5413, id: 'm1', dy: 5.348 }, { part: 'drivebelt', from: 'm1', to: 'cv' }, { part: 'scissors', c: 5, r: 9.2075, rot: 0 }] }
+/* Level 1 */
+{newTools: ["plank"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1},scenery: [{t: "seg",a: [0,110],b: [64,122]},{part: "bowling",c: 0,r: 1.75,dx: 2},{t: "block",x: 140,y: 372,w: 14,h: 68},{t: "basket",c: 5,r: 10,ball: "bowling"}],solution: [{part: "plank",c: 1.75,r: 4.5,rot: 2}]},
+/* Level 2 */
+{hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 2},scenery: [{t: "seg",a: [0,110],b: [64,122]},{part: "bowling",c: 0,r: 1.75,dx: 2},{t: "block",x: 196,y: 296,w: 84,h: 144},{t: "basket",c: 5.75,r: 6.45,ball: "bowling"}],solution: [{part: "plank",c: 0.5,r: 3,rot: 1,id: "p1"},{part: "plank",c: 2.5325,r: 3.8419,rot: 1,id: "p2"}]},
+/* Level 3 */
+{newTools: ["dominoes"],hint: "Knock the red ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {dominoes: 4},scenery: [{t: "seg",a: [0,244],b: [42,251]},{part: "bouncy",c: 0,r: 5.205,dx: -4,id: "tr"},{part: "plank",c: 1.6,r: 6,rot: 0},{part: "plank",c: 3.8,r: 6,rot: 0},{part: "bouncy",c: 4.5,r: 5.5,id: "tg"},{t: "basket",c: 5.5,r: 10,ball: "bouncy"}],solution: [{part: "dominoes",c: 2.5,r: 5},{part: "dominoes",c: 3,r: 5},{part: "dominoes",c: 3.5,r: 5},{part: "dominoes",c: 3.875,r: 5}]},
+/* Level 4 */
+{newTools: ["bowling","bell"],hint: "Roll the bowling ball into the bell.",goal: {kind: "ring_bell",n: 1},tray: {bowling: 1,plank: 2},scenery: [{t: "block",x: 160,y: 300,w: 120,h: 12},{part: "bell",c: 5.75,r: 6.575,id: "bell"},{t: "block",x: 200,y: 240,w: 80,h: 10}],solution: [{part: "bowling",c: 2.5,r: 3},{part: "plank",c: 2,r: 4.5,rot: 2}]},
+/* Level 5 */
+{newTools: ["bouncy"],hint: "Bounce the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1},scenery: [{t: "seg",a: [0,70],b: [56,80]},{part: "bouncy",c: 0,r: 0.8875,dx: 2},{t: "block",x: 196,y: 250,w: 84,h: 190},{t: "basket",c: 5.75,r: 5.3,ball: "bouncy"}],solution: [{part: "plank",c: 2,r: 4.25,rot: 1}]},
+/* Level 6: plank + curve */
+{newTools: ["curve"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1,curve: 1},scenery: [{t: "seg",a: [236,92],b: [280,84]},{part: "bowling",c: 6,r: 1.1625,dx: -2},{t: "block",x: 120,y: 330,w: 100,h: 12},{t: "block",x: 196,y: 278,w: 84,h: 12},{t: "block",x: 268,y: 290,w: 12,h: 150},{t: "basket",c: 5.5,r: 10,ball: "bowling"}],solution: [{part: "plank",c: 4.5,r: 3,rot: 7},{part: "curve",c: 1.5,r: 6,rot: 0}]},
+/* Level 7: spring (plank is a decoy) */
+{newTools: ["spring"],hint: "Launch the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {spring: 1,plank: 1},scenery: [{t: "seg",a: [0,262],b: [64,274]},{part: "bouncy",c: 0,r: 5.65,dx: 2},{t: "block",x: 120,y: 418,w: 12,h: 22},{t: "block",x: 268,y: 290,w: 12,h: 150},{t: "basket",c: 5.5,r: 10,ball: "bouncy"}],solution: [{part: "spring",c: 2,r: 10,rot: 1,dy: -4.6274}]},
+/* Level 8: glass (curve is a decoy) */
+{newTools: ["glass"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 1,curve: 1},scenery: [{t: "seg",a: [236,92],b: [280,84]},{part: "bowling",c: 6,r: 1.1625,dx: -2},{t: "seg",a: [20,60],b: [60,66]},{part: "bouncy",c: 0.75,r: 0.65},{t: "block",x: 32,y: 300,w: 10,h: 140},{t: "block",x: 138,y: 300,w: 10,h: 140},{t: "seg",a: [37,300],b: [143,300],glass: true},{t: "basket",c: 1.75,r: 10,ball: "bowling"}],solution: [{part: "plank",c: 4.5,r: 5,rot: 6}]},
+/* Level 9: curve through the glass (plank is a decoy) */
+{hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1,plank: 1},scenery: [{t: "seg",a: [0,120],b: [44,128]},{part: "bowling",c: 0,r: 2,dx: 2},{t: "seg",a: [20,40],b: [70,48]},{part: "bouncy",c: 0.75,r: 0.1613},{t: "block",x: 150,y: 240,w: 130,h: 12},{t: "seg",a: [156,252],b: [156,330],glass: true},{t: "block",x: 150,y: 330,w: 12,h: 110},{t: "block",x: 268,y: 252,w: 12,h: 188},{t: "basket",c: 5.25,r: 10,ball: "bowling"}],solution: [{part: "curve",c: 1.5,r: 6,rot: 0}]},
+/* Level 10: battery + fan + wire, no snap help (plank decoy) */
+{tier: "hard",newTools: ["fan","wire"],hint: "Get the ball over the wall into the basket.",goal: {kind: "basket",who: "ball"},tray: {fan: 1,wire: 1,plank: 1,battery: 1},scenery: [{t: "seg",a: [62,128],b: [150,128]},{part: "bouncy",c: 1,r: 2,dx: 8,dy: 10},{t: "block",x: 0,y: 311,w: 60,h: 12},{t: "block",x: 0,y: 137,w: 62,h: 9},{t: "block",x: 176,y: 236,w: 14,h: 204},{t: "basket",c: 6,r: 10,ball: "bouncy"},{t: "block",x: 262,y: 150,w: 18,h: 100}],solution: [{part: "battery",c: 0,r: 7,id: "bat"},{part: "fan",c: 0.5,r: 2,rot: 0,id: "f1"},{part: "wire",from: "bat",to: "f1"}]},
+/* Level 11: scissors + balloon (plank decoy) */
+{newTools: ["scissors","balloon"],hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {scissors: 1,plank: 1},scenery: [{t: "seg",a: [0,180],b: [160,250]},{part: "bouncy",c: 0,r: 3.6713,dx: -5},{t: "block",x: 150,y: 300,w: 52,h: 9},{part: "balloon",c: 5,r: 4,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"}],snap: [{parts: ["scissors"],cells: [[5,6.7075]]}],solution: [{part: "scissors",c: 5,r: 6.7075,rot: 0}]},
+/* Level 12: pre-cocked seesaw catapult: burn the rope, aim the toss */
+{newTools: ["seesaw","candle"],hint: "Toss the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,plank: 1,spring: 1},scenery: [{part: "seesaw",c: 3,r: 9,rot: 1},{part: "bouncy",c: 3,r: 9,dx: 39.18,dy: 0.66},{t: "rope",anchor: [110,10],to: "bb"},{part: "bowling",c: 2.25,r: 4.5,id: "bb"},{t: "block",x: 20,y: 80,w: 84,h: 10},{t: "block",x: 116,y: 80,w: 40,h: 10},{t: "basket",c: 6,r: 10,ball: "bouncy"}],solution: [{part: "candle",c: 2.25,r: 1,dy: 4.8672},{part: "plank",c: 0.5,r: 5.25,rot: 2}]},
+/* Level 13: candle -> bowling -> glass -> balloon (plank decoy) */
+{hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,plank: 1},scenery: [{t: "rope",anchor: [160,10],to: "bb"},{part: "bowling",c: 3.5,r: 2.5,id: "bb"},{t: "block",x: 70,y: 80,w: 84,h: 10},{t: "block",x: 166,y: 80,w: 22,h: 10},{t: "seg",a: [124,210],b: [236,210],glass: true},{t: "block",x: 112,y: 210,w: 10,h: 90},{t: "block",x: 238,y: 210,w: 10,h: 90},{t: "block",x: 112,y: 300,w: 136,h: 10},{part: "balloon",c: 4.75,r: 5.5,id: "bl"}],solution: [{part: "candle",c: 3.5,r: 1,dy: 4.8672}]},
+/* Level 14: battery + fan + wire + scissors (plank decoy) */
+{tier: "hard",hint: "Save the balloon: float it off the top.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,wire: 1,scissors: 1,plank: 1,battery: 1},scenery: [{t: "seg",a: [0,180],b: [160,250]},{part: "bouncy",c: 0,r: 3.6713,dx: -5},{t: "block",x: 150,y: 300,w: 52,h: 9},{part: "balloon",c: 5,r: 5,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"},{part: "candle",c: 5,r: 2,dy: -4,pin: true},{t: "block",x: 70,y: 125,w: 105,h: 10},{t: "block",x: 266,y: 30,w: 14,h: 180}],snap: [{parts: ["scissors"],cells: [[5,6.7075]]}],solution: [{part: "battery",c: 2,r: 2.35,id: "bat"},{part: "fan",c: 3.25,r: 1.75,rot: 0,id: "f1",dy: -2},{part: "wire",from: "bat",to: "f1"},{part: "scissors",c: 5,r: 6.7075,rot: 0}]},
+/* Level 15: mirror catapult, decoys in the tray */
+{hint: "Toss the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,plank: 2,curve: 1},scenery: [{part: "seesaw",c: 4,r: 9,rot: 2},{part: "bouncy",c: 4,r: 9,dx: -39.18,dy: 0.66},{t: "rope",anchor: [210,10],to: "bb"},{part: "bowling",c: 4.75,r: 4.5,id: "bb"},{t: "block",x: 126,y: 80,w: 78,h: 10},{t: "block",x: 216,y: 80,w: 64,h: 10},{t: "block",x: 0,y: 300,w: 50,h: 10},{t: "basket",c: 1,r: 10,ball: "bouncy"}],solution: [{part: "candle",c: 4.75,r: 1,dy: 4.8672},{part: "plank",c: 5.75,r: 3.5,rot: 3}]},
+/* Level 16: motor + belt (curve decoy) */
+{newTools: ["motor","drivebelt"],hint: "Carry the ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {motor: 1,drivebelt: 1,curve: 1},scenery: [{part: "battery",c: 0.5,r: 10,dy: 7,id: "bat"},{part: "conveyor",c: 3,r: 7,rot: 0,id: "cv"},{part: "bouncy",c: 3.25,r: 6.4438},{t: "basket",c: 5.5,r: 10,ball: "bouncy"}],snap: [{parts: ["motor"],cells: [[1.25,10]]}],solution: [{part: "motor",c: 1.25,r: 10,id: "m1",dy: 5},{part: "drivebelt",from: "m1",to: "cv"}]},
+/* Level 17: gear chain + belt (plank decoy) */
+{tier: "challenge",newTools: ["gear"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "bowling"},tray: {gear: 4,drivebelt: 1,plank: 1},scenery: [{part: "battery",c: 0,r: 9,dy: 1},{t: "motor",c: 1,r: 9,dy: -1,id: "mot"},{t: "block",x: 0,y: 392,w: 84,h: 12},{t: "belt",c1: 1,c2: 3,r: 3,drive: 1},{part: "bowling",c: 2,r: 3,dy: -24},{t: "seg",a: [130,196],b: [200,208]},{t: "seg",a: [220,310],b: [278,310],glass: true},{t: "basket",c: 6,r: 10,ball: "bowling"}],snap: [{parts: ["gear"],cells: [[1,6.6],[1,5.7],[1,4.8],[1,3.9]]}],solution: [{part: "gear",c: 1,r: 6.6,id: "g1"},{part: "gear",c: 1,r: 5.7},{part: "gear",c: 1,r: 4.8},{part: "gear",c: 1,r: 3.9},{part: "drivebelt",from: "mot",to: "g1"}]},
+/* Level 18: conveyor + belt (curve decoy) */
+{newTools: ["conveyor"],hint: "Carry the bowling ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {conveyor: 1,drivebelt: 1,curve: 1},scenery: [{t: "seg",a: [0,120],b: [44,128]},{part: "bowling",c: 0,r: 2,dx: 2},{part: "battery",c: 0.5,r: 10,dy: 7,id: "bat"},{part: "motor",c: 1.25,r: 10,dy: 5,id: "mot"},{t: "block",x: 124,y: 350,w: 12,h: 90},{t: "basket",c: 5,r: 10,ball: "bowling"}],solution: [{part: "conveyor",c: 2,r: 7,rot: 0,id: "pc"},{part: "drivebelt",from: "mot",to: "pc"}]},
+/* Level 19: magnet + steel (plank decoy) */
+{newTools: ["magnet","steel"],hint: "Drop the steel ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {magnet: 1,plank: 1},scenery: [{t: "seg",a: [0,160],b: [110,245]},{t: "seg",a: [120,246.25],b: [150,250]},{part: "steel",c: 0,r: 3.3088,dx: -5},{t: "block",x: 150,y: 330,w: 130,h: 10},{t: "basket",c: 5.5,r: 7.3,ball: "bouncy"}],solution: [{part: "magnet",c: 5.5,r: 5.5,rot: 0}]},
+/* Level 20: gear + belt + magnet (2 decoys) */
+{tier: "challenge",hint: "Drop the steel ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {gear: 1,drivebelt: 1,magnet: 1,plank: 1,curve: 1},scenery: [{part: "battery",c: 6,r: 10,dy: 7,id: "bat"},{part: "motor",c: 5.25,r: 10,dy: 5,id: "mot"},{part: "conveyor",c: 3.5,r: 5.5,rot: 1,id: "cv"},{part: "steel",c: 3.25,r: 5.0188},{t: "block",x: 50,y: 340,w: 80,h: 10},{t: "basket",c: 1.75,r: 7.55,ball: "bouncy"}],solution: [{part: "gear",c: 4.6451,r: 6.3882,id: "g1"},{part: "drivebelt",from: "mot",to: "g1"},{part: "magnet",c: 1.5,r: 8.75,rot: 0}]},
+/* Level 21: battery + wire + motor + belt + scissors (plank + curve are decoys) */
+{hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {motor: 1,drivebelt: 1,plank: 1,scissors: 1,curve: 1,wire: 1,battery: 1},scenery: [{t: "block",x: 0,y: 260,w: 70,h: 10},{part: "conveyor",c: 2,r: 3,rot: 0,id: "cv"},{part: "bowling",c: 1.75,r: 2.3688},{t: "block",x: 196,y: 60,w: 10,h: 120},{t: "block",x: 150,y: 300,w: 52,h: 9},{part: "balloon",c: 5,r: 4.5,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"}],snap: [{parts: ["motor"],cells: [[0.75,5.5413]]}],solution: [{part: "battery",c: 1,r: 10,dy: 7,id: "bat"},{part: "motor",c: 0.75,r: 5.5413,id: "m1",dy: 5.348},{part: "drivebelt",from: "m1",to: "cv"},{part: "scissors",c: 5,r: 6.7075,rot: 0},{part: "wire",from: "bat",to: "m1"}]},
+/* Level 22: candle + glass + plank + bell (2 decoys) */
+{tier: "insane",hint: "Ring the bell.",goal: {kind: "ring_bell",n: 1},tray: {candle: 1,plank: 2,fan: 1},scenery: [{t: "rope",anchor: [160,10],to: "bb"},{part: "bowling",c: 3.5,r: 2.5,id: "bb"},{t: "block",x: 70,y: 80,w: 84,h: 10},{t: "block",x: 166,y: 80,w: 22,h: 10},{t: "block",x: 112,y: 200,w: 10,h: 30},{t: "block",x: 198,y: 200,w: 10,h: 30},{t: "seg",a: [128,202],b: [192,202],glass: true},{t: "block",x: 160,y: 380,w: 120,h: 12},{part: "bell",c: 5.75,r: 8.575,id: "bell"},{t: "block",x: 200,y: 320,w: 80,h: 10}],solution: [{part: "candle",c: 3.5,r: 1,dy: 4.8672},{part: "plank",c: 2.75,r: 8,rot: 2}]},
+/* Level 23: battery + candle + fan + wire (plank decoy) */
+{hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,fan: 1,wire: 1,plank: 1,battery: 1},scenery: [{t: "block",x: 0,y: 80,w: 160,h: 10},{t: "block",x: 0,y: 150,w: 40,h: 8},{t: "block",x: 0,y: 330,w: 150,h: 12},{part: "balloon",c: 2,r: 5,id: "bl"},{t: "rope",anchor: [100,330],to: "bl"}],solution: [{part: "battery",c: 0,r: 7.5,dy: -1,id: "bat"},{part: "candle",c: 2,r: 7.35},{part: "fan",c: 0,r: 2.325,rot: 0,id: "f1"},{part: "wire",from: "bat",to: "f1"}]},
+/* Level 24: gear + belt + curve (2 decoys) */
+{tier: "insane",hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "bowling"},tray: {gear: 1,drivebelt: 1,curve: 1,plank: 1,spring: 1},scenery: [{part: "battery",c: 6,r: 10,dy: 7,id: "bat"},{part: "motor",c: 5.25,r: 10,dy: 5,id: "mot"},{part: "conveyor",c: 3.5,r: 5.5,rot: 1,id: "cv"},{part: "bowling",c: 3.25,r: 4.8687},{t: "block",x: 14,y: 296,w: 8,h: 34},{t: "block",x: 98,y: 296,w: 8,h: 34},{t: "seg",a: [28,300],b: [92,300],glass: true},{t: "basket",c: 3,r: 10,ball: "bowling"}],solution: [{part: "gear",c: 4.6451,r: 6.3882,id: "g1"},{part: "drivebelt",from: "mot",to: "g1"},{part: "curve",c: 0,r: 9,rot: 3}]},
+/* Level 25: Mad Genius: battery + wire + motor + drive belt + scissors (2 decoys) */
+{tier: "genius",hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {motor: 1,drivebelt: 1,scissors: 1,plank: 1,curve: 1,wire: 1,battery: 1},scenery: [{t: "block",x: 0,y: 260,w: 70,h: 10},{part: "conveyor",c: 2,r: 3,rot: 0,id: "cv"},{part: "bowling",c: 1.75,r: 2.3688},{t: "block",x: 196,y: 60,w: 10,h: 120},{t: "block",x: 132,y: 232,w: 8,h: 24},{t: "block",x: 200,y: 232,w: 8,h: 24},{t: "seg",a: [146,236],b: [194,236],glass: true},{t: "block",x: 150,y: 400,w: 52,h: 9},{part: "balloon",c: 5,r: 7,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"}],snap: [{parts: ["motor"],cells: [[0.75,5.5413]]}],solution: [{part: "battery",c: 1,r: 10,dy: 7,id: "bat"},{part: "motor",c: 0.75,r: 5.5413,id: "m1",dy: 5.348},{part: "drivebelt",from: "m1",to: "cv"},{part: "scissors",c: 5,r: 9.2075,rot: 0},{part: "wire",from: "bat",to: "m1"}]}
 ];
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
 
@@ -3488,7 +3225,7 @@ function showSelect() {
 function cpP(p) {   // stored copy of a placed part (wires are links: from/to refs, no cell)
   if (p.part === 'rope') return { part: 'rope', id: p.id, len: p.len, ends: (p.ends || []).map(function (e) { var o = {}; for (var k in e) o[k] = e[k]; return o; }) };
   if (p.from != null) { var w = { part: p.part, from: p.from, to: p.to, id: p.id }; if (p.side) w.side = p.side; if (p.anchor) w.anchor = p.anchor; return w; }
-  var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; if (p.id) q.id = p.id; return q;
+  var q = { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }; if (p.id) q.id = p.id; if (p.bad) q.bad = true; return q;
 }
 function loadPlaced(list) { return (list || []).filter(function (p) { return p.from != null || p.c != null || p.ends; }).map(cpP); }
 var uidN = 1;
@@ -3497,21 +3234,26 @@ function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id |
 function loadFree() {
   countFail(); hintFx = null;
   cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false; trayPage = 0;
-  placed = loadPlaced(save.layouts.free).filter(function (p) { return p.part === 'rope' || level.tray[p.part]; });   // proto10: parts that left the tray (the Bell) are dropped, not the whole layout
-  if (RG.validPlacement(level, placed)) placed = [];
+  placed = loadPlaced(save.layouts.free).filter(function (p) { return p.part === 'rope' || level.tray[p.part]; });   // proto10: parts that left the tray (the Bell) are dropped, not the whole layout; p13: blocked pieces stay (red)
   setTheme('parchment');
   $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
-  $('title').textContent = 'Free Play'; setObjective('Free Play \u2014 build anything!', true); $('hint').textContent = level.hint; $('hint').classList.remove('show');
+  $('title').textContent = 'Free Play'; delete $('title').dataset.tier; delete $('title').dataset.tk; $('objective').dataset.tk = ''; setObjective('Free Play \u2014 build anything!', true); $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
+}
+function trimPlaced(list) {   // p13: drop only what the tray can't cover (and wires/belts whose ends are gone); overlapping pieces stay and show red
+  var n = {}, out = list.filter(function (p) { n[p.part] = (n[p.part] || 0) + 1; return level.free || n[p.part] <= (level.tray[p.part] || 0); });
+  out.forEach(function (p, i) { if (p.c != null && !RG.PARTS[p.part].link && !RG.PARTS[p.part].rope && RG.placeProblem(level, out.slice(0, i).filter(function (q) { return !q.bad; }), { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }, -1)) p.bad = true; });   // a saved piece in a blocked spot comes back red
+  return out;
 }
 function loadLevel(i) {
   countFail(); hintFx = null;
   cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
-  placed = loadPlaced(save.layouts[i]);
-  if (RG.validPlacement(level, placed)) placed = [];
+  placed = trimPlaced(loadPlaced(save.layouts[i]));   // p13: a saved piece in a blocked spot stays (red) instead of wiping the whole layout
   setTheme('parchment');
   $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
   $('title').textContent = 'Level ' + (i + 1);   // proto9: plain level numbers, no level names
+  var trL = tierOf(i); if (trL) { $('title').dataset.tier = RG.TIERS[trL].label.toUpperCase(); $('title').dataset.tk = trL; } else { delete $('title').dataset.tier; delete $('title').dataset.tk; }   // p13: subtle tier tag on the header
+  $('objective').dataset.tk = trL || '';
   setObjective(level.hint, false); $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
 }
@@ -3527,6 +3269,7 @@ function refresh() {
     }
   }
   wheelCache = null;
+  if (!drag) placed.forEach(function (p, i) { if (p.bad) { if (canPlace(p, i)) delete p.bad; } });   // p13: sticky placement: only the piece that was let go in a blocked spot is red (until it is moved or turned clear)
   preview = RG.build(level, placed, true); dotCache = null;
   save.layouts[cur] = placed; persist();
   buildTray(); updateButtons();
@@ -3728,7 +3471,8 @@ function rotateSelected(dir) {   // turn to the next angle that fits (skips angl
       ok = canPlace(p, sel);
     }
   }
-  if (!ok) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; if (n > 1) SFX.bad(); } else SFX.rotate();
+  if (!ok && p.bad && n > 1) { p.rot = (((old.rot || 0) + (dir < 0 ? -1 : 1)) % n + n) % n; p.c = old.c; p.r = old.r; p.dy = old.dy; SFX.rotate(); }   // p13: a red piece turns freely (it may become clear)
+  else if (!ok) { p.rot = old.rot; p.c = old.c; p.r = old.r; p.dy = old.dy; if (n > 1) SFX.bad(); } else SFX.rotate();
   refresh();
 }
 function trashSelected() {
@@ -3908,6 +3652,7 @@ function moveDrag(e) {
   }
   if (!drag.moved) return;
   var b = toBoard({ clientX: e.clientX, clientY: e.clientY - drag.lift });
+  if (!b.inside && drag.part !== 'rope') b = nearBoard(b, e);   // p13: a drop just past the edge (not over the tray) still lands on the board
   if (drag.part === 'rope') { drag.rp = b.inside ? { x: b.x, y: b.y } : null; drag.cell = null; drag.ok = !!drag.rp; ghost.style.display = 'none'; render(); return; }
   drag.cell = b.inside ? cellAt(b.x, b.y) : null;
   drag.dy = 0; drag.air = false;
@@ -3922,6 +3667,27 @@ function moveDrag(e) {
   drawPart(gctx, { part: drag.part, rot: drag.rot, x: 0, y: 0, ghost: true }); gctx.restore();
   ghost.style.opacity = drag.cell ? '0.35' : '0.9';
 }
+/* ---------- p13 sticky placement ---------- */
+var STICKY_R = 40, STICKY_EDGE = 44, badPulse = 0;
+function overDock(e) { var dk = $('dock'); if (!dk) return false; var r = dk.getBoundingClientRect(); return e.clientY >= r.top - 4 && e.clientX >= r.left && e.clientX <= r.right; }
+function nearBoard(b, e) {   // within STICKY_EDGE screen px of the board and not over the tray: clamp onto the board
+  var bx = Math.max(0, Math.min(RG.W, b.x)), by = Math.max(RG.TOP, Math.min(RG.H, b.y));
+  if (Math.hypot(b.x - bx, b.y - by) * scale <= STICKY_EDGE && !overDock(e)) return { x: bx, y: by, inside: true, edge: true };
+  return b;
+}
+function nearestValid(part, rot, c0, r0, tx, ty) {   // the nearest clear spot within STICKY_R px of where the piece was let go (quarter-cell search)
+  var best = null, bd = 1e9, st = RG.SNAP, M = Math.ceil(STICKY_R / RG.CELL / st) * st;
+  for (var dc = -M; dc <= M + 1e-9; dc += st) for (var dr = -M; dr <= M + 1e-9; dr += st) {
+    if (Math.hypot(dc, dr) * RG.CELL > STICKY_R + 0.01) continue;
+    var sq = snapFor(part, RG.snapV(c0 + dc), RG.snapV(r0 + dr), rot);
+    var px = RG.cx(sq.c), py = RG.cy(sq.r) + (sq.dy || 0), d = Math.hypot(px - tx, py - ty);
+    if (d > STICKY_R + 4 || d >= bd) continue;
+    if (!canPlace({ part: part, c: sq.c, r: sq.r, rot: rot, dy: sq.dy })) continue;
+    bd = d; best = sq;
+  }
+  return best;
+}
+window.__nearestValid = function (part, rot, c, r) { var q = snapFor(part, c, r, rot); return nearestValid(part, rot, c, r, RG.cx(q.c), RG.cy(q.r) + (q.dy || 0)); };
 function endDrag(e) {
   if (!drag) return;
   var d = drag; drag = null; ghost.style.display = 'none';
@@ -3930,8 +3696,18 @@ function endDrag(e) {
     return;
   }
   if (d.part === 'rope') { if (d.rp) placeRope(d.rp.x, d.rp.y); refresh(); return; }
-  if (d.cell && d.ok) { placed.push({ part: d.part, c: d.cell.c, r: d.cell.r, ac: d.cell.ac, ar: d.cell.ar, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : ((RG.isBall(d.part) || d.part === 'dominoes') && d.dy ? d.dy : undefined), id: d.id || newId() }); SFX.place(); afterPlace(placed[placed.length - 1]); }
-  else if (d.from === -1) SFX.remove();
+  var settled = false;
+  if (d.cell && !d.ok) {   // p13: blocked spot: first settle into the nearest clear spot close by
+    var nv = nearestValid(d.part, d.rot, d.cell.c, d.cell.r, RG.cx(d.cell.c), RG.cy(d.cell.r) + (d.dy || 0));
+    if (nv) { d.cell = { c: nv.c, r: nv.r, ac: nv.ac, ar: nv.ar }; d.dy = nv.dy; d.ok = true; settled = true; }
+  }
+  var mk = function () { return { part: d.part, c: d.cell.c, r: d.cell.r, ac: d.cell.ac, ar: d.cell.ar, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : ((RG.isBall(d.part) || d.part === 'dominoes') && d.dy ? d.dy : undefined), id: d.id || newId() }; };
+  if (d.cell && d.ok) { placed.push(mk()); if (settled) snapSound(); SFX.place(); afterPlace(placed[placed.length - 1]); }
+  else if (d.cell) {   // p13: no clear spot nearby: the piece stays right where it was dropped, red and selected, ready to drag or rotate (never back to the tray)
+    var bp = mk(); bp.bad = true; placed.push(bp); refresh(); sel = placed.length - 1; badPulse = nowT; SFX.bad();
+    tip('That spot is blocked. Drag or rotate the red piece to a clear spot (or 🗑 to put it back).', 3200);
+  }
+  else if (d.from === -1) SFX.remove();   // dragged back to the tray (or far off the board): returned
   refresh();
 }
 board.addEventListener('pointerdown', function (e) {
@@ -4013,6 +3789,8 @@ $('start').onclick = function () {
   audio(); disarmClear();
   if (mode === 'run') { paused = !paused; acc = 0; if (!paused) SFX.start(); updateButtons(); return; }   // Stop freezes everything where it is; Play carries on
   if (mode !== 'build') return;
+  var badI = -1; placed.forEach(function (p, i) { if (badI < 0 && p.bad) badI = i; });
+  if (badI >= 0) { clearTool(); sel = badI; badPulse = nowT; SFX.bad(); tip('Move the red piece to a clear spot.', 2600); refresh(); return; }   // p13: never run with an overlap
   if (inLevel()) { getStats(cur).attempts++; persist(); }
   hintFx = null; runCounted = false;
   clearSel(); clearTool(); hover = null; hideTip();
@@ -4385,11 +4163,13 @@ var LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h.9
 var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var lockTapAt = {}, mapToastT = null;
 function mapToast(txt) { var el = $('mapToast'); el.textContent = txt; el.classList.add('show'); clearTimeout(mapToastT); mapToastT = setTimeout(function () { el.classList.remove('show'); }, 2600); }
-function buildMap() {   // p12: a field of levels. Numbered rounded tiles in a grid, one row per chapter under its header, top-down (Chapter 1 first). No path line.
+var GENIUS_SVG = '<svg class="mg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#3a2a1e" stroke-width="1.6" stroke-linejoin="round"><path d="M10 30c-6-3-7-10-3-14 0 5 3 6 5 6-3-6 0-13 6-15-1 4 1 7 3 8 0-6 5-11 11-11-2 3-1 6 1 7 2-5 8-8 14-6-3 2-3 5-2 7 4-3 10-2 13 2-4 0-5 2-5 4 5 0 8 5 7 10-2-2-5-2-6-1 3 3 3 8 0 11z" fill="#fbfbf7"/><ellipse cx="32" cy="36" rx="17" ry="18" fill="#f6c99b"/><path d="M15 33c-4 0-5 6-1 8M49 33c4 0 5 6 1 8" fill="#f2b98a"/><path d="M13 27h38" stroke="#5b3a1a" stroke-width="3"/><circle cx="24" cy="29" r="7.2" fill="#bfe6f5"/><circle cx="40" cy="29" r="7.2" fill="#bfe6f5"/><circle cx="24" cy="29" r="7.2" fill="none" stroke="#b9862f" stroke-width="2.6"/><circle cx="40" cy="29" r="7.2" fill="none" stroke="#b9862f" stroke-width="2.6"/><circle cx="25.5" cy="30" r="2.4" fill="#2a1e14" stroke="none"/><circle cx="38.5" cy="30.5" r="2.4" fill="#2a1e14" stroke="none"/><circle cx="21.5" cy="26.5" r="1.6" fill="#fff" stroke="none"/><circle cx="37.5" cy="26.5" r="1.6" fill="#fff" stroke="none"/><path d="M31 36c1 2 2 2 3 0" fill="none"/><path d="M21 42c3-3 7-3 11-1 4-2 8-2 11 1-3 1-6 1-11 0-5 1-8 1-11 0z" fill="#fbfbf7"/><path d="M24 45c4 3 12 3 16 0-1 3-4 5-8 5s-7-2-8-5z" fill="#7a2a22"/><path d="M28 47c0 6 2 10 5 10s4-4 3-10c-2 1-6 1-8 0z" fill="#ff7a8a"/><path d="M32 48v6" stroke="#d24a5c" stroke-width="1.2"/></g></svg>';   // p13: original cartoon mad professor (wild white hair, brass goggles, tongue out) for the Mad Genius tier
+function tierOf(i) { var L = RG.LEVELS[i]; return L && L.tier && RG.TIERS[L.tier] ? L.tier : null; }
+function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chapters), difficulty badges on the tougher tiles. No path line.
   var sc = $('mapScroll'), host = $('map'); host.innerHTML = ''; host.className = 'grid';
   var vintage = SKIN !== 'modern';
   sc.style.backgroundImage = vintage && TEXTURES.bg && TEXTURES.bg.parchment ? 'url(' + TEXTURES.bg.parchment + ')' : '';
-  var N = RG.LEVELS.length, cur0 = curLv(), row = null, sec = null, lastCh = -1;
+  var N = RG.LEVELS.length, cur0 = curLv(), row = document.createElement('div'); row.className = 'grow'; host.appendChild(row);
   function tag(cell, k, locked) {
     var tg = document.createElement('div'); tg.className = 'tooltag' + (locked ? ' lockd' : '');
     var ic = document.createElement('canvas'); ic.width = ic.height = 96; iconDraw(ic, k); tg.appendChild(ic);
@@ -4398,24 +4178,20 @@ function buildMap() {   // p12: a field of levels. Numbered rounded tiles in a g
     box.appendChild(tg);
   }
   for (var i = 0; i < N; i++) {
-    var ch = RG.LEVELS[i].chapter || 0;
-    if (ch !== lastCh) {
-      lastCh = ch; sec = document.createElement('div'); sec.className = 'gchap';
-      var C = RG.CHAPTERS[ch] || { name: '' }, hd = document.createElement('div'); hd.className = 'ghead chapban';
-      hd.innerHTML = '<b>CHAPTER ' + (ch + 1) + '</b><span>' + String(C.name).toUpperCase() + '</span><i></i>'; sec.appendChild(hd);
-      row = document.createElement('div'); row.className = 'grow'; sec.appendChild(row); host.appendChild(sec);
-    }
     var st = save.done[i] ? 'done' : !unlockedLv(i) ? 'locked' : i === cur0 ? 'cur' : 'open';
+    var tr = tierOf(i), TI = tr ? RG.TIERS[tr] : null;
     var cell = document.createElement('div'); cell.className = 'gcell';
-    var b = document.createElement('button'); b.className = 'node ' + st; b.id = 'node' + (i + 1); b.dataset.lv = i;
-    b.setAttribute('aria-label', 'Level ' + (i + 1) + (st === 'locked' ? ' (locked)' : st === 'done' ? ' (solved)' : ''));
+    var b = document.createElement('button'); b.className = 'node ' + st + (tr ? ' tier-' + tr : ''); b.id = 'node' + (i + 1); b.dataset.lv = i; if (tr) b.dataset.tier = tr;
+    b.setAttribute('aria-label', 'Level ' + (i + 1) + (TI ? ' (' + TI.label + ')' : '') + (st === 'locked' ? ' (locked)' : st === 'done' ? ' (solved)' : ''));
     b.innerHTML = '<span class="nn">' + (i + 1) + '</span>' + (st === 'locked' ? '<span class="lk">' + LOCK_SVG + '</span>' : st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '') + (st === 'cur' ? '<span class="ph">PLAY</span>' : '');
     b.onclick = (function (i, st) { return function () {
       audio();
       if (st === 'locked' && !(lockTapAt[i] && performance.now() - lockTapAt[i] < 3000)) { lockTapAt[i] = performance.now(); SFX.bad(); mapToast('Locked: solve Level ' + i + ' first. (Test build: tap again to open it.)'); return; }
       SFX.pick(); loadLevel(i);
     }; })(i, st);
+    if (tr === 'genius') { var mg = document.createElement('span'); mg.className = 'mgbadge'; mg.innerHTML = GENIUS_SVG; b.appendChild(mg); }
     cell.appendChild(b); row.appendChild(cell);
+    if (TI) { var tb = document.createElement('div'); tb.className = 'tierpill tier-' + tr; tb.textContent = TI.label.toUpperCase(); var bx = document.createElement('div'); bx.className = 'gtools'; bx.appendChild(tb); cell.appendChild(bx); }
     introTools(i).forEach(function (k) { tag(cell, k, st === 'locked'); });
   }
   var soon = document.createElement('div'); soon.className = 'gsoon'; soon.innerHTML = LOCK_SVG + '<span>More levels coming soon</span>';
@@ -4595,7 +4371,7 @@ function drawNewPart(c, k, x, y, rot) {
   if (k === 'spring') { drawArt(c, 'spring', x, y, { ang: RG.SPRING_ANG[rot % 8] }); return true; }
   if (k === 'square') { drawSquare(c, x, y); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAGA(rot) }); return true; }
-  if (k === 'seesaw') { drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, {}); return true; }
+  if (k === 'seesaw') { var thN = RG.seeTh(rot); drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, { ang: thN }); drawSeeCleats(c, x, y + 2, thN); return true; }
   if (k === 'pulley') { drawPulleyAt(c, x, y + 2, 0); return true; }
   if (k === 'dominoes') { drawArt(c, 'domino', x, y - 6 - 14, {}); return true; }
   if (k === 'candle') { drawArt(c, 'candle', x, y, {}); return true; }
@@ -4797,8 +4573,22 @@ function render() {
   if (!level) return;
   var s0 = mode === 'run' && sim ? sim : preview, shifted = [];
   render0();
-  if (s0) { var dp = window.devicePixelRatio || 1; ctx.setTransform(scale * dp, 0, 0, scale * dp, ox * dp, -RG.TOP * scale * dp); drawNails(ctx, s0); }
+  if (s0) { var dp = window.devicePixelRatio || 1; ctx.setTransform(scale * dp, 0, 0, scale * dp, ox * dp, -RG.TOP * scale * dp); drawNails(ctx, s0); if (mode === 'build') drawBadPieces(ctx); }
 }
+function drawBadPieces(c) {   // p13: a piece in a blocked spot is tinted red (pulses after a refused Play)
+  var any = false, age = (nowT - badPulse), pulse = age >= 0 && age < 1.2 ? 0.5 + 0.5 * Math.sin(age * 15) : 0;
+  placed.forEach(function (p, i) {
+    if (!p.bad || (drag && drag.moved)) return; any = true;
+    var sh = RG.shapesOf({ part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy });
+    c.save(); c.lineCap = 'round';
+    sh.forEach(function (cp) { c.strokeStyle = 'rgba(235,40,30,' + (0.40 + 0.3 * pulse).toFixed(3) + ')'; c.lineWidth = cp.r * 2 + 4 + 6 * pulse; c.beginPath(); c.moveTo(cp.ax, cp.ay); c.lineTo(cp.bx + 0.01, cp.by); c.stroke(); });
+    sh.forEach(function (cp) { c.strokeStyle = 'rgba(255,90,70,0.95)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(cp.ax, cp.ay); c.lineTo(cp.bx + 0.01, cp.by); c.stroke(); });
+    c.restore();
+  });
+  return any;
+}
+window.__badPieces = function () { return placed.map(function (p, i) { return p.bad ? i : -1; }).filter(function (i) { return i >= 0; }); };
+window.__sel = function () { return sel; };
 function render0() {
   if (!level) return;
   var s = mode === 'run' && sim ? sim : preview; if (!s) return;
@@ -5000,9 +4790,21 @@ function tilt(c, o, fn) {
   if (w && w.lx != null) { w.x = o.px + w.lx; w.y = o.py + w.ly; }
   try { fn(o); } finally { keys.forEach(function (k) { o[k] = sv[k]; }); if (wv) { w.x = wv[0]; w.y = wv[1]; } c.restore(); }
 }
+/* p13: the seesaw's small wooden end cleats (they match the physics: inset SEE.CLX from each end, SEE.CLT px above the board surface) */
+function drawSeeCleats(c, x, y, th) {
+  var S = RG.SEE; c.save(); c.translate(x, y); c.rotate(th || 0);
+  [-1, 1].forEach(function (sg) {
+    var ex = sg * (S.L - S.CLX), w = S.CLW * 2 + 1.2, h = S.CLT + 1.4, x0 = ex - w / 2, y0 = -4.2 - h;
+    var g = c.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, '#d9a663'); g.addColorStop(1, '#94612c');
+    c.fillStyle = g; c.beginPath(); c.moveTo(x0, -4); c.lineTo(x0, y0 + 1); c.quadraticCurveTo(x0, y0, x0 + 1, y0); c.lineTo(x0 + w - 1, y0); c.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + 1); c.lineTo(x0 + w, -4); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(70,40,12,0.85)'; c.lineWidth = 0.7; c.stroke();
+    c.fillStyle = 'rgba(255,236,200,0.55)'; c.fillRect(x0 + 0.5, y0 + 0.5, w - 1, 0.7);
+  });
+  c.restore();
+}
 function drawNewParts(c, s) {
   s.dominoes.forEach(function (d) { if (d.alive) drawArt(c, 'domino', d.x, d.y, { ang: d.th }); });
-  s.seesaws.forEach(function (q) { drawArt(c, 'seesawBase', q.x, q.y, {}); drawArt(c, 'seesawBoard', q.x, q.y, { ang: q.th }); });
+  s.seesaws.forEach(function (q) { drawArt(c, 'seesawBase', q.x, q.y, {}); drawArt(c, 'seesawBoard', q.x, q.y, { ang: q.th }); drawSeeCleats(c, q.x, q.y, q.th); });
   s.pulleys.forEach(function (p) { drawPulleyAt(c, p.x, p.y, p.off); });
   s.springs.forEach(function (sp0) { tilt(c, sp0, function (sp) {
     var w = sp.wedge; if (!w || true) return;
@@ -5266,7 +5068,7 @@ function devShot() {
   devExtras(q);
   return true;
 }
-window.__p10 = { particles: function () { return particles; }, spinAt: function (x, y) { return spinAt(x, y); }, spin: function () { return SPIN; }, placed: function () { return placed; }, shreds: function (x, y) { balloonShreds({ x: x, y: y }); }, embers: function (x, y) { emberBurst({ x: x, y: y }); }, preview: function () { return preview; }, beltFrom: function () { return beltFrom; } };   // proto10 test hooks
+window.__p10 = { particles: function () { return particles; }, spinAt: function (x, y) { return spinAt(x, y); }, spin: function () { return SPIN; }, placed: function () { return placed; }, shreds: function (x, y) { balloonShreds({ x: x, y: y }); }, embers: function (x, y) { emberBurst({ x: x, y: y }); }, preview: function () { return preview; }, refresh: function () { refresh(); }, beltFrom: function () { return beltFrom; } };   // proto10 test hooks
 window.__sim = function () { return sim; }; window.__mode = function () { return mode; };   // test hook
 document.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
 setTheme('parchment');
