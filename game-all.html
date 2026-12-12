@@ -266,10 +266,48 @@ html:not(.skin-modern) .tooltag canvas{background:#8a5428}
 .adbox{margin-top:12px;height:140px;border-radius:14px;background:repeating-linear-gradient(45deg,#2b2d31 0 12px,#34373c 12px 24px);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;letter-spacing:2px}
 .adbox span{font-size:36px;margin-top:6px;letter-spacing:0}
 
+/* ---------- p12: field of levels grid, top objective strip, no ? button ---------- */
+header .btn.spacer{visibility:hidden;pointer-events:none}
+#objective{display:none}#app.inlevel #objective{display:flex}
+#objective{flex:none;justify-content:center;align-items:center;padding:5px 10px 6px;background:#222326;box-shadow:0 2px 6px rgba(0,0,0,.28);z-index:2}
+#objective span{display:block;max-width:100%;text-align:center;font-size:13.5px;line-height:1.25;font-weight:700;color:#2a2c30;background:#fbfaf7;border:1px solid #ddd7cc;border-radius:999px;padding:5px 14px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+#objective span::before{content:"Goal: ";color:#c07a12;font-weight:900;letter-spacing:.3px}
+#objective.free span::before{content:""}
+html:not(.skin-modern) #objective{background:linear-gradient(#4a2c14,#3b2210);border-bottom:2px solid var(--brassD)}
+html:not(.skin-modern) #objective span{color:var(--ink);background:linear-gradient(#f9efd6,#e8d5a8);border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brassD),0 2px 4px rgba(0,0,0,.4);font-family:Georgia,serif}
+#map.grid{display:flex;flex-direction:column;gap:4px;padding:14px 12px 26px;width:100%!important;height:auto!important;max-width:480px}
+.gchap{margin:0 0 12px}
+.ghead{position:static;left:auto;transform:none;background:none;border:0;box-shadow:none;padding:0;display:flex;align-items:baseline;gap:8px;margin:6px 4px 10px;font-size:12px;font-weight:900;letter-spacing:1.2px;color:#3a3c42}
+.ghead b{color:#fff;background:#2b2d31;border-radius:999px;padding:4px 9px;font-size:11px;letter-spacing:1px}
+.ghead i{flex:1;height:2px;background:rgba(60,66,76,.14);border-radius:1px;align-self:center}
+.grow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.gcell{display:flex;flex-direction:column;align-items:center;min-width:0}
+#map.grid .node{position:relative;left:auto;top:auto;margin:0;width:100%;height:auto;aspect-ratio:1/1;max-width:66px;border-radius:16px;font-size:24px}
+#map.grid .node.cur{width:100%;height:auto;margin:0;font-size:27px;box-shadow:0 0 0 4px #2b2d31,0 5px 0 #1a1b1e,0 0 0 8px rgba(243,185,60,.45),0 8px 14px rgba(0,0,0,.28);animation:none}
+#map.grid .node.open{background:radial-gradient(circle at 35% 30%,#fff,#e3e6ea 60%,#c5cad1)}
+#map.grid .node .ph{top:auto;bottom:-9px;margin:0;font-size:9px;letter-spacing:.8px;padding:2px 7px;border-radius:7px;background:#d0901c;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+#map.grid .node .lk,#map.grid .node .dk{right:-5px;bottom:-5px;width:22px;height:22px}
+.gtools{display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:9px;width:100%}
+#map.grid .tooltag{position:static;transform:none;flex-direction:column;gap:2px;padding:3px 3px 4px;border-radius:10px;font-size:9.5px;text-align:center;max-width:100%;white-space:normal;line-height:1.1}
+#map.grid .tooltag canvas{width:30px;height:30px;border-radius:7px}
+#map.grid .tooltag .tn{align-items:center}
+#map.grid .tooltag .tn small{font-size:7.5px}
+.gsoon{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 0;padding:12px;border-radius:16px;border:2px dashed rgba(70,76,86,.3);color:#5c616a;font-size:13px;font-weight:800;letter-spacing:.4px}
+.gsoon svg{width:18px;height:18px;fill:currentColor}
+html:not(.skin-modern) .ghead{color:#f6e7c4;font-family:Georgia,serif;background:#5a3a18;border:2px solid #c99a45;border-radius:999px;padding:3px 6px 3px 3px;box-shadow:0 2px 6px rgba(60,35,10,.25)}
+html:not(.skin-modern) .ghead b{border:0;background:rgba(0,0,0,.22)}
+html:not(.skin-modern) .ghead i{background:rgba(246,231,196,.35)}
+html:not(.skin-modern) .ghead b{background:#5a3a18;color:#f6e7c4;border:2px solid #c99a45;padding:2px 8px}
+html:not(.skin-modern) .ghead i{background:rgba(90,58,24,.28)}
+html:not(.skin-modern) #map.grid .node{border-radius:14px}
+html:not(.skin-modern) #map.grid .node.cur{box-shadow:0 0 0 3px #5a3a18,0 5px 0 #3b2412,0 0 0 7px rgba(200,140,40,.5),0 8px 12px rgba(60,35,10,.3)}
+html:not(.skin-modern) #map.grid .node .ph{background:#8a5a1c}
+html:not(.skin-modern) .gsoon{border-color:rgba(90,58,24,.4);color:#6a4a22;font-family:Georgia,serif}
 </style></head>
 <body>
 <div id="app">
-  <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><button class="btn brass" id="help" aria-label="Help"><span class="iv">?</span><span class="im"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.6"/><circle cx="12" cy="16.9" r=".4"/></svg></span></button><button class="btn" id="bulb" aria-label="Hint"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.8a6.4 6.4 0 0 0-3.9 11.5c.8.6 1.3 1.5 1.3 2.5v.5h5.2v-.5c0-1 .5-1.9 1.3-2.5A6.4 6.4 0 0 0 12 2.8z"/><path d="M9.6 19.2h4.8M10.3 21.4h3.4"/><path class="fil" d="M10.2 14.3l.9-3.3.9 1.7.9-1.7.9 3.3"/></svg><span class="bn" id="bulbN">5</span></button></header>
+  <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><button class="btn" id="bulb" aria-label="Hint"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.8a6.4 6.4 0 0 0-3.9 11.5c.8.6 1.3 1.5 1.3 2.5v.5h5.2v-.5c0-1 .5-1.9 1.3-2.5A6.4 6.4 0 0 0 12 2.8z"/><path d="M9.6 19.2h4.8M10.3 21.4h3.4"/><path class="fil" d="M10.2 14.3l.9-3.3.9 1.7.9-1.7.9 3.3"/></svg><span class="bn" id="bulbN">5</span></button></header>
+  <div id="objective" aria-live="polite"><span id="objText"></span></div>
   <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div><div id="tipNote"></div></div></div>
   <div id="dock"><div id="tray"></div>
   <div id="controls"><button class="btn" id="clearAll" aria-label="Clear all"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg><span class="rl"> Clear all</span></button><button class="btn" id="reset" aria-label="Reset">↺<span class="rl"> Reset</span></button><button class="btn go" id="start" aria-label="Play">▶<span class="sl"> Play</span></button></div></div>
@@ -2294,7 +2332,7 @@ RG.CHAPTERS = [
 RG.LEVELS = [
 /* ---------- Chapter 1: Gravity & Momentum ---------- */
 { chapter: 0, newTools: ['plank'],
-  hint: 'Tilt a plank to roll the ball into the bucket.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1 },
   scenery: [
     { t: 'seg', a: [0, 110], b: [64, 122] },
@@ -2304,7 +2342,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'plank', c: 1.75, r: 4.5, rot: 2 }] },
 { chapter: 0,
-  hint: 'Join two planks end to end to make one long ramp.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { plank: 2 },
   scenery: [
     { t: 'seg', a: [0, 110], b: [64, 122] },
@@ -2314,7 +2352,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'plank', c: 0.5, r: 3, rot: 1, id: 'p1' }, { part: 'plank', c: 2.5325, r: 3.8419, rot: 1, id: 'p2' }] },
 { chapter: 0, newTools: ['dominoes'],
-  hint: 'The ball runs out of speed. Let dominoes carry the push to the red ball.',
+  hint: 'Knock the red ball into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { dominoes: 4 },
   scenery: [
     { t: 'seg', a: [0, 244], b: [42, 251] },
@@ -2335,7 +2373,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'bowling', c: 2.5, r: 3 }, { part: 'plank', c: 2, r: 4.5, rot: 2 }] },
 { chapter: 0, newTools: ['bouncy'],
-  hint: 'Bounce the rubber ball up onto the tower and into the bucket.',
+  hint: 'Bounce the rubber ball into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1 },
   scenery: [
     { t: 'seg', a: [0, 70], b: [56, 80] },
@@ -2347,7 +2385,7 @@ RG.LEVELS = [
 ,
 /* ---------- Chapter 2: Curves & Bounce ---------- */
 { chapter: 1, newTools: ['curve'],
-  hint: 'Turn the falling ball into a roll with a curved plank.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { curve: 1 },
   scenery: [
     { t: 'seg', a: [0, 120], b: [44, 128] },
@@ -2358,7 +2396,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'curve', c: 1.75, r: 4.75, rot: 0 }] },
 { chapter: 1, newTools: ['spring'],
-  hint: 'Lean a spring on the little step to launch the ball.',
+  hint: 'Launch the rubber ball into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { spring: 1 },
   scenery: [
     { t: 'seg', a: [0, 262], b: [64, 274] },
@@ -2369,7 +2407,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'spring', c: 2, r: 10, rot: 1, dy: -4.6274 }] },
 { chapter: 1, newTools: ['glass'],
-  hint: 'Only the heavy ball can smash the glass. Get it there!',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'bowling' }, tray: { plank: 1 },
   scenery: [
     { t: 'seg', a: [236, 92], b: [280, 84] },
@@ -2384,7 +2422,7 @@ RG.LEVELS = [
   solution: [{ part: 'plank', c: 4.5, r: 5, rot: 6 }] }
 ,
 { chapter: 1,
-  hint: 'Guide the ball down to the curve and under the roof.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { plank: 1, curve: 1 },
   scenery: [
     { t: 'seg', a: [236, 92], b: [280, 84] },
@@ -2396,7 +2434,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'plank', c: 4.5, r: 3, rot: 7 }, { part: 'curve', c: 1.5, r: 6, rot: 0 }] },
 { chapter: 1,
-  hint: 'Smash through the glass window with a fast heavy ball.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'bowling' }, tray: { curve: 1, plank: 1 },
   scenery: [
     { t: 'seg', a: [0, 120], b: [44, 128] },
@@ -2413,7 +2451,7 @@ RG.LEVELS = [
 ,
 /* ---------- Chapter 3: Air, Fire & Flight ---------- */
 { chapter: 2, newTools: ['fan', 'wire'],
-  hint: 'Wire the battery to a fan and blow the ball over the wall.',
+  hint: 'Get the ball over the wall into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { fan: 1, wire: 1 },
   scenery: [
     { t: 'seg', a: [62, 128], b: [150, 128] },
@@ -2428,7 +2466,7 @@ RG.LEVELS = [
   snap: [{ parts: ['fan'], cells: [[0.5, 2]] }],
   solution: [{ part: 'fan', c: 0.5, r: 2, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }] },
 { chapter: 2, newTools: ['scissors', 'balloon'],
-  hint: 'Snip the rope and let the balloon fly off the top of the screen.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { scissors: 1 },
   scenery: [
     { t: 'seg', a: [0, 180], b: [160, 250] },
@@ -2440,7 +2478,7 @@ RG.LEVELS = [
   snap: [{ parts: ['scissors'], cells: [[5, 6.7075]] }],
   solution: [{ part: 'scissors', c: 5, r: 6.7075, rot: 0 }] },
 { chapter: 2, newTools: ['candle'],
-  hint: 'Burn through the rope with a candle flame.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1 },
   scenery: [
     { t: 'block', x: 150, y: 330, w: 130, h: 12 },
@@ -2451,7 +2489,7 @@ RG.LEVELS = [
   solution: [{ part: 'candle', c: 4.5, r: 7, dy: 14 }] }
 ,
 { chapter: 2,
-  hint: 'Drop the bowling ball through the glass to free the balloon.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1 },
   scenery: [
     { t: 'rope', anchor: [160, 10], to: 'bb' },
@@ -2468,7 +2506,7 @@ RG.LEVELS = [
   solution: [{ part: 'candle', c: 3.5, r: 1, dy: 4.8672 }] }
 ,
 { chapter: 2,
-  hint: 'Blow out the candle, then snip the rope. Save the balloon!',
+  hint: 'Save the balloon: float it off the top.',
   goal: { kind: 'top', who: 'balloon' }, tray: { fan: 1, wire: 1, scissors: 1 },
   scenery: [
     { t: 'seg', a: [0, 180], b: [160, 250] },
@@ -2486,7 +2524,7 @@ RG.LEVELS = [
 ,
 /* ---------- Chapter 4: Power & Machines ---------- */
 { chapter: 3, newTools: ['motor', 'drivebelt'],
-  hint: 'Power a motor with the battery, then belt it to the conveyor.',
+  hint: 'Carry the ball into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { motor: 1, drivebelt: 1 },
   scenery: [
     { part: 'battery', c: 0.5, r: 10, dy: 7, id: 'bat' },
@@ -2497,7 +2535,7 @@ RG.LEVELS = [
   snap: [{ parts: ['motor'], cells: [[1.25, 10]] }],
   solution: [{ part: 'motor', c: 1.25, r: 10, id: 'm1', dy: 5 }, { part: 'drivebelt', from: 'm1', to: 'cv' }] },
 { chapter: 3, newTools: ['gear'],
-  hint: 'Chain gears up to the conveyor wheel, then belt the motor to the lowest gear.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'bowling' }, tray: { gear: 4, drivebelt: 1 },
   scenery: [
     { part: 'battery', c: 0, r: 9, dy: 1 },
@@ -2512,7 +2550,7 @@ RG.LEVELS = [
   snap: [{ parts: ['gear'], cells: [[1, 6.6], [1, 5.7], [1, 4.8], [1, 3.9]] }],
   solution: [{ part: 'gear', c: 1, r: 6.6, id: 'g1' }, { part: 'gear', c: 1, r: 5.7 }, { part: 'gear', c: 1, r: 4.8 }, { part: 'gear', c: 1, r: 3.9 }, { part: 'drivebelt', from: 'mot', to: 'g1' }] },
 { chapter: 3, newTools: ['conveyor'],
-  hint: 'Catch the ball on a conveyor and belt it to the motor.',
+  hint: 'Carry the bowling ball into the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { conveyor: 1, drivebelt: 1 },
   scenery: [
     { t: 'seg', a: [0, 120], b: [44, 128] },
@@ -2524,7 +2562,7 @@ RG.LEVELS = [
   ],
   solution: [{ part: 'conveyor', c: 2, r: 7, rot: 0, id: 'pc' }, { part: 'drivebelt', from: 'mot', to: 'pc' }] },
 { chapter: 3, newTools: ['magnet', 'steel'],
-  hint: 'The steel ball flies too far. Use a magnet to pull it into the bucket.',
+  hint: 'Drop the steel ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { magnet: 1 },
   scenery: [
     { t: 'seg', a: [0, 160], b: [110, 245] },
@@ -2536,7 +2574,7 @@ RG.LEVELS = [
   solution: [{ part: 'magnet', c: 5.5, r: 5.5, rot: 0 }] }
 ,
 { chapter: 3,
-  hint: 'Gear up to the conveyor, then catch the flying steel ball with a magnet.',
+  hint: 'Drop the steel ball in the basket.',
   goal: { kind: 'basket', who: 'ball' }, tray: { gear: 1, drivebelt: 1, magnet: 1 },
   scenery: [
     { part: 'battery', c: 6, r: 10, dy: 7, id: 'bat' },
@@ -2550,7 +2588,7 @@ RG.LEVELS = [
 ,
 /* ---------- Chapter 5: Master Contraptions ---------- */
 { chapter: 4,
-  hint: 'Power the conveyor, steer the ball to the scissors and free the balloon.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { motor: 1, drivebelt: 1, plank: 1, scissors: 1 },
   scenery: [
     { t: 'block', x: 0, y: 260, w: 70, h: 10 },
@@ -2565,7 +2603,7 @@ RG.LEVELS = [
   snap: [{ parts: ['scissors'], cells: [[5, 6.7075]] }, { parts: ['motor'], cells: [[0.75, 5.5413]] }],
   solution: [{ part: 'motor', c: 0.75, r: 5.5413, id: 'm1', dy: 5.348 }, { part: 'drivebelt', from: 'm1', to: 'cv' }, { part: 'scissors', c: 5, r: 6.7075, rot: 0 }, { part: 'plank', c: 3, r: 5, rot: 2 }] },
 { chapter: 4,
-  hint: 'Burn the rope, smash the glass and ring the bell in its cubby.',
+  hint: 'Ring the bell.',
   goal: { kind: 'ring_bell', n: 1 }, tray: { candle: 1, plank: 1 },
   scenery: [
     { t: 'rope', anchor: [160, 10], to: 'bb' },
@@ -2583,7 +2621,7 @@ RG.LEVELS = [
   solution: [{ part: 'candle', c: 3.5, r: 1, dy: 4.8672 }, { part: 'plank', c: 2.75, r: 8, rot: 2 }] }
 ,
 { chapter: 4,
-  hint: 'Burn the rope, then blow the balloon out from under the roof.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { candle: 1, fan: 1, wire: 1 },
   scenery: [
     { t: 'block', x: 0, y: 80, w: 160, h: 10 },
@@ -2597,7 +2635,7 @@ RG.LEVELS = [
   solution: [{ part: 'candle', c: 2, r: 7.35 }, { part: 'fan', c: 0, r: 2.325, rot: 0, id: 'f1' }, { part: 'wire', from: 'bat', to: 'f1' }] }
 ,
 { chapter: 4,
-  hint: 'Gear up the conveyor, smash the glass and steer the bowling ball into the bucket.',
+  hint: 'Drop the bowling ball in the basket.',
   goal: { kind: 'basket', who: 'bowling' }, tray: { gear: 1, drivebelt: 1, curve: 1 },
   scenery: [
     { part: 'battery', c: 6, r: 10, dy: 7, id: 'bat' },
@@ -2612,7 +2650,7 @@ RG.LEVELS = [
   solution: [{ part: 'gear', c: 4.6451, r: 6.3882, id: 'g1' }, { part: 'drivebelt', from: 'mot', to: 'g1' }, { part: 'curve', c: 0, r: 9, rot: 3 }] }
 ,
 { chapter: 4,
-  hint: 'Power the conveyor, smash the glass, snip the rope and send the balloon flying.',
+  hint: 'Float the balloon off the top of the screen.',
   goal: { kind: 'top', who: 'balloon' }, tray: { motor: 1, drivebelt: 1, scissors: 1 },
   scenery: [
     { t: 'block', x: 0, y: 260, w: 70, h: 10 },
@@ -3438,8 +3476,8 @@ function resize() {
   render();
 }
 window.addEventListener('resize', function () { resize(); layoutSelButtons(); });
-$('help').onclick = function () { $('hint').classList.toggle('show'); };   // instructions live behind a small ? button
 $('hint').onclick = function () { $('hint').classList.remove('show'); };
+function setObjective(txt, free) { $('objText').textContent = txt; $('objective').classList.toggle('free', !!free); }   // p12: always-visible 1-line objective strip under the top bar
 
 /* ---------- screens ---------- */
 function showSelect() {
@@ -3462,8 +3500,8 @@ function loadFree() {
   placed = loadPlaced(save.layouts.free).filter(function (p) { return p.part === 'rope' || level.tray[p.part]; });   // proto10: parts that left the tray (the Bell) are dropped, not the whole layout
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme('parchment');
-  $('select').classList.remove('show'); $('win').classList.remove('show');
-  $('title').textContent = 'Free Play'; $('hint').textContent = level.hint; $('hint').classList.remove('show');
+  $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
+  $('title').textContent = 'Free Play'; setObjective('Free Play \u2014 build anything!', true); $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
 }
 function loadLevel(i) {
@@ -3472,9 +3510,9 @@ function loadLevel(i) {
   placed = loadPlaced(save.layouts[i]);
   if (RG.validPlacement(level, placed)) placed = [];
   setTheme('parchment');
-  $('select').classList.remove('show'); $('win').classList.remove('show');
+  $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
   $('title').textContent = 'Level ' + (i + 1);   // proto9: plain level numbers, no level names
-  $('hint').textContent = level.hint; $('hint').classList.remove('show');
+  setObjective(level.hint, false); $('hint').textContent = level.hint; $('hint').classList.remove('show');
   refresh(); resize();
 }
 function refresh() {
@@ -4347,56 +4385,43 @@ var LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h.9
 var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var lockTapAt = {}, mapToastT = null;
 function mapToast(txt) { var el = $('mapToast'); el.textContent = txt; el.classList.add('show'); clearTimeout(mapToastT); mapToastT = setTimeout(function () { el.classList.remove('show'); }, 2600); }
-function buildMap() {
-  var sc = $('mapScroll'), host = $('map'); host.innerHTML = '';
+function buildMap() {   // p12: a field of levels. Numbered rounded tiles in a grid, one row per chapter under its header, top-down (Chapter 1 first). No path line.
+  var sc = $('mapScroll'), host = $('map'); host.innerHTML = ''; host.className = 'grid';
   var vintage = SKIN !== 'modern';
   sc.style.backgroundImage = vintage && TEXTURES.bg && TEXTURES.bg.parchment ? 'url(' + TEXTURES.bg.parchment + ')' : '';
-  var Wd = Math.min(sc.clientWidth || window.innerWidth || 390, 480), N = RG.LEVELS.length, STEP = 116, hs = [], bans = [], h = 92;
+  var N = RG.LEVELS.length, cur0 = curLv(), row = null, sec = null, lastCh = -1;
+  function tag(cell, k, locked) {
+    var tg = document.createElement('div'); tg.className = 'tooltag' + (locked ? ' lockd' : '');
+    var ic = document.createElement('canvas'); ic.width = ic.height = 96; iconDraw(ic, k); tg.appendChild(ic);
+    var tn = document.createElement('div'); tn.className = 'tn'; tn.innerHTML = '<small>' + (locked ? 'COMING UP' : 'NEW TOOL') + '</small>' + RG.PARTS[k].label; tg.appendChild(tn);
+    var box = cell.querySelector('.gtools'); if (!box) { box = document.createElement('div'); box.className = 'gtools'; cell.appendChild(box); }
+    box.appendChild(tg);
+  }
   for (var i = 0; i < N; i++) {
     var ch = RG.LEVELS[i].chapter || 0;
-    if (i === 0 || ch !== (RG.LEVELS[i - 1].chapter || 0)) { bans.push({ ch: ch, h: h }); h += 100; }   // room for the node's PLAY label above the banner
-    hs.push({ x: Wd / 2 + Math.sin(i * 1.15 + 0.95) * Wd * 0.25, h: h }); h += STEP;
-  }
-  var tease = { x: Wd / 2 + Math.sin(N * 1.15 + 0.95) * Wd * 0.25, h: h - 6 }, H = tease.h + 110;
-  host.style.height = H + 'px'; host.style.width = Wd + 'px';
-  var P = [[Wd / 2, H - 20]].concat(hs.map(function (q) { return [q.x, H - q.h]; }), [[tease.x, H - tease.h]]);
-  function seg(a, b, c, d) { return ' C' + (b[0] + (c[0] - a[0]) / 6).toFixed(1) + ',' + (b[1] + (c[1] - a[1]) / 6).toFixed(1) + ' ' + (c[0] - (d[0] - b[0]) / 6).toFixed(1) + ',' + (c[1] - (d[1] - b[1]) / 6).toFixed(1) + ' ' + c[0].toFixed(1) + ',' + c[1].toFixed(1); }
-  function pathTo(n) { var s = 'M' + P[0][0].toFixed(1) + ',' + P[0][1].toFixed(1); for (var k = 0; k < n; k++) s += seg(P[Math.max(0, k - 1)], P[k], P[k + 1], P[Math.min(P.length - 1, k + 2)]); return s; }
-  var cur0 = curLv(), full = pathTo(P.length - 1), done = pathTo(cur0 + 1);
-  var col = vintage ? { sh: 'rgba(60,35,10,.16)', base: '#5a3a18', rail: '#ead7a8', done: '#b07a2e', dash: '#5a3a18' } : { sh: 'rgba(0,0,0,.10)', base: '#2b2d31', rail: '#cfd3d8', done: '#f3b93c', dash: '#ffffff' };
-  host.insertAdjacentHTML('beforeend', '<svg class="mpath" width="' + Wd + '" height="' + H + '" viewBox="0 0 ' + Wd + ' ' + H + '">' +
-    '<path d="' + full + '" fill="none" stroke="' + col.sh + '" stroke-width="28" stroke-linecap="round" transform="translate(0 6)"/>' +
-    '<path d="' + full + '" fill="none" stroke="' + col.base + '" stroke-width="22" stroke-linecap="round"/>' +
-    '<path d="' + full + '" fill="none" stroke="' + col.rail + '" stroke-width="15" stroke-linecap="round"/>' +
-    '<path d="' + done + '" fill="none" stroke="' + col.done + '" stroke-width="15" stroke-linecap="round"/>' +
-    '<path d="' + full + '" fill="none" stroke="' + col.dash + '" stroke-width="2.4" stroke-dasharray="2 12" stroke-linecap="round" opacity=".85"/></svg>');
-  host.insertAdjacentHTML('beforeend', '<div class="mbench"><span>WORKBENCH</span></div>');
-  bans.forEach(function (bn) { var d = document.createElement('div'); d.className = 'chapban'; d.style.top = (H - bn.h) + 'px'; var C = RG.CHAPTERS[bn.ch] || { name: '' }; d.innerHTML = '<b>CHAPTER ' + (bn.ch + 1) + '</b>' + String(C.name).toUpperCase(); host.appendChild(d); });
-  function tag(x, y, k, locked, label) {
-    var side = x > Wd / 2 ? -1 : 1, tg = document.createElement('div'); tg.className = 'tooltag' + (locked ? ' lockd' : '');
-    var ic = document.createElement('canvas'); ic.width = ic.height = 96; iconDraw(ic, k); tg.appendChild(ic);
-    var tn = document.createElement('div'); tn.className = 'tn'; tn.innerHTML = '<small>' + label + '</small>' + RG.PARTS[k].label; tg.appendChild(tn);
-    tg.style.top = y + 'px'; if (side > 0) tg.style.left = (x + 44) + 'px'; else tg.style.right = (Wd - x + 44) + 'px';
-    host.appendChild(tg);
-  }
-  hs.forEach(function (q, i) {
-    var L = RG.LEVELS[i], st = save.done[i] ? 'done' : !unlockedLv(i) ? 'locked' : i === cur0 ? 'cur' : 'open', y = H - q.h;
-    var b = document.createElement('button'); b.className = 'node ' + st; b.style.left = q.x + 'px'; b.style.top = y + 'px'; b.id = 'node' + (i + 1);
+    if (ch !== lastCh) {
+      lastCh = ch; sec = document.createElement('div'); sec.className = 'gchap';
+      var C = RG.CHAPTERS[ch] || { name: '' }, hd = document.createElement('div'); hd.className = 'ghead chapban';
+      hd.innerHTML = '<b>CHAPTER ' + (ch + 1) + '</b><span>' + String(C.name).toUpperCase() + '</span><i></i>'; sec.appendChild(hd);
+      row = document.createElement('div'); row.className = 'grow'; sec.appendChild(row); host.appendChild(sec);
+    }
+    var st = save.done[i] ? 'done' : !unlockedLv(i) ? 'locked' : i === cur0 ? 'cur' : 'open';
+    var cell = document.createElement('div'); cell.className = 'gcell';
+    var b = document.createElement('button'); b.className = 'node ' + st; b.id = 'node' + (i + 1); b.dataset.lv = i;
     b.setAttribute('aria-label', 'Level ' + (i + 1) + (st === 'locked' ? ' (locked)' : st === 'done' ? ' (solved)' : ''));
     b.innerHTML = '<span class="nn">' + (i + 1) + '</span>' + (st === 'locked' ? '<span class="lk">' + LOCK_SVG + '</span>' : st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '') + (st === 'cur' ? '<span class="ph">PLAY</span>' : '');
-    b.onclick = function () {
+    b.onclick = (function (i, st) { return function () {
       audio();
       if (st === 'locked' && !(lockTapAt[i] && performance.now() - lockTapAt[i] < 3000)) { lockTapAt[i] = performance.now(); SFX.bad(); mapToast('Locked: solve Level ' + i + ' first. (Test build: tap again to open it.)'); return; }
       SFX.pick(); loadLevel(i);
-    };
-    host.appendChild(b);
-    introTools(i).forEach(function (k, j) { tag(q.x, y + j * 50, k, st === 'locked', st === 'locked' ? 'COMING UP' : 'NEW TOOL'); });
-  });
-  var te = document.createElement('div'); te.className = 'node tease'; te.style.left = tease.x + 'px'; te.style.top = (H - tease.h) + 'px'; te.innerHTML = '<span class="nn">' + LOCK_SVG + '</span>'; host.appendChild(te);
-  te.onclick = function () { audio(); SFX.bad(); mapToast('More levels coming soon.'); };
-  var tt = document.createElement('div'); tt.className = 'tooltag lockd teasetag'; tt.innerHTML = '<div class="tn"><small>COMING SOON</small>More levels</div>'; tt.style.top = (H - tease.h) + 'px';
-  if (tease.x > Wd / 2) tt.style.right = (Wd - tease.x + 44) + 'px'; else tt.style.left = (tease.x + 44) + 'px'; host.appendChild(tt);
-  var cy0 = H - hs[cur0].h;
+    }; })(i, st);
+    cell.appendChild(b); row.appendChild(cell);
+    introTools(i).forEach(function (k) { tag(cell, k, st === 'locked'); });
+  }
+  var soon = document.createElement('div'); soon.className = 'gsoon'; soon.innerHTML = LOCK_SVG + '<span>More levels coming soon</span>';
+  soon.onclick = function () { audio(); SFX.bad(); mapToast('More levels coming soon.'); };
+  host.appendChild(soon);
+  var cn = $('node' + (cur0 + 1)), cy0 = cn ? cn.getBoundingClientRect().top - host.getBoundingClientRect().top + cn.offsetHeight / 2 : 0;
   sc.scrollTop = Math.max(0, cy0 - sc.clientHeight * 0.6);
 }
 
