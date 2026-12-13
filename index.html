@@ -321,15 +321,60 @@ html:not(.skin-modern) #map.grid .node{border-radius:14px}
 html:not(.skin-modern) #map.grid .node.cur{box-shadow:0 0 0 3px #5a3a18,0 5px 0 #3b2412,0 0 0 7px rgba(200,140,40,.5),0 8px 12px rgba(60,35,10,.3)}
 html:not(.skin-modern) #map.grid .node .ph{background:#8a5a1c}
 html:not(.skin-modern) .gsoon{border-color:rgba(90,58,24,.4);color:#6a4a22;font-family:Georgia,serif}
+
+/* ===== landscape (Dec 13): slim top bar + wide board on the left + tool dock on the right ===== */
+#main{flex:1;min-height:0;display:flex;flex-direction:column}
+#goalInline{display:none}
+#rotTip{display:none;flex:none;text-align:center;font-size:12px;font-weight:700;padding:4px 10px;background:#f3b93c;color:#2a1a00}
+#app.inlevel.wantland #rotTip{display:block}
+@media (orientation:landscape){
+ #app.inlevel.wantland #rotTip{display:none}
+ header{padding:2px 8px;gap:8px;min-height:40px;flex:none}
+ header .btn,html.skin-modern header .btn{width:36px;height:36px;min-width:36px;min-height:36px;border-radius:9px}
+ html.skin-modern header .btn svg{width:23px;height:23px}
+ .plaque,html.skin-modern .plaque{flex:none;max-width:42%;font-size:15px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #app.inlevel #objective{display:none}
+ #app.inlevel #goalInline{display:flex;flex:1;min-width:0;justify-content:center}
+ #goalInline span{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;line-height:1.2;font-weight:700;color:#2a2c30;background:#fbfaf7;border:1px solid #ddd7cc;border-radius:999px;padding:5px 12px}
+ #goalInline span::before{content:"Goal: ";color:#c07a12;font-weight:900}
+ #goalInline.free span::before{content:""}
+ html:not(.skin-modern) #goalInline span{color:var(--ink);background:linear-gradient(#f9efd6,#e8d5a8);border:2px solid var(--brass);font-family:Georgia,serif}
+ #main{flex-direction:row}
+ #stage{align-items:center}
+ #dock,#dock.compact{flex:none;width:200px;display:flex;flex-direction:column;padding:6px 6px 6px 8px;min-height:0;
+  box-shadow:-2px 0 0 #3d2210,-4px 0 0 var(--brass),-6px 0 10px rgba(0,0,0,.45)}
+ html.skin-modern #dock{box-shadow:-1px 0 0 #3a3a3d,-6px 0 16px rgba(0,0,0,.18)}
+ #tray{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:7px 6px;align-content:start;overflow-y:auto;overflow-x:hidden;padding:5px 5px 4px 1px;scrollbar-width:thin}
+ #tray .chip,#dock.compact #tray .chip{max-width:none;flex:none;padding:4px 2px 4px}
+ #dock.compact .chip canvas{width:34px!important;height:34px!important}
+ #tray .chip.nav{display:none}
+ #controls,#dock.compact #controls{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 0 0}
+ #controls #start{grid-column:1 / 3;order:-1}
+ #controls .btn,#dock.compact #controls .btn{height:38px;font-size:14px;padding:0 4px}
+ #controls #start{font-size:16px}
+ #menu{top:calc(env(safe-area-inset-top) + 44px)}
+ #map.grid{max-width:620px}
+ .screen{padding-top:calc(env(safe-area-inset-top) + 8px)}
+ #hint{left:auto;right:auto;max-width:520px;margin:0 auto;left:50%;transform:translateX(-50%);width:90%}
+}
+/* picker: big Free Play (Landscape) card next to the Challenge Lab */
+.freecard{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 12px;padding:10px 14px;border-radius:16px;border:0;cursor:pointer;font:inherit;text-align:left;color:#fff;
+ background:linear-gradient(#58875f,#3f6a46);box-shadow:0 0 0 2px #6f9d76,0 4px 0 #2d4f33,0 7px 12px rgba(0,0,0,.25)}
+.freecard:active{transform:translateY(3px)}
+.freecard svg{flex:none;width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.freecard b{display:block;font-size:17px;font-weight:900}
+.freecard small{display:block;font-size:11.5px;opacity:.9;font-weight:600;margin-top:1px}
 </style></head>
 <body>
 <div id="app">
-  <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><button class="btn" id="bulb" aria-label="Hint"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.8a6.4 6.4 0 0 0-3.9 11.5c.8.6 1.3 1.5 1.3 2.5v.5h5.2v-.5c0-1 .5-1.9 1.3-2.5A6.4 6.4 0 0 0 12 2.8z"/><path d="M9.6 19.2h4.8M10.3 21.4h3.4"/><path class="fil" d="M10.2 14.3l.9-3.3.9 1.7.9-1.7.9 3.3"/></svg><span class="bn" id="bulbN">5</span></button></header>
+  <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><div id="goalInline"><span id="goalInlineText"></span></div><button class="btn" id="bulb" aria-label="Hint"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.8a6.4 6.4 0 0 0-3.9 11.5c.8.6 1.3 1.5 1.3 2.5v.5h5.2v-.5c0-1 .5-1.9 1.3-2.5A6.4 6.4 0 0 0 12 2.8z"/><path d="M9.6 19.2h4.8M10.3 21.4h3.4"/><path class="fil" d="M10.2 14.3l.9-3.3.9 1.7.9-1.7.9 3.3"/></svg><span class="bn" id="bulbN">5</span></button></header>
   <div id="objective" aria-live="polite"><span id="objText"></span></div>
+  <div id="rotTip">Tip: rotate your phone sideways for the best experience</div>
+  <div id="main">
   <div id="stage"><div id="hint"></div><div id="frame"><canvas id="board"></canvas><div id="lostNote"></div><div id="tipNote"></div></div></div>
   <div id="dock"><div id="tray"></div>
   <div id="controls"><button class="btn" id="clearAll" aria-label="Clear all"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 12.5h9l1-12.5M10.2 10.5v6M13.8 10.5v6"/></svg><span class="rl"> Clear all</span></button><button class="btn" id="reset" aria-label="Reset">↺<span class="rl"> Reset</span></button><button class="btn go" id="start" aria-label="Play">▶<span class="sl"> Play</span></button></div></div>
-</div>
+</div></div>
 <div class="screen" id="select">
   <div id="mapTop"><button class="mbtn" id="mapFree" aria-label="Free Play"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a3.6 3.6 0 0 0-4.6 4.6L4.3 16.7a1.6 1.6 0 0 0 2.3 2.3l5.8-5.8a3.6 3.6 0 0 0 4.6-4.6l-2.2 2.2-2.1-.4-.4-2.1z"/></svg>Free Play</button><div id="mapTitle">Chain Reaction</div><button class="mbtn icon" id="mapSettings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4.9a7.6 7.6 0 0 0-2.6-1.5L14 2.4h-4l-.4 2.5A7.6 7.6 0 0 0 7 6.4l-2.4-.9-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-.9a7.6 7.6 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 2.6-1.5l2.4.9 2-3.4z"/></svg></button></div>
   <div id="mapScroll"><div id="map"></div></div>
@@ -368,7 +413,19 @@ var TOP = -60;   // the visible board extends above the old top edge (empty sky)
    Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
 var SNAP = 0.25;   // proto8: quarter cells (10 px) so parts can go where you want them (dominoes close together, tight fits)
 var REST_D = 20;    // a part dropped within this many px above a surface sits on it (was tied to SNAP)
-var MINVH = 440;   // shortest view: the 11-row grid, no extra sky. Taller screens add sky at the top (RG.setVH).
+var MINVH = 440, MAXSKY = Infinity;   // landscape: MAXSKY caps the extra sky (RG.setBoard)
+/* landscape: the board size is per level. Legacy portrait levels L1-L25 keep their native 7 x 11 board (280 x 440); Free Play and the
+   Challenge Lab use the wide landscape board (lv.cols x lv.rows = 14 x 9 -> 560 x 360). Same 40 px cell, same part sizes and weights.
+   RG.build(level) calls setBoard itself, so every engine function sees the right W / H / FLOOR_TOP. */
+function setBoard(cols, rows) {
+  if (cols && typeof cols === 'object') { rows = cols.rows; cols = cols.cols; }
+  cols = cols || 7; rows = rows || 11;
+  if (cols === COLS && rows === ROWS) return false;
+  COLS = cols; ROWS = rows; W = COLS * CELL; H = ROWS * CELL; FLOOR_TOP = H - 2; MINVH = H;
+  var land = COLS > ROWS; MAXSKY = land ? 80 : Infinity; TOP = land ? 0 : -60;
+  if (root.RG) { var R = root.RG; R.COLS = COLS; R.ROWS = ROWS; R.W = W; R.H = H; R.FLOOR_TOP = FLOOR_TOP; R.MINVH = MINVH; R.MAXSKY = MAXSKY; R.TOP = TOP; R.VH = H - TOP; R.LAND = land; }
+  return true;
+}   // shortest view: the 11-row grid, no extra sky. Taller screens add sky at the top (RG.setVH).
 function snapV(v) { return Math.round(v / SNAP) * SNAP; }
 var SUBSTEPS = 4, DT = 1 / 60 / SUBSTEPS, G = 720;
 var CANDLE_BLOW = 1.3;   // p14: a fan needs a steady ~1.3-2.3 s of wind to blow a candle out, always longer than the 70-step (1.17 s) rope burn, so a lit candle in a fan's wind still burns its rope first
@@ -1099,13 +1156,14 @@ function build(level, placed) {
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
     springs: [], pulleys: [], magnets: [], dominoes: [], rigid: [], seesaws: [], candles: [], bells: [], kins: [],
     goal: level.goal, jam: false, level: level, placed: placed || [], dbelts: [], gearLinks: [] };
+  setBoard(level.cols, level.rows);
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
-  /* p15 (Rony's L22 "vanishing yellow ball"): the board has a solid frame on the left and right. Before, there were no side walls and a
+  /* landscape (Rony, Dec 13): the p15 side walls are gone again. A ball that leaves the left or right edge falls off the board and is
+     lost ('Ball lost!' when it was a goal ball), like a real table edge. The floor is solid, the top stays open for balloons.
+     (old p15 note: (Rony's L22 "vanishing yellow ball"): the board has a solid frame on the left and right. Before, there were no side walls and a
      ball that rolled past x = W was culled by loseOffBoard; on a portrait phone the board fills the screen width, so a ball knocked off
      a shelf next to the right edge (or bounced off a curve there) just vanished. Now it hits the frame and bounces back like a real
-     box edge. The top stays open (balloons still float out to win). Inner faces sit exactly at x = 0 and x = W. */
-  addSeg(s, -SIDE_HW, -4000, -SIDE_HW, H + SIDE_HW, { hw: SIDE_HW, e: 0.45, fric: 0.004, kind: 'side' });
-  addSeg(s, W + SIDE_HW, -4000, W + SIDE_HW, H + SIDE_HW, { hw: SIDE_HW, e: 0.45, fric: 0.004, kind: 'side' });
+     box edge. Removed Dec 13.) */
   var items = sceneryCopy(level).concat(placedCopy(placed, -1));
   settleBench(items, !!arguments[2]);
   s.settle = 0; s.settleDone = 0; s.fallers = [];   // no settle phase: unsupported bench parts fall in the same physics ticks as everything else
@@ -1625,7 +1683,6 @@ function placeProblem(level, placed, p, skip) {
       if (dW < GEAR.D - GEAR.TOL - 0.01) return 'gear teeth would grind into another gear';
       if (dW > GEAR.D + GEAR.TOL + 0.01 && dW < 2 * GEAR.TIP) return 'gear teeth would clash tip to tip'; }
   }
-  if (level.noZones) { var nzx = cx(p.c) + (p.dx || 0), nzy = cy(p.r) + (p.dy || 0); for (var nz = 0; nz < level.noZones.length; nz++) { var Z = level.noZones[nz]; if (nzx >= Z[0] && nzx <= Z[0] + Z[2] && nzy >= Z[1] && nzy <= Z[1] + Z[3]) return 'no-build zone'; } }   // p15: Challenge Lab: shaded rectangles [x, y, w, h] (px) where no part may be dropped
   if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
   return null;
 }
@@ -2126,6 +2183,19 @@ function validPlacement(level, placed) {
 
 /* Forgiving placement: a level may list snap zones, e.g. {parts:['wire'], cells:[[0,3],[0,4]]}.
    A part of that kind dropped on, or in a cell next to, a free zone cell snaps into the nearest free zone cell. */
+/* landscape (Dec 13): a candle dropped next to a hanging rope clicks under it (like curves click end to end), so a finger that lands a
+   few px off still puts the flame on the rope. Only plain vertical scenery ropes (anchor straight above the thing they hold). */
+function candleSnap(level, p) {
+  var x = cx(p.c), best = null, bd = 15;
+  (level.scenery || []).forEach(function (o) {
+    if (o.t !== 'rope' || !o.anchor) return;
+    var tg = null; (level.scenery || []).forEach(function (q) { if (q.id && q.id === o.to) tg = q; });
+    if (!tg || tg.part === 'balloon' || tg.c == null) return;   // a balloon's steel wire: no click (a candle can't burn it anyway)
+    var tx = cx(tg.c) + (tg.dx || 0); if (Math.abs(tx - o.anchor[0]) > 2) return;
+    var d = Math.abs(o.anchor[0] - x); if (d < bd) { bd = d; best = { c: (o.anchor[0] - CELL / 2) / CELL }; }
+  });
+  return best;
+}
 function snapCell(level, placed, p, skip) {
   var zones = level.snap || [], best = null, bd = 1e9;
   zones.forEach(function (z) {
@@ -2144,11 +2214,11 @@ function snapAll(level, placed) {
   return out;
 }
 
-var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal: { kind: 'free', who: 'any' }, tray: {}, scenery: [],
+var FREE = { name: 'Free Play', chapter: 0, free: true, cols: 14, rows: 9, teaches: 'spring', goal: { kind: 'free', who: 'any' }, tray: {}, scenery: [],
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
@@ -2433,7 +2503,7 @@ RG.LEVELS = [
 /* Level 6 */
 {newTools: ["curve"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {curve: 1,plank: 1},scenery: [{t: "seg",a: [280,100],b: [200,112]},{part: "bowling",c: 6.1,r: 1.5},{t: "block",x: 110,y: 300,w: 10,h: 140},{t: "basket",c: 0.5,r: 10,ball: "bowling"}],solution: [{part: "curve",c: 4,r: 4,rot: 9}]},
 /* Level 7 */
-{newTools: ["spring"],hint: "Bounce the rubber ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {spring: 1,plank: 1},scenery: [{t: "seg",a: [0,250],b: [60,260]},{part: "bouncy",c: 0,r: 5.373,dx: 2},{t: "block",x: 150,y: 350,w: 12,h: 90},{t: "basket",c: 5.5,r: 10,ball: "bouncy"}],solution: [{part: "spring",c: 4,r: 8.75,rot: 0}]},
+{newTools: ["spring"],hint: "Bounce the rubber ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {spring: 1,plank: 1},scenery: [{t: "seg",a: [0,250],b: [60,260]},{part: "bouncy",c: 0,r: 5.373,dx: 2},{t: "block",x: 150,y: 350,w: 12,h: 90},{t: "basket",c: 5.5,r: 10,ball: "bouncy"},{t: "block",x: 270,y: 360,w: 10,h: 80}],solution: [{part: "spring",c: 4,r: 8.75,rot: 0}]},
 /* Level 8 */
 {newTools: ["fan","battery","wire"],hint: "Float the balloon off the top of the screen.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,battery: 1,wire: 1,plank: 1},scenery: [{t: "block",x: 0,y: 110,w: 170,h: 10},{part: "balloon",c: 2,r: 3.2},{t: "block",x: 0,y: 190,w: 50,h: 10}],solution: [{part: "fan",c: 0,r: 3.25,rot: 0,id: "f1",dy: 3},{part: "battery",c: 1,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"}]},
 /* Level 9 */
@@ -2463,7 +2533,7 @@ RG.LEVELS = [
 /* Level 21 */
 {hint: "Carry the bowling ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {gear: 4,plank: 1},scenery: [{part: "battery",c: 0,r: 10,dy: 7},{t: "motor",c: 1,r: 10,dy: 5,id: "mot"},{part: "gear",c: 2.5,r: 7.5,id: "g0",fixed: true},{part: "drivebelt",from: "mot",to: "g0"},{part: "conveyor",c: 3,r: 4,rot: 0,id: "cv"},{part: "bowling",c: 3,r: 3.358},{t: "block",x: 268,y: 110,w: 12,h: 210},{t: "basket",c: 6,r: 10,ball: "bowling"}],solution: [{part: "gear",c: 2.2669,r: 6.6307},{part: "gear",c: 2.0341,r: 5.7613},{part: "gear",c: 2.2019,r: 4.8771}]},
 /* Level 22 */
-{tier: "insane",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,dominoes: 4,curve: 1,scissors: 1,plank: 1,fan: 1},scenery: [{t: "rope",anchor: [146,10],to: "bb"},{part: "bowling",c: 3.15,r: 2.5,id: "bb"},{t: "block",x: 64,y: 80,w: 76,h: 10},{t: "block",x: 152,y: 80,w: 60,h: 10},{t: "block",x: 152,y: 200,w: 98,h: 10},{t: "seg",a: [150,268],b: [80,292]},{t: "block",x: 72,y: 262,w: 8,h: 34},{part: "bouncy",c: 5.75,r: 4.158},{part: "balloon",c: 0.5,r: 7,id: "bl"},{t: "rope",anchor: [40,438],to: "bl"}],solution: [{part: "candle",c: 3.15,r: 1,dy: 4.8672},{part: "dominoes",c: 3.5,r: 4},{part: "dominoes",c: 4,r: 4},{part: "dominoes",c: 4.5,r: 4},{part: "dominoes",c: 5,r: 4},{part: "curve",c: 6,r: 6.5,rot: 9},{part: "scissors",c: 0.5,r: 9.8,rot: 4,dy: 14.3}]},
+{tier: "insane",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,dominoes: 4,curve: 1,scissors: 1,plank: 1,fan: 1},scenery: [{t: "rope",anchor: [146,10],to: "bb"},{part: "bowling",c: 3.15,r: 2.5,id: "bb"},{t: "block",x: 64,y: 80,w: 76,h: 10},{t: "block",x: 152,y: 80,w: 60,h: 10},{t: "block",x: 152,y: 200,w: 98,h: 10},{t: "seg",a: [150,268],b: [80,292]},{t: "block",x: 72,y: 262,w: 8,h: 34},{part: "bouncy",c: 5.75,r: 4.158},{part: "balloon",c: 0.5,r: 7,id: "bl"},{t: "rope",anchor: [40,438],to: "bl"},{t: "block",x: 280,y: 150,w: 10,h: 290},{t: "block",x: 0,y: 300,w: 10,h: 140}],solution: [{part: "candle",c: 3.15,r: 1,dy: 4.8672},{part: "dominoes",c: 3.5,r: 4},{part: "dominoes",c: 4,r: 4},{part: "dominoes",c: 4.5,r: 4},{part: "dominoes",c: 5,r: 4},{part: "curve",c: 6,r: 6.5,rot: 9},{part: "scissors",c: 0.5,r: 9.8,rot: 4,dy: 14.3}]},
 /* Level 23 */
 {hint: "Smash the glass: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {motor: 1,wire: 1,drivebelt: 1,plank: 1,gear: 1,curve: 1},scenery: [{t: "block",x: 0,y: 250,w: 90,h: 10},{part: "battery",c: 0.25,r: 5.5,id: "bat"},{part: "conveyor",c: 1.5,r: 2.5,rot: 0,id: "cv"},{part: "bowling",c: 1.5,r: 1.858},{t: "block",x: 164,y: 300,w: 10,h: 120},{t: "block",x: 256,y: 300,w: 10,h: 120},{t: "seg",a: [174,304],b: [256,304],glass: true},{t: "block",x: 164,y: 420,w: 102,h: 10},{part: "balloon",c: 4.875,r: 8}],solution: [{part: "motor",c: 1.25,r: 5.5,id: "m1",dy: -3},{part: "wire",from: "bat",to: "m1"},{part: "drivebelt",from: "m1",to: "cv"},{part: "plank",c: 3.25,r: 3.75,rot: 4}]},
 /* Level 24 */
@@ -2473,13 +2543,13 @@ RG.LEVELS = [
 ];
 RG.LAB = [
 /* Challenge P1 */
-{lab: "P1",name: "P1 Launch Pad",tier: "hard",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,curve: 1,spring: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 170},{t: "basket",c: 5.9,r: 10,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0}],randomFree: ["curve","spring"],shortcuts: [{name: "candle only (ball drops straight down)",sol: [{part: "candle",c: 1.75,r: 1}]},{name: "candle + flat spring on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 10,rot: 0}]},{name: "candle + curve only",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0}]},{name: "candle + curve flipped (wall bounce)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1.5,r: 7,rot: 10}]}]},
+{lab: "P1",name: "P1 Launch Pad",tier: "hard",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,curve: 1,spring: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{t: "basket",c: 7.5,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0}],shortcuts: [{name: "candle only (ball drops straight down)",sol: [{part: "candle",c: 1.75,r: 1}]},{name: "candle + flat spring on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0}]},{name: "candle + curve only",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0}]},{name: "candle + spring tilted right on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 1}]}],cols: 14,rows: 9},
 /* Challenge P2 */
-{lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,bouncy: 1,bowling: 1},scenery: [{t: "block",x: 200,y: 130,w: 10,h: 310},{t: "basket",c: 5.9,r: 10,ball: "bouncy"}],noZones: [[0,0,280,120],[190,120,90,320]],solution: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: -0.15,r: 8.4},{part: "bowling",c: 1.4,r: 3.5}],randomFree: ["seesaw","bouncy","bowling"],shortcuts: [{name: "rubber ball dropped on the bowling ball (no seesaw)",sol: [{part: "bowling",c: 3,r: 9.5},{part: "bouncy",c: 3.2,r: 3}]},{name: "rubber ball dropped on the seesaw (no bowling ball)",sol: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: 1.4,r: 3.5}]},{name: "bowling ball dropped from low (r7)",sol: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: -0.15,r: 8.4},{part: "bowling",c: 1.4,r: 7}]},{name: "rubber ball dropped straight into the right side",sol: [{part: "bouncy",c: 4.4,r: 3}]}]},
+{lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,candle: 2},scenery: [{t: "block",x: 0,y: 50,w: 84,h: 10},{t: "block",x: 96,y: 50,w: 14,h: 10},{t: "block",x: 130,y: 50,w: 14,h: 10},{t: "block",x: 156,y: 50,w: 20,h: 10},{t: "rope",anchor: [90,4],to: "rb"},{part: "bouncy",c: 1.75,r: 7.4415,id: "rb"},{t: "rope",anchor: [150,4],to: "bb"},{part: "bowling",c: 3.25,r: 4,id: "bb"},{t: "block",x: 225,y: 200,w: 10,h: 160},{t: "basket",c: 8.25,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 0.25,dy: 4.8672},{part: "candle",c: 3.25,r: 0.25,dy: 4.8672},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}],shortcuts: [{name: "both candles, no seesaw",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25}]},{name: "seesaw + only the bowling ball candle",sol: [{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw + only the rubber ball candle",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw laid flat",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.75,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P3 */
-{lab: "P3",name: "P3 Steel Wire",tier: "insane",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 44,h: 10},{t: "rope",anchor: [90,10],to: "bb"},{part: "bowling",c: 1.75,r: 3,id: "bb"},{part: "balloon",c: 5.5,r: 5.5,id: "bl"},{t: "rope",anchor: [240,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1.5,r: 8.5,rot: 0},{part: "scissors",c: 5.5,r: 9.8,rot: 0,dy: 14.3}],randomFree: ["curve","scissors"],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 5.5,r: 9.6}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 5.5,r: 7}]},{name: "candle + scissors, no curve",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 5.5,r: 9.8,rot: 0}]}]},
+{lab: "P3",name: "P3 Steel Wire",tier: "insane",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,plank: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 50,w: 84,h: 10},{t: "block",x: 96,y: 50,w: 44,h: 10},{t: "rope",anchor: [90,4],to: "bb"},{part: "bowling",c: 1.75,r: 2,id: "bb"},{t: "block",x: 0,y: 240,w: 290,h: 10},{t: "block",x: 440,y: 300,w: 120,h: 60},{part: "balloon",c: 11.5,r: 3,id: "bl"},{t: "rope",anchor: [480,300],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 0.25,dy: 4.8672},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 11.5,r: 6}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 11.5,r: 4.5}]},{name: "candle + curve + scissors, no bridge",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]},{name: "candle + plank + scissors, no curve",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P4 */
-{lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 170},{part: "balloon",c: 5.875,r: 5,id: "bl"},{t: "rope",anchor: [255,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}],randomFree: ["curve","spring","scissors"],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 5.875,r: 9.6}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 5.875,r: 8,rot: 2}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 9,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}]}]}
+{lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9}
 ];
 RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
@@ -3278,6 +3348,8 @@ window.__sfx = { master: function () { return MASTER; }, amb: function () { retu
 var hitCool = 0;
 
 /* ---------- layout ---------- */
+var lastLand = null;
+function isLand() { return window.innerWidth > window.innerHeight; }
 function resize() {
   // Fill the width. If the play area is shorter than the board would be, scale to the height instead (nothing is cropped);
   // the board sits at the bottom of the stage, so any leftover band is only at the top.
@@ -3286,9 +3358,13 @@ function resize() {
   var w = st.clientWidth, h = st.clientHeight;
   // Always full width: the world is 280 wide and as tall as the play area needs (min 500; levels are bottom-anchored, so the extra sky is added at the top).
   // Only if the area is shorter than 280x500 (very short or wide screens) do we scale to the height and allow side strips.
+  if (level) RG.setBoard(level);   // landscape: per-level board size (14 x 9 for Free Play / Challenge Lab, 7 x 11 for L1-L25)
+  var landNow = isLand(); if (landNow !== lastLand) { lastLand = landNow; if (level && mode !== 'select') buildTray(); }
+  $('app').classList.toggle('wantland', !!(level && RG.LAND && window.innerWidth < 700));   // portrait phone on a landscape board: slim 'rotate your phone' tip
+  w = st.clientWidth; h = st.clientHeight;
   var wantVH = Math.ceil(h / w * RG.W);   // world height that fills the width
   RG.setVH(wantVH);
-  scale = wantVH >= RG.MINVH ? w / RG.W : h / RG.VH;   // width-fit (any overhang under 1 world unit is clipped at the very top) or, on short screens, height-fit
+  scale = (wantVH >= RG.MINVH && RG.VH >= wantVH) ? w / RG.W : Math.min(w / RG.W, h / RG.VH);   // landscape boards cap the sky (RG.MAXSKY), then fit both ways   // width-fit (any overhang under 1 world unit is clipped at the very top) or, on short screens, height-fit
   if (preview && level && mode !== 'run') preview = RG.build(level, placed, true);   // TOP changed: rebuild the preview with the new bounds
   ox = Math.max(0, (w - RG.W * scale) / 2);   // on short screens the paper continues to both screen edges instead of showing wood strips
   var cw = RG.W * scale + 2 * ox;
@@ -3301,7 +3377,7 @@ function resize() {
 }
 window.addEventListener('resize', function () { resize(); layoutSelButtons(); });
 $('hint').onclick = function () { $('hint').classList.remove('show'); };
-function setObjective(txt, free) { $('objText').textContent = txt; $('objective').classList.toggle('free', !!free); }   // p12: always-visible 1-line objective strip under the top bar
+function setObjective(txt, free) { $('objText').textContent = txt; $('objective').classList.toggle('free', !!free); $('goalInlineText').textContent = txt; $('goalInline').classList.toggle('free', !!free); }   // p12: always-visible 1-line objective strip under the top bar
 
 /* ---------- screens ---------- */
 function showSelect() {
@@ -3320,7 +3396,7 @@ function newId() { var id; do { id = 'u' + (uidN++); } while (placed.some(functi
 function refOk(ref) { return level.scenery.some(function (o, i) { return (o.id || ('s' + i)) === ref; }) || placed.some(function (p) { return p.id === ref; }); }
 function loadFree() {
   countFail(); hintFx = null; clearNotices();
-  cur = 'free'; level = RG.FREE; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false; trayPage = 0;
+  cur = 'free'; level = RG.FREE; RG.setBoard(level); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false; trayPage = 0;
   placed = loadPlaced(save.layouts.free).filter(function (p) { return p.part === 'rope' || level.tray[p.part]; });   // proto10: parts that left the tray (the Bell) are dropped, not the whole layout; p13: blocked pieces stay (red)
   setTheme('parchment');
   $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
@@ -3340,7 +3416,7 @@ function lvTitle(i) { return isLab(i) ? 'Challenge ' + (LV(i).lab || ('P' + (i -
 function hasNextLv(i) { return isLab(i) ? i - LAB0 + 1 < (RG.LAB || []).length : i + 1 < RG.LEVELS.length; }
 function loadLevel(i) {
   countFail(); hintFx = null; clearNotices();
-  cur = i; level = LV(i); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
+  cur = i; level = LV(i); RG.setBoard(level); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
   placed = trimPlaced(loadPlaced(save.layouts[i]));   // p13: a saved piece in a blocked spot stays (red) instead of wiping the whole layout
   setTheme('parchment');
   $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
@@ -3379,7 +3455,8 @@ function buildTray() {
     var d = document.createElement('div'); d.className = 'chip nav'; d.innerHTML = '<div class="arrow">' + txt + '</div><div class="pg">' + (trayPage + 1) + '/' + NP + '</div>';
     d.addEventListener('pointerdown', function (e) { e.preventDefault(); trayPage = (trayPage + dir + NP) % NP; SFX.pick(); buildTray(); }); return d;
   };
-  if (level.free) { keys = RG.FREE_ORDER.slice(trayPage * 5, trayPage * 5 + 5); tr.appendChild(nav(-1, '◀')); }
+  var landT = isLand();   // landscape: the right-hand dock shows every tool in a scrollable 2-column grid (no pages)
+  if (level.free) { keys = landT ? RG.FREE_ORDER.slice() : RG.FREE_ORDER.slice(trayPage * 5, trayPage * 5 + 5); if (!landT) tr.appendChild(nav(-1, '◀')); }
   keys.forEach(function (k) {
     var d = document.createElement('div'); d.className = 'chip' + (c[k] <= 0 || mode !== 'build' ? ' empty' : '') + (tool && tool.part === k && mode === 'build' ? ' toolsel' : '');
     var ic = document.createElement('canvas'); ic.width = ic.height = 112; ic.style.width = ic.style.height = '46px'; iconDraw(ic, k);
@@ -3393,7 +3470,7 @@ function buildTray() {
     });
     tr.appendChild(d);
   });
-  if (level.free) tr.appendChild(nav(1, '▶'));
+  if (level.free && !landT) tr.appendChild(nav(1, '▶'));
 }
 function updateButtons() {   // proto8: Play / Stop pauses the run where it is; Reset goes back to your layout; Clear all empties the board
   var running = mode === 'run' && !paused;
@@ -3475,6 +3552,7 @@ function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone
     var ms = RG.magnetSnap(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1);
     if (ms.snap) return { c: ms.c, r: ms.r, dy: 0, air: false, ac: ms.c, ar: ms.r, snap: ms.snap, mesh: ms.mesh };
   }
+  if (part === 'candle') { var csn = RG.candleSnap(level, { c: c, r: r }); if (csn) c = csn.c; }   // landscape: a candle clicks under a nearby hanging rope
   var sn = RG.snapCell(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1), out = { c: sn.c, r: sn.r, dy: 0, air: false };
   if (RG.isBench(part)) {
     var bs = RG.benchSnap(level, placed, { part: part, c: sn.c, r: sn.r, rot: rot || 0 }, -1, false); out = { c: bs.c, r: bs.r, dy: bs.dy, air: !!bs.air };
@@ -3837,6 +3915,11 @@ board.addEventListener('pointerdown', function (e) {
   startDrag(e, { part: placed[i].part, rot: placed[i].rot, from: i, id: placed[i].id });
 });
 window.addEventListener('pointermove', function (e) {
+  if (trayPress && !trayPress.dragging && !trayPress.scroll && isLand()) {   // landscape dock: a vertical swipe scrolls the tool grid, a sideways drag pulls the part onto the board
+    var tdx = e.clientX - trayPress.sx, tdy = e.clientY - trayPress.sy, trE = $('tray');
+    if (Math.abs(tdy) > 8 && Math.abs(tdy) > 1.3 * Math.abs(tdx) && trE.scrollHeight > trE.clientHeight + 2) { trayPress.scroll = true; trayPress.st0 = trE.scrollTop; }
+  }
+  if (trayPress && trayPress.scroll) { e.preventDefault(); $('tray').scrollTop = trayPress.st0 - (e.clientY - trayPress.sy); return; }
   if (trayPress && !trayPress.dragging && Math.hypot(e.clientX - trayPress.sx, e.clientY - trayPress.sy) > 8) {
     if (!RG.PARTS[trayPress.part].link) {   // a wire is not dragged: it is placed by tapping its two ends
       trayPress.dragging = true; clearSel(); clearTool();
@@ -3857,6 +3940,7 @@ window.addEventListener('pointermove', function (e) {
 window.addEventListener('pointerup', function (e) {
   if (!trayPress) return;
   var tp = trayPress; trayPress = null;
+  if (tp.scroll) return;
   if (tp.dragging) { if (tp.belt) { var bb = toBoard(e); if (bb.inside) { beltTap(bb); hover = { x: e.clientX, y: e.clientY }; } } return; }   // it became a drag; endDrag handles the drop
   // tap on a tray chip: select that tool (tap again to deselect)
   clearSel();
@@ -4265,8 +4349,11 @@ function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chap
   var vintage = SKIN !== 'modern';
   sc.style.backgroundImage = vintage && TEXTURES.bg && TEXTURES.bg.parchment ? 'url(' + TEXTURES.bg.parchment + ')' : '';
   var N = RG.LEVELS.length, cur0 = curLv();
+  var fc = document.createElement('button'); fc.className = 'freecard'; fc.id = 'freeLand';   // landscape: one tap into the wide Free Play board
+  fc.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a3.6 3.6 0 0 0-4.6 4.6L4.3 16.7a1.6 1.6 0 0 0 2.3 2.3l5.8-5.8a3.6 3.6 0 0 0 4.6-4.6l-2.2 2.2-2.1-.4-.4-2.1z"/></svg><span><b>Free Play (Landscape)</b><small>Wide open board, every tool. Build your own contraption.</small></span>';
+  fc.onclick = function () { audio(); SFX.pick(); loadFree(); }; host.appendChild(fc);
   if (RG.LAB && RG.LAB.length) {   // p15: Challenge Lab: the open-space prototypes, always unlocked, at the very top of the picker
-    var lh = document.createElement('div'); lh.className = 'labhead'; lh.innerHTML = '<b>Challenge Lab</b><span>Prototype puzzles: open space, few parts. All unlocked.</span>'; host.appendChild(lh);
+    var lh = document.createElement('div'); lh.className = 'labhead'; lh.innerHTML = '<b>Challenge Lab (P1\u2013P4)</b><span>Landscape prototypes: wide open space, few parts. All unlocked.</span>'; host.appendChild(lh);
     var lrow = document.createElement('div'); lrow.className = 'grow labrow'; host.appendChild(lrow);
     RG.LAB.forEach(function (LB, k) {
       var li = LAB0 + k, tr = tierOf(li), TI = tr ? RG.TIERS[tr] : null, st = save.done[li] ? 'done' : 'open';
@@ -4310,7 +4397,7 @@ function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chap
   soon.onclick = function () { audio(); SFX.bad(); mapToast('More levels coming soon.'); };
   host.appendChild(soon);
   var cn = $('node' + (cur0 + 1)), cy0 = cn ? cn.getBoundingClientRect().top - host.getBoundingClientRect().top + cn.offsetHeight / 2 : 0;
-  sc.scrollTop = Math.max(0, cy0 - sc.clientHeight * 0.6);
+  sc.scrollTop = cur0 < 5 ? 0 : Math.max(0, cy0 - sc.clientHeight * 0.6);   // landscape: the first row keeps Free Play + Challenge Lab in view
 }
 
 /* ---------- loop ---------- */
@@ -4709,11 +4796,6 @@ function render0() {
   var dpr = window.devicePixelRatio || 1; PX = scale * dpr;
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, -RG.TOP * scale * dpr);
   shadowOff(ctx); bg(ctx);
-  if (mode === 'build' && level.noZones) level.noZones.forEach(function (Z) {   // p15: Challenge Lab no-build zones: soft grey hatch + dashed edge
-    ctx.save(); ctx.beginPath(); ctx.rect(Z[0], Z[1], Z[2], Z[3]); ctx.clip(); ctx.fillStyle = 'rgba(90,90,100,0.10)'; ctx.fillRect(Z[0], Z[1], Z[2], Z[3]);
-    ctx.strokeStyle = 'rgba(90,90,100,0.20)'; ctx.lineWidth = 2; for (var hx = Z[0] - Z[3]; hx < Z[0] + Z[2]; hx += 12) { ctx.beginPath(); ctx.moveTo(hx, Z[1] + Z[3]); ctx.lineTo(hx + Z[3], Z[1]); ctx.stroke(); }
-    ctx.restore(); ctx.save(); ctx.strokeStyle = 'rgba(90,90,100,0.45)'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]); ctx.strokeRect(Z[0] + 0.6, Z[1] + 0.6, Z[2] - 1.2, Z[3] - 1.2); ctx.restore();
-  });
   if (drag && drag.moved) { // where this kind of part connects: dashed highlight on the free snap cells
     (level.snap || []).forEach(function (z) {
       if (z.parts.indexOf(drag.part) < 0) return;
