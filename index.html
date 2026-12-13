@@ -281,6 +281,8 @@ html:not(.skin-modern) #objective span{color:var(--ink);background:linear-gradie
 .ghead b{color:#fff;background:#2b2d31;border-radius:999px;padding:4px 9px;font-size:11px;letter-spacing:1px}
 .ghead i{flex:1;height:2px;background:rgba(60,66,76,.14);border-radius:1px;align-self:center}
 .grow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.labhead{display:flex;flex-direction:column;align-items:flex-start;margin:2px 4px 8px;color:#3a2a1e}.labhead b{font-size:15px;letter-spacing:.3px}.labhead span{font-size:10.5px;opacity:.75;margin-top:1px}.labhead.lv{margin-top:16px}
+.labrow{margin-bottom:4px}.node.lab .nn{font-size:15px}
 .gcell{display:flex;flex-direction:column;align-items:center;min-width:0}
 #map.grid .node{position:relative;left:auto;top:auto;margin:0;width:100%;height:auto;aspect-ratio:1/1;max-width:66px;border-radius:16px;font-size:24px}
 #map.grid .node.cur{width:100%;height:auto;margin:0;font-size:27px;box-shadow:0 0 0 4px #2b2d31,0 5px 0 #1a1b1e,0 0 0 8px rgba(243,185,60,.45),0 8px 14px rgba(0,0,0,.28);animation:none}
@@ -376,6 +378,7 @@ var BELT_SPEED = 100;
 var BASKET = { rest: 22, spd: 45 };
 /* Bucket sized for the ball it catches: opening = 1.5 ball diameters. The sprite (84 wide at k=1, opening 0.88 of its width) is scaled by k.
    All numbers are units above the bucket's bottom-centre. */
+var BUCKET_RIM = { r: 3.5, dx: 2.5, dy: 1, e: 0.25, wallE: 0.4 };   // p15: rolled rim bead on each bucket wall (offset outward from the opening edge, height above the rim line, restitution)
 function bGeom(ballKind) {
   var r = ballKind === 'both' ? 21 : BODY[ballKind || 'bouncy'].r,   // p14: 'both' = a wide bucket that fits the bowling ball AND the rubber ball side by side (opening 63)
    O = 3 * r, k = O / 0.88 / 84;
@@ -416,7 +419,7 @@ var BODY = {
 /* The player's part set. rots = how many orientations a tap cycles through. */
 var PARTS = {
   plank:    { label: 'Plank',        rots: 8, info: 'Select it and use the rotate button to tilt. Balls roll along it.' },
-  curve:    { label: 'Curved Plank', rots: 8, info: 'A quarter-circle wooden ramp. Turns a falling ball into a roll, and a roll into a drop. Use the rotate button to turn it in 45° steps.' },
+  curve:    { label: 'Curved Plank', rots: 12, info: 'A 60° wooden arc: six of them make a full circle. Turns a falling ball into a roll, and a roll into a drop. The rotate buttons turn it in 30° steps; a curve dropped next to another one clicks onto the same circle, end to end.' },
   bouncy:   { label: 'Bouncy',  rots: 1, info: 'Light and springy.' },
   bowling:  { label: 'Bowling', rots: 1, info: 'Heavy. Smashes glass.' },
   steel:    { label: 'Steel Ball', rots: 1, info: 'Small, dense and magnetic: a magnet pulls it. Smashes glass.' },
@@ -434,7 +437,7 @@ var PARTS = {
   magnet:   { label: 'Magnet',       rots: 8, info: 'Always on. Pulls the steel ball and loose iron parts (bell, bucket, spring, scissors, motor); light parts jump, heavy ones creep. Bolted parts stay put. Holds a spring beside it compressed. Rotate to aim it (45° steps).' },
   dominoes: { label: 'Domino',       rots: 1, info: 'One domino. Stands upright on a plank, platform or the floor. Put them close together (less than a domino height apart) and the first one knocks the rest down.' },
   seesaw:   { label: 'Seesaw',       rots: 3, info: 'A weight on one end launches what sits on the other. Small wooden cleats at both ends hold a resting ball. Rotate: flat, left side up, right side up.' },
-  candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons.' },
+  candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons. It can\'t burn a balloon\'s steel wire.' },
   bell:     { label: 'Bell',         rots: 1, info: 'A level goal: ring it (once or N times). Levels stand it on a shelf or bolt it to the wall.', prop: true },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
   motor:    { label: 'Motor',        rots: 1, info: 'Powered by a battery, it spins the pulley on its shaft. Its plastic housing has no teeth: link the pulley to a gear or a conveyor with a Drive Belt. Free Play only.', free: true },
@@ -468,14 +471,17 @@ function magAng(rot) { return ((rot || 0) % 8) * Math.PI / 4; }
 function cx(c) { return c * CELL + CELL / 2; }
 function cy(r) { return r * CELL + CELL / 2; }
 function key(c, r) { return c + ',' + r; }
-/* Curved plank: quarter-circle wooden ramp, 2x2 cells. rot 0: the arc's centre of curvature is the top-right corner of the
-   2x2 box, the arc runs from the top-left corner (vertical tangent) to the bottom-right corner (horizontal tangent).
-   Each rot turns it 45 degrees clockwise about the 2x2 box centre (proto8: 8 rots; old rot k = new rot 2k). CURVE.ri = rolling (inner) surface radius, CURVE.t = wood thickness. */
-var CURVE = { R: 80, ri: 80, t: 13, n: 10, hw: 2 };
+/* Curved plank (p15, Rony: "make curved planks that added up make the same size circle as they do now but 6 pieces instead of 4"):
+   a 60 degree arc (1/6 of a ring) of the SAME radius as the old quarter-circle (rolling face ri = 80, wood t = 13). Six of them make
+   the same circle four used to. It turns in 30 degree steps (12 rots), which divides 60 (so the pieces join end to end into a full ring)
+   and 90 (so an end can still sit exactly level or plumb). rot 0: the arc runs from 150 deg (the upper-left end, 60 deg slope) down to
+   90 deg (the bottom, level) about its centre of curvature, which sits up-right of the part's anchor; each rot turns the part 30 deg
+   clockwise about the anchor. The anchor sits on the inner radius at the arc's middle angle. Old 45-degree rots k map to 1.5k. */
+var CURVE = { R: 80, ri: 80, t: 13, n: 8, hw: 2, ARC: Math.PI / 3, ROTS: 12, STEP: Math.PI / 6 };
+CURVE.LX = -CURVE.ri * Math.cos(2 * Math.PI / 3); CURVE.LY = -CURVE.ri * Math.sin(2 * Math.PI / 3);   // centre of curvature, local (rot 0): (40, -69.3)
 function curveGeom(x, y, rot) {
-  var a = (rot || 0) % 8 * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
-  var lx = CURVE.R / 2, ly = -CURVE.R / 2;           // centre of curvature, local (rot 0: top-right corner)
-  return { cx: x + lx * c - ly * s, cy: y + lx * s + ly * c, a0: Math.PI + a, a1: Math.PI / 2 + a };
+  var a = ((rot || 0) % CURVE.ROTS) * CURVE.STEP, c = Math.cos(a), s = Math.sin(a);
+  return { cx: x + CURVE.LX * c - CURVE.LY * s, cy: y + CURVE.LX * s + CURVE.LY * c, a0: 5 * Math.PI / 6 + a, a1: Math.PI / 2 + a };
 }
 var PLANK = { HALF: 44, HW: 7 };   // proto10: drawn board 88 x 15; collider = capsule whose round ends reach exactly the board ends
 function plankEnds(x, y, rot) {
@@ -730,7 +736,7 @@ function makeBenchBody(s, it, t, x, y, capt) {
 function seatOnSlope(s, rb) {
   var bx = rb.x, by = rb.y + rb.hh, best = null;
   s.segs.forEach(function (g) {
-    if (g.broken || g.body || g.kind === 'bound' || g.hw < 2) return;
+    if (g.broken || g.body || g.kind === 'bound' || g.kind === 'side' || g.hw < 2) return;
     var dx = g.bx - g.ax, dy = g.by - g.ay, L2 = dx * dx + dy * dy; if (L2 < 100) return;
     var t = ((bx - g.ax) * dx + (by - g.ay) * dy) / L2; if (t <= 0 || t >= 1) return;
     var a = Math.atan2(dy, dx); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
@@ -1094,7 +1100,12 @@ function build(level, placed) {
     springs: [], pulleys: [], magnets: [], dominoes: [], rigid: [], seesaws: [], candles: [], bells: [], kins: [],
     goal: level.goal, jam: false, level: level, placed: placed || [], dbelts: [], gearLinks: [] };
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
-  // proto7: no invisible left, right or top walls; loose objects that fully leave those edges are lost (see loseOffBoard)
+  /* p15 (Rony's L22 "vanishing yellow ball"): the board has a solid frame on the left and right. Before, there were no side walls and a
+     ball that rolled past x = W was culled by loseOffBoard; on a portrait phone the board fills the screen width, so a ball knocked off
+     a shelf next to the right edge (or bounced off a curve there) just vanished. Now it hits the frame and bounces back like a real
+     box edge. The top stays open (balloons still float out to win). Inner faces sit exactly at x = 0 and x = W. */
+  addSeg(s, -SIDE_HW, -4000, -SIDE_HW, H + SIDE_HW, { hw: SIDE_HW, e: 0.45, fric: 0.004, kind: 'side' });
+  addSeg(s, W + SIDE_HW, -4000, W + SIDE_HW, H + SIDE_HW, { hw: SIDE_HW, e: 0.45, fric: 0.004, kind: 'side' });
   var items = sceneryCopy(level).concat(placedCopy(placed, -1));
   settleBench(items, !!arguments[2]);
   s.settle = 0; s.settleDone = 0; s.fallers = [];   // no settle phase: unsupported bench parts fall in the same physics ticks as everything else
@@ -1110,10 +1121,15 @@ function build(level, placed) {
       case 'block': addBox(s, it.x, it.y, it.w, it.h, 'block'); s.blocks = (s.blocks || []).concat([it]); break;
       case 'basket': case 'bucket': {
         var bx = cx(it.c), by = it.r * CELL + CELL - 2 + (t === 'bucket' ? (it.dy || 0) : 0), G2 = bGeom(it.ball || (t === 'bucket' ? 'bowling' : 'bouncy')), hO = G2.O / 2;
-        // two walls with an inward-sloping lip, a raised interior floor, open top
+        /* p15 (Rony: "the ball bounces on the rim and almost always falls in; it should bounce off more often"): the rim used to be a
+           lip sloping DOWN into the bucket from 6 px outside it (outer end 5 px higher, restitution 0.15), so any ball touching it was
+           funnelled inside like a ramp. Now the rim is a round rolled metal bead (radius BUCKET_RIM.r) on top of each wall, springy
+           like tin (e BUCKET_RIM.e). A ball deflects off the bead along the real contact normal: a hit on the inner half drops it in,
+           a hit on the outer half or the top sends it bouncing away, as a real bucket rim does. Walls below are unchanged. */
         [-1, 1].forEach(function (sd) {
-          addSeg(s, bx + sd * (hO + 8), by - G2.yTop - 5, bx + sd * (hO + 2), by - G2.yTop, { hw: 2, kind: 'basket', e: 0.15 });
-          addSeg(s, bx + sd * (hO + 2), by - G2.yTop, bx + sd * (hO + 0.5), by - 8 * G2.k, { hw: 2, kind: 'basket', e: 0.2 });
+          var rx = bx + sd * (hO + BUCKET_RIM.dx), ry = by - G2.yTop - BUCKET_RIM.dy;
+          addSeg(s, rx, ry, rx, ry, { hw: BUCKET_RIM.r, kind: 'basket', e: BUCKET_RIM.e, fric: 0.01 });
+          addSeg(s, bx + sd * (hO + 2), by - G2.yTop, bx + sd * (hO + 0.5), by - 8 * G2.k, { hw: 2, kind: 'basket', e: BUCKET_RIM.wallE });   // p15: livelier tin walls (0.2 -> 0.4): a fast ball can rattle off the back wall and out, like a basketball; the dead floor (0.1) still settles a calm one
         });
         addSeg(s, bx - hO - 0.5, by - G2.floor, bx + hO + 0.5, by - G2.floor, { hw: 2, kind: 'basket', e: 0.1, fric: 0.05 });
         s.baskets.push({ x: bx, y: by, g: G2, hitAt: -1, winAt: -1, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
@@ -1134,7 +1150,7 @@ function build(level, placed) {
           var rcap = rc + CURVE.hw + 1;
           cs.push(addSeg(s, g.cx + rcap * Math.cos(ae), g.cy + rcap * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
         });
-        s.curves.push({ x: x, y: y, rot: (it.rot || 0) % 8, fixed: it.fixed, segs: cs });
+        s.curves.push({ x: x, y: y, rot: (it.rot || 0) % CURVE.ROTS, fixed: it.fixed, segs: cs });
         break;
       }
       case 'square': {   // plywood square bolted through its centre: solid box (balls hit its edges, rigid parts rest on / lean against it)
@@ -1404,6 +1420,16 @@ function magnetSnap(level, placed, p, skip) {
     if (best) { out.c = best.q.c; out.r = best.q.r; out.snap = 'plank'; out.mesh = [best.j]; }
     return out;
   }
+  if (t === 'curve') {   // p15: a curve dropped near another curve, turned 60 degrees from it, clicks onto the SAME circle, end to end (6 make a ring)
+    var crot = (p.rot || 0) % CURVE.ROTS, gm = curveGeom(px, py, crot), bestK = null, bk = 14;
+    items.forEach(function (o) {
+      if ((o.part || o.t) !== 'curve') return; var orot = (o.rot || 0) % CURVE.ROTS, dr = (crot - orot + CURVE.ROTS) % CURVE.ROTS; if (dr !== 2 && dr !== CURVE.ROTS - 2) return;
+      var ox = cx(o.c) + (o.dx || 0), oy = cy(o.r) + (o.dy || 0), go = curveGeom(ox, oy, orot), d = Math.hypot(go.cx - gm.cx, go.cy - gm.cy);
+      if (d < bk) { var q = put(px + go.cx - gm.cx, py + go.cy - gm.cy); if (ok(q.c, q.r)) { bk = d; var ja = dr === 2 ? go.a0 : go.a1, rmj = CURVE.ri + CURVE.t / 2; bestK = { q: q, j: [go.cx + rmj * Math.cos(ja), go.cy + rmj * Math.sin(ja)] }; } }
+    });
+    if (bestK) { out.c = bestK.q.c; out.r = bestK.q.r; out.snap = 'curve'; out.mesh = [bestK.j]; }
+    return out;
+  }
   if (t === 'gear' || t === 'conveyor') {
     var me = t === 'gear' ? { x: px, y: py } : null;
     if (t === 'conveyor') { var cg = convGeom({ c: p.c, r: p.r, rot: p.rot || 0 }); me = { x: cg.dxw, y: cg.y, ox: cg.dxw - px, oy: 0 }; }
@@ -1599,6 +1625,7 @@ function placeProblem(level, placed, p, skip) {
       if (dW < GEAR.D - GEAR.TOL - 0.01) return 'gear teeth would grind into another gear';
       if (dW > GEAR.D + GEAR.TOL + 0.01 && dW < 2 * GEAR.TIP) return 'gear teeth would clash tip to tip'; }
   }
+  if (level.noZones) { var nzx = cx(p.c) + (p.dx || 0), nzy = cy(p.r) + (p.dy || 0); for (var nz = 0; nz < level.noZones.length; nz++) { var Z = level.noZones[nz]; if (nzx >= Z[0] && nzx <= Z[0] + Z[2] && nzy >= Z[1] && nzy <= Z[1] + Z[3]) return 'no-build zone'; } }   // p15: Challenge Lab: shaded rectangles [x, y, w, h] (px) where no part may be dropped
   if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
   return null;
 }
@@ -1894,7 +1921,11 @@ function checkGoal(s) {
 }
 
 /* ---------- proto7: objects that fully leave the board through the left, right or top edge are lost ---------- */
-var ESCAPE_M = 8;   // proto10: a balloon's knot / string stub hangs about this far below its body
+/* p15 (Rony: "put the candle next to the balloon's rope and it burns at once"): balloon tethers are thin steel wire, fireproof. Scissors
+   still snip them; a candle flame next to the wire does nothing (it still pops a balloon that touches the flame, and still burns real
+   ropes that hold balls / weights). No level used a candle on a balloon tether (checked L1-L25: every balloon tether is cut by scissors). */
+function isWireTether(rp) { return !!(rp && rp.b && rp.b.kind === 'balloon'); }
+var ESCAPE_M = 8, SIDE_HW = 6;   // p15: SIDE_HW = half thickness of the left / right frame walls   // proto10: a balloon's knot / string stub hangs about this far below its body
 function loseOffBoard(s) {
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
@@ -1982,7 +2013,7 @@ function step(s) {
   for (var dq = 0; dq < s.bodies.length; dq++) {
     var db = s.bodies[dq]; if (!db.alive || db.kind === 'balloon') continue;
     for (var dj = 0; dj < s.segs.length; dj++) {
-      var dg = s.segs[dj]; if (dg.broken || dg.mover || dg.kind === 'pulleybrace' || dg.kind === 'bound') continue;
+      var dg = s.segs[dj]; if (dg.broken || dg.mover || dg.kind === 'pulleybrace' || dg.kind === 'bound' || dg.kind === 'side') continue;
       var ddx = dg.bx - dg.ax, ddy = dg.by - dg.ay, dL = ddx * ddx + ddy * ddy, dt = dL ? ((db.x - dg.ax) * ddx + (db.y - dg.ay) * ddy) / dL : 0; dt = dt < 0 ? 0 : dt > 1 ? 1 : dt;
       var dpx = db.x - dg.ax - dt * ddx, dpy = db.y - dg.ay - dt * ddy, dd = Math.sqrt(dpx * dpx + dpy * dpy), dpen = db.r + dg.hw - dd;
       if (dpen > 1.5 && dd > 1e-6) { var dnx = dpx / dd, dny = dpy / dd; db.x += dnx * (dpen - 0.5); db.y += dny * (dpen - 0.5); var dvn = db.vx * dnx + db.vy * dny; if (dvn < 0) { db.vx -= dvn * dnx; db.vy -= dvn * dny; } }
@@ -2030,6 +2061,7 @@ function step(s) {
     if (!cd.lit) { cd.hot = false; return; }
     s.ropes.forEach(function (rp) {
       if (rp.cut || !rp.b.alive) return;
+      if (isWireTether(rp)) return;   // p15: a balloon is tethered by thin steel wire: a flame can't burn it (only Scissors cut it). The flame still pops the balloon itself.
       if (segDist(cd.fx, cd.fy, rp.ax, rp.ay, rp.b.x, rp.b.y) < 9) {
         near = true; cd.burn++;
         if (cd.burn >= CANDLE_T) { rp.cut = true; rp.cutAt = { x: cd.fx, y: cd.fy }; cd.cutAt = s.t; s.events.push({ type: 'burn', x: cd.fx, y: cd.fy }); }
@@ -2116,7 +2148,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, teaches: 'spring', goal:
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setVH: function (vh) { TOP = H - Math.max(MINVH, Math.round(vh)); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
@@ -2397,9 +2429,9 @@ RG.LEVELS = [
 /* Level 4 */
 {newTools: ["bowling","bell"],hint: "Roll the bowling ball into the bell.",goal: {kind: "ring_bell",n: 1},tray: {bowling: 1,plank: 2},scenery: [{t: "block",x: 160,y: 300,w: 120,h: 12},{part: "bell",c: 5.75,r: 6.575,id: "bell"},{t: "block",x: 200,y: 240,w: 80,h: 10}],solution: [{part: "bowling",c: 2.5,r: 3},{part: "plank",c: 2,r: 4.5,rot: 2}]},
 /* Level 5 */
-{newTools: ["bouncy"],hint: "Bounce the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1},scenery: [{t: "seg",a: [0,70],b: [56,80]},{part: "bouncy",c: 0,r: 0.8875,dx: 2},{t: "block",x: 196,y: 250,w: 84,h: 190},{t: "basket",c: 5.75,r: 5.3,ball: "bouncy"}],solution: [{part: "plank",c: 2,r: 4.25,rot: 1}]},
+{newTools: ["bouncy"],hint: "Bounce the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1},scenery: [{t: "seg",a: [0,70],b: [56,80]},{part: "bouncy",c: 0,r: 0.8875,dx: 2},{t: "block",x: 196,y: 250,w: 84,h: 190},{t: "basket",c: 5.75,r: 5.3,ball: "bowling"}],solution: [{part: "plank",c: 2,r: 4.25,rot: 1}]},
 /* Level 6 */
-{newTools: ["curve"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {curve: 1,plank: 1},scenery: [{t: "seg",a: [280,100],b: [200,112]},{part: "bowling",c: 6.25,r: 1.5},{t: "block",x: 110,y: 300,w: 10,h: 140},{t: "basket",c: 0.5,r: 10,ball: "bowling"}],solution: [{part: "curve",c: 4,r: 4,rot: 6}]},
+{newTools: ["curve"],hint: "Drop the bowling ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {curve: 1,plank: 1},scenery: [{t: "seg",a: [280,100],b: [200,112]},{part: "bowling",c: 6.1,r: 1.5},{t: "block",x: 110,y: 300,w: 10,h: 140},{t: "basket",c: 0.5,r: 10,ball: "bowling"}],solution: [{part: "curve",c: 4,r: 4,rot: 9}]},
 /* Level 7 */
 {newTools: ["spring"],hint: "Bounce the rubber ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {spring: 1,plank: 1},scenery: [{t: "seg",a: [0,250],b: [60,260]},{part: "bouncy",c: 0,r: 5.373,dx: 2},{t: "block",x: 150,y: 350,w: 12,h: 90},{t: "basket",c: 5.5,r: 10,ball: "bouncy"}],solution: [{part: "spring",c: 4,r: 8.75,rot: 0}]},
 /* Level 8 */
@@ -2409,15 +2441,15 @@ RG.LEVELS = [
 /* Level 10 */
 {tier: "hard",newTools: ["candle"],hint: "Smash the glass: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,plank: 2,scissors: 1},scenery: [{t: "rope",anchor: [70,10],to: "bb"},{part: "bowling",c: 1.25,r: 3,id: "bb"},{t: "block",x: 0,y: 80,w: 64,h: 10},{t: "block",x: 76,y: 80,w: 64,h: 10},{t: "block",x: 170,y: 300,w: 10,h: 70},{t: "block",x: 250,y: 300,w: 10,h: 70},{t: "seg",a: [180,304],b: [250,304],glass: true},{t: "block",x: 170,y: 370,w: 90,h: 10},{part: "balloon",c: 4.875,r: 8}],solution: [{part: "candle",c: 1.25,r: 1,dy: 4.8672},{part: "plank",c: 1,r: 4,rot: 1},{part: "plank",c: 3.25,r: 6,rot: 0}]},
 /* Level 11 */
-{newTools: ["seesaw"],hint: "Launch the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1,curve: 1},scenery: [{part: "seesaw",c: 2,r: 9,rot: 2},{part: "bouncy",c: 2,r: 9,dx: -39.18,dy: 0.66},{t: "seg",a: [280,110],b: [210,122]},{part: "bowling",c: 6.25,r: 1.6},{t: "block",x: 200,y: 240,w: 80,h: 10},{t: "basket",c: 6,r: 5.05,ball: "bouncy"}],solution: [{part: "plank",c: 1.5,r: 2.5,rot: 6}]},
+{newTools: ["seesaw"],hint: "Launch the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1,curve: 1},scenery: [{part: "seesaw",c: 2,r: 9,rot: 2},{part: "bouncy",c: 2,r: 9,dx: -39.18,dy: 0.66},{t: "seg",a: [280,110],b: [210,122]},{part: "bowling",c: 6.1,r: 1.6},{t: "block",x: 200,y: 240,w: 80,h: 10},{t: "basket",c: 6,r: 5.05,ball: "bouncy"}],solution: [{part: "plank",c: 4,r: 3.5,rot: 2}]},
 /* Level 12 */
-{newTools: ["magnet","steel"],hint: "Pull the steel ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {magnet: 1,plank: 1},scenery: [{t: "seg",a: [0,100],b: [70,112]},{part: "steel",c: 0,r: 1.75,dx: 2},{t: "block",x: 150,y: 220,w: 10,h: 220},{t: "basket",c: 5,r: 10,ball: "bouncy"}],solution: [{part: "magnet",c: 1.75,r: 3.25,rot: 6}]},
+{newTools: ["magnet","steel"],hint: "Pull the steel ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {magnet: 1,plank: 1},scenery: [{t: "seg",a: [0,100],b: [70,112]},{part: "steel",c: 0,r: 1.75,dx: 2},{t: "block",x: 150,y: 220,w: 10,h: 220},{t: "basket",c: 5,r: 10,ball: "bowling"}],solution: [{part: "magnet",c: 1.75,r: 3.25,rot: 6}]},
 /* Level 13 */
 {hint: "Knock the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,dominoes: 4,plank: 1},scenery: [{t: "rope",anchor: [30,10],to: "bb"},{part: "bowling",c: 0.25,r: 3.5,id: "bb"},{t: "block",x: 0,y: 80,w: 24,h: 10},{t: "block",x: 36,y: 80,w: 60,h: 10},{t: "seg",a: [0,176],b: [64,196]},{t: "block",x: 60,y: 200,w: 170,h: 10},{part: "bouncy",c: 5.25,r: 4.18},{t: "basket",c: 6,r: 10,ball: "bouncy"}],solution: [{part: "candle",c: 0.25,r: 1,dy: 4.8672},{part: "dominoes",c: 2,r: 4},{part: "dominoes",c: 2.5,r: 4},{part: "dominoes",c: 3,r: 4},{part: "dominoes",c: 3.5,r: 4}]},
 /* Level 14 */
 {tier: "hard",hint: "Snip the rope: drop the ball in the basket.",goal: {kind: "basket",who: "ball"},tray: {fan: 1,battery: 1,wire: 1,scissors: 1,plank: 1,curve: 1},scenery: [{t: "block",x: 0,y: 90,w: 120,h: 10},{part: "bouncy",c: 2,r: 1.425},{t: "rope",anchor: [200,10],to: "bb"},{part: "bowling",c: 4.5,r: 7.5,id: "bb"},{t: "block",x: 212,y: 250,w: 22,h: 8},{t: "basket",c: 4.5,r: 10,ball: "bowling"}],solution: [{part: "fan",c: 0.75,r: 0.75,rot: 0,id: "f1",dy: 3},{part: "battery",c: 0.5,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"},{part: "scissors",c: 4.5,r: 5.5,rot: 4,dy: -1.7}]},
 /* Level 15 */
-{newTools: ["motor","drivebelt"],hint: "Carry the ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {motor: 1,drivebelt: 1,wire: 1,plank: 1},scenery: [{t: "block",x: 0,y: 330,w: 110,h: 10},{part: "battery",c: 0.25,r: 7.5,id: "bat"},{part: "conveyor",c: 2.5,r: 4,rot: 0,id: "cv"},{part: "bouncy",c: 2.5,r: 3.46},{t: "seg",a: [270,250],b: [150,300]},{t: "basket",c: 3,r: 10,ball: "bouncy"}],solution: [{part: "motor",c: 1.5,r: 7.5,id: "m1",dy: -3},{part: "wire",from: "bat",to: "m1"},{part: "drivebelt",from: "m1",to: "cv"}]},
+{newTools: ["motor","drivebelt"],hint: "Carry the ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {motor: 1,drivebelt: 1,wire: 1,plank: 1},scenery: [{t: "block",x: 0,y: 330,w: 110,h: 10},{part: "battery",c: 0.25,r: 7.5,id: "bat"},{part: "conveyor",c: 2.5,r: 4,rot: 0,id: "cv"},{part: "bouncy",c: 2.5,r: 3.46},{t: "seg",a: [270,250],b: [150,300]},{t: "basket",c: 3,r: 10,ball: "bowling"}],solution: [{part: "motor",c: 1.5,r: 7.5,id: "m1",dy: -3},{part: "wire",from: "bat",to: "m1"},{part: "drivebelt",from: "m1",to: "cv"}]},
 /* Level 16 */
 {newTools: ["gear"],hint: "Mesh the gears: roll the ball home.",goal: {kind: "basket",who: "ball"},tray: {gear: 2,plank: 1},scenery: [{part: "battery",c: 6,r: 10,dy: 7},{t: "motor",c: 5,r: 10,dy: 5,id: "mot"},{part: "gear",c: 4.5,r: 7,id: "g0",fixed: true},{part: "drivebelt",from: "mot",to: "g0"},{part: "conveyor",c: 2.5,r: 5,rot: 1,id: "cv"},{part: "bowling",c: 2.5,r: 4.358},{t: "block",x: 0,y: 130,w: 8,h: 150},{t: "basket",c: 0.5,r: 10,ball: "bowling"}],solution: [{part: "gear",c: 3.7207,r: 6.5498},{part: "gear",c: 4.0502,r: 5.7123}]},
 /* Level 17 */
@@ -2425,20 +2457,31 @@ RG.LEVELS = [
 /* Level 18 */
 {hint: "Get BOTH balls into the bucket.",goal: {kind: "basket",who: "both"},tray: {candle: 1,scissors: 1,plank: 1,curve: 1},scenery: [{t: "rope",anchor: [80,10],to: "rb"},{part: "bouncy",c: 1.5,r: 7,id: "rb"},{t: "rope",anchor: [125,10],to: "bw"},{part: "bowling",c: 2.625,r: 3.25,id: "bw"},{t: "block",x: 30,y: 80,w: 89,h: 10},{t: "block",x: 131,y: 80,w: 60,h: 10},{t: "block",x: 92,y: 250,w: 22,h: 8},{t: "basket",c: 1.5,r: 10,ball: "both"}],solution: [{part: "candle",c: 2.625,r: 1,dy: 4.8672},{part: "scissors",c: 1.5,r: 5.5,rot: 4,dy: -1.7},{part: "plank",c: 3.5,r: 8.25,rot: 7}]},
 /* Level 19 */
-{hint: "Fly all 3 balloons out of the top.",goal: {kind: "top",who: "balloon",n: 3},tray: {scissors: 1,fan: 1,battery: 1,wire: 1,curve: 1,plank: 1},scenery: [{t: "block",x: 190,y: 56,w: 90,h: 10},{part: "balloon",c: 5.125,r: 1.7,id: "b1"},{t: "block",x: 240,y: 138,w: 40,h: 10},{t: "seg",a: [100,330],b: [100,436],glass: true},{t: "seg",a: [100,330],b: [155,345]},{part: "balloon",c: 2.75,r: 8.535,id: "b2"},{part: "balloon",c: 3.75,r: 7.5,id: "b3"},{t: "rope",anchor: [170,438],to: "b3"},{t: "seg",a: [70,74],b: [48,84]},{t: "block",x: 0,y: 40,w: 6,h: 260},{part: "bowling",c: 1.1,r: 0.838}],solution: [{part: "fan",c: 6,r: 2,rot: 1,id: "f1",dy: 1},{part: "battery",c: 5,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"},{part: "scissors",c: 3.75,r: 9.8,rot: 0,dy: 14.3},{part: "curve",c: 0.25,r: 9.25,rot: 4}]},
+{hint: "Fly all 3 balloons out of the top.",goal: {kind: "top",who: "balloon",n: 3},tray: {scissors: 1,fan: 1,battery: 1,wire: 1,curve: 1,plank: 1},scenery: [{t: "block",x: 190,y: 56,w: 90,h: 10},{part: "balloon",c: 5.125,r: 1.7,id: "b1"},{t: "block",x: 240,y: 138,w: 40,h: 10},{t: "seg",a: [100,330],b: [100,436],glass: true},{t: "seg",a: [100,330],b: [155,345]},{part: "balloon",c: 2.75,r: 8.535,id: "b2"},{part: "balloon",c: 3.75,r: 7.5,id: "b3"},{t: "rope",anchor: [170,438],to: "b3"},{t: "seg",a: [70,74],b: [48,84]},{t: "block",x: 0,y: 40,w: 6,h: 260},{part: "bowling",c: 1.1,r: 0.838}],solution: [{part: "fan",c: 6,r: 2,rot: 1,id: "f1",dy: 1},{part: "battery",c: 5,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"},{part: "scissors",c: 3.75,r: 9.8,rot: 0,dy: 14.3},{part: "curve",c: 0.25,r: 9,rot: 7}]},
 /* Level 20 */
-{tier: "challenge",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,battery: 1,wire: 1,curve: 1,plank: 1,spring: 1},scenery: [{t: "block",x: 100,y: 90,w: 136,h: 10},{part: "bouncy",c: 4.5,r: 1.425},{t: "block",x: 226,y: 100,w: 10,h: 150},{t: "block",x: 270,y: 30,w: 10,h: 220},{t: "block",x: 58,y: 330,w: 110,h: 10},{t: "block",x: 158,y: 340,w: 10,h: 40},{part: "scissors",c: 1,r: 9.8,rot: 4,pin: true},{part: "balloon",c: 1,r: 7,id: "bl"},{t: "rope",anchor: [60,438],to: "bl"}],solution: [{part: "fan",c: 3,r: 0.75,rot: 0,id: "f1",dy: 3},{part: "battery",c: 4,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"},{part: "curve",c: 5.75,r: 8.5,rot: 6}]},
+{tier: "challenge",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,battery: 1,wire: 1,curve: 1,plank: 1,spring: 1},scenery: [{t: "block",x: 100,y: 90,w: 136,h: 10},{part: "bouncy",c: 4.5,r: 1.425},{t: "block",x: 226,y: 100,w: 10,h: 150},{t: "block",x: 270,y: 30,w: 10,h: 220},{t: "block",x: 58,y: 330,w: 110,h: 10},{t: "block",x: 158,y: 340,w: 10,h: 40},{part: "scissors",c: 1,r: 9.8,rot: 4,pin: true},{part: "balloon",c: 1,r: 7,id: "bl"},{t: "rope",anchor: [60,438],to: "bl"}],solution: [{part: "fan",c: 3,r: 0.75,rot: 0,id: "f1",dy: 3},{part: "battery",c: 4,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"},{part: "curve",c: 5.75,r: 8.5,rot: 9}]},
 /* Level 21 */
 {hint: "Carry the bowling ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {gear: 4,plank: 1},scenery: [{part: "battery",c: 0,r: 10,dy: 7},{t: "motor",c: 1,r: 10,dy: 5,id: "mot"},{part: "gear",c: 2.5,r: 7.5,id: "g0",fixed: true},{part: "drivebelt",from: "mot",to: "g0"},{part: "conveyor",c: 3,r: 4,rot: 0,id: "cv"},{part: "bowling",c: 3,r: 3.358},{t: "block",x: 268,y: 110,w: 12,h: 210},{t: "basket",c: 6,r: 10,ball: "bowling"}],solution: [{part: "gear",c: 2.2669,r: 6.6307},{part: "gear",c: 2.0341,r: 5.7613},{part: "gear",c: 2.2019,r: 4.8771}]},
 /* Level 22 */
-{tier: "insane",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,dominoes: 4,curve: 1,scissors: 1,plank: 1,fan: 1},scenery: [{t: "rope",anchor: [146,10],to: "bb"},{part: "bowling",c: 3.15,r: 2.5,id: "bb"},{t: "block",x: 64,y: 80,w: 76,h: 10},{t: "block",x: 152,y: 80,w: 60,h: 10},{t: "block",x: 152,y: 200,w: 110,h: 10},{t: "seg",a: [150,268],b: [80,292]},{t: "block",x: 72,y: 262,w: 8,h: 34},{part: "bouncy",c: 5.75,r: 4.158},{part: "balloon",c: 0.5,r: 7,id: "bl"},{t: "rope",anchor: [40,438],to: "bl"}],solution: [{part: "candle",c: 3.15,r: 1,dy: 4.8672},{part: "dominoes",c: 3.5,r: 4},{part: "dominoes",c: 4,r: 4},{part: "dominoes",c: 4.5,r: 4},{part: "dominoes",c: 5,r: 4},{part: "curve",c: 6,r: 6.5,rot: 6},{part: "scissors",c: 0.5,r: 9.8,rot: 4,dy: 14.3}]},
+{tier: "insane",hint: "Set the balloon free: cut its rope.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,dominoes: 4,curve: 1,scissors: 1,plank: 1,fan: 1},scenery: [{t: "rope",anchor: [146,10],to: "bb"},{part: "bowling",c: 3.15,r: 2.5,id: "bb"},{t: "block",x: 64,y: 80,w: 76,h: 10},{t: "block",x: 152,y: 80,w: 60,h: 10},{t: "block",x: 152,y: 200,w: 98,h: 10},{t: "seg",a: [150,268],b: [80,292]},{t: "block",x: 72,y: 262,w: 8,h: 34},{part: "bouncy",c: 5.75,r: 4.158},{part: "balloon",c: 0.5,r: 7,id: "bl"},{t: "rope",anchor: [40,438],to: "bl"}],solution: [{part: "candle",c: 3.15,r: 1,dy: 4.8672},{part: "dominoes",c: 3.5,r: 4},{part: "dominoes",c: 4,r: 4},{part: "dominoes",c: 4.5,r: 4},{part: "dominoes",c: 5,r: 4},{part: "curve",c: 6,r: 6.5,rot: 9},{part: "scissors",c: 0.5,r: 9.8,rot: 4,dy: 14.3}]},
 /* Level 23 */
 {hint: "Smash the glass: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {motor: 1,wire: 1,drivebelt: 1,plank: 1,gear: 1,curve: 1},scenery: [{t: "block",x: 0,y: 250,w: 90,h: 10},{part: "battery",c: 0.25,r: 5.5,id: "bat"},{part: "conveyor",c: 1.5,r: 2.5,rot: 0,id: "cv"},{part: "bowling",c: 1.5,r: 1.858},{t: "block",x: 164,y: 300,w: 10,h: 120},{t: "block",x: 256,y: 300,w: 10,h: 120},{t: "seg",a: [174,304],b: [256,304],glass: true},{t: "block",x: 164,y: 420,w: 102,h: 10},{part: "balloon",c: 4.875,r: 8}],solution: [{part: "motor",c: 1.25,r: 5.5,id: "m1",dy: -3},{part: "wire",from: "bat",to: "m1"},{part: "drivebelt",from: "m1",to: "cv"},{part: "plank",c: 3.25,r: 3.75,rot: 4}]},
 /* Level 24 */
 {tier: "insane",hint: "Smash the glass, then blow the balloon free.",goal: {kind: "top",who: "balloon"},tray: {gear: 4,plank: 1,fan: 1,battery: 1,wire: 1,curve: 1},scenery: [{part: "battery",c: 0,r: 10,dy: 7},{t: "motor",c: 1,r: 10,dy: 5,id: "mot"},{part: "gear",c: 1,r: 7,id: "g0",fixed: true},{part: "drivebelt",from: "mot",to: "g0"},{part: "conveyor",c: 1.5,r: 4,rot: 0,id: "cv"},{part: "bowling",c: 1.75,r: 3.358},{t: "block",x: 110,y: 330,w: 10,h: 50},{t: "block",x: 190,y: 330,w: 10,h: 50},{t: "seg",a: [120,334],b: [190,334],glass: true},{t: "block",x: 110,y: 380,w: 90,h: 10},{part: "balloon",c: 3.8125,r: 8.558},{t: "block",x: 90,y: 60,w: 190,h: 10},{t: "block",x: 230,y: 130,w: 50,h: 10}],solution: [{part: "gear",c: 0.2207,r: 6.5498},{part: "gear",c: 0.221,r: 5.6498},{part: "gear",c: 0.6876,r: 4.8802},{part: "plank",c: 5.25,r: 5.5,rot: 1},{part: "fan",c: 6,r: 1.75,rot: 1,id: "f1",dy: 3},{part: "battery",c: 6,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"}]},
 /* Level 25 */
-{tier: "genius",hint: "Mad Genius: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,plank: 1,curve: 1,scissors: 1,fan: 1,battery: 1,wire: 1},scenery: [{t: "rope",anchor: [90,10],to: "bb"},{part: "bowling",c: 1.75,r: 2.5,id: "bb"},{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 34,h: 10},{t: "block",x: 170,y: 60,w: 110,h: 10},{t: "block",x: 240,y: 140,w: 40,h: 10},{t: "block",x: 70,y: 230,w: 80,h: 10},{t: "block",x: 150,y: 150,w: 10,h: 242},{t: "block",x: 0,y: 100,w: 8,h: 236},{part: "balloon",c: 5,r: 7,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "plank",c: 2,r: 4.25,rot: 7},{part: "curve",c: 0.5,r: 9,rot: 0},{part: "scissors",c: 5,r: 9.8,rot: 0,dy: 14.3},{part: "fan",c: 6.25,r: 2,rot: 1,id: "f1",dy: 3},{part: "battery",c: 6.25,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"}]}
+{tier: "genius",hint: "Mad Genius: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,plank: 1,curve: 1,scissors: 1,fan: 1,battery: 1,wire: 1},scenery: [{t: "rope",anchor: [90,10],to: "bb"},{part: "bowling",c: 1.75,r: 2.5,id: "bb"},{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 34,h: 10},{t: "block",x: 170,y: 60,w: 110,h: 10},{t: "block",x: 240,y: 140,w: 40,h: 10},{t: "block",x: 70,y: 230,w: 80,h: 10},{t: "block",x: 150,y: 150,w: 10,h: 242},{t: "block",x: 0,y: 100,w: 8,h: 236},{part: "balloon",c: 5,r: 7,id: "bl"},{t: "rope",anchor: [220,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "plank",c: 2,r: 4.25,rot: 7},{part: "curve",c: 0.5,r: 9.75,rot: 0},{part: "scissors",c: 5,r: 9.8,rot: 0,dy: 14.3},{part: "fan",c: 6.25,r: 2,rot: 1,id: "f1",dy: 3},{part: "battery",c: 6.25,r: 10,id: "bat",dy: 7},{part: "wire",from: "bat",to: "f1"}]}
 ];
+RG.LAB = [
+/* Challenge P1 */
+{lab: "P1",name: "P1 Launch Pad",tier: "hard",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,curve: 1,spring: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 170},{t: "basket",c: 5.9,r: 10,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0}],randomFree: ["curve","spring"],shortcuts: [{name: "candle only (ball drops straight down)",sol: [{part: "candle",c: 1.75,r: 1}]},{name: "candle + flat spring on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 10,rot: 0}]},{name: "candle + curve only",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0}]},{name: "candle + curve flipped (wall bounce)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1.5,r: 7,rot: 10}]}]},
+/* Challenge P2 */
+{lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,bouncy: 1,bowling: 1},scenery: [{t: "block",x: 200,y: 130,w: 10,h: 310},{t: "basket",c: 5.9,r: 10,ball: "bouncy"}],noZones: [[0,0,280,120],[190,120,90,320]],solution: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: -0.15,r: 8.4},{part: "bowling",c: 1.4,r: 3.5}],randomFree: ["seesaw","bouncy","bowling"],shortcuts: [{name: "rubber ball dropped on the bowling ball (no seesaw)",sol: [{part: "bowling",c: 3,r: 9.5},{part: "bouncy",c: 3.2,r: 3}]},{name: "rubber ball dropped on the seesaw (no bowling ball)",sol: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: 1.4,r: 3.5}]},{name: "bowling ball dropped from low (r7)",sol: [{part: "seesaw",c: 0.75,r: 9,rot: 0},{part: "bouncy",c: -0.15,r: 8.4},{part: "bowling",c: 1.4,r: 7}]},{name: "rubber ball dropped straight into the right side",sol: [{part: "bouncy",c: 4.4,r: 3}]}]},
+/* Challenge P3 */
+{lab: "P3",name: "P3 Steel Wire",tier: "insane",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 44,h: 10},{t: "rope",anchor: [90,10],to: "bb"},{part: "bowling",c: 1.75,r: 3,id: "bb"},{part: "balloon",c: 5.5,r: 5.5,id: "bl"},{t: "rope",anchor: [240,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1.5,r: 8.5,rot: 0},{part: "scissors",c: 5.5,r: 9.8,rot: 0,dy: 14.3}],randomFree: ["curve","scissors"],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 5.5,r: 9.6}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 5.5,r: 7}]},{name: "candle + scissors, no curve",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 5.5,r: 9.8,rot: 0}]}]},
+/* Challenge P4 */
+{lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 170},{part: "balloon",c: 5.875,r: 5,id: "bl"},{t: "rope",anchor: [255,438],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}],randomFree: ["curve","spring","scissors"],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 5.875,r: 9.6}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 5.875,r: 8,rot: 2}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 9,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 5.875,r: 8,rot: 2}]}]}
+];
+RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
 
 </script>
@@ -2991,6 +3034,8 @@ if ((save.rotv || 0) < 8) { Object.keys(save.layouts || {}).forEach(function (k)
   if (q.part === 'fan' || q.part === 'scissors') q.rot = (q.rot % 2) ? 4 : 0; else if (q.part === 'curve' || q.part === 'magnet') q.rot = (q.rot % 4) * 2; }); }); save.rotv = 8; }
 /* proto9: the fan is back to 2 directions (rot 0 right, 1 left); an 8-angle save keeps the side it blew to. */
 if (save.rotv < 9) { Object.keys(save.layouts || {}).forEach(function (k) { (save.layouts[k] || []).forEach(function (q) { if (q && q.part === 'fan' && q.rot != null) q.rot = RG.fanR8(q.rot) === 4 ? 1 : 0; }); }); save.rotv = 9; }
+/* p15: curved planks are 60 degree arcs turning in 30 degree steps (12 rots); an old 45-degree rot k becomes round(1.5k). */
+if (save.rotv < 12) { Object.keys(save.layouts || {}).forEach(function (k) { (save.layouts[k] || []).forEach(function (q) { if (q && q.part === 'curve' && q.rot != null) q.rot = Math.round(q.rot * 1.5) % 12; }); }); save.rotv = 12; }
 function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) {} }
 
 var cur = 0, level = null, placed = [], mode = 'build', sim = null, preview = null, acc = 0, last = 0, frozen = false, paused = false, clearArmed = 0;
@@ -3287,13 +3332,19 @@ function trimPlaced(list) {   // p13: drop only what the tray can't cover (and w
   out.forEach(function (p, i) { if (p.c != null && !RG.PARTS[p.part].link && !RG.PARTS[p.part].rope && RG.placeProblem(level, out.slice(0, i).filter(function (q) { return !q.bad; }), { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }, -1)) p.bad = true; });   // a saved piece in a blocked spot comes back red
   return out;
 }
+/* p15: Challenge Lab prototypes (RG.LAB, P1-P4) live at level index LAB0 + k, so saves / stats / layouts keyed by index never clash with L1-L25 */
+var LAB0 = 100;
+function isLab(i) { return i >= LAB0; }
+function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
+function lvTitle(i) { return isLab(i) ? 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))) : 'Level ' + (i + 1); }
+function hasNextLv(i) { return isLab(i) ? i - LAB0 + 1 < (RG.LAB || []).length : i + 1 < RG.LEVELS.length; }
 function loadLevel(i) {
   countFail(); hintFx = null; clearNotices();
-  cur = i; level = RG.LEVELS[i]; mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
+  cur = i; level = LV(i); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
   placed = trimPlaced(loadPlaced(save.layouts[i]));   // p13: a saved piece in a blocked spot stays (red) instead of wiping the whole layout
   setTheme('parchment');
   $('select').classList.remove('show'); $('win').classList.remove('show'); $('app').classList.add('inlevel');
-  $('title').textContent = 'Level ' + (i + 1);   // proto9: plain level numbers, no level names
+  $('title').textContent = lvTitle(i);   // proto9: plain level numbers, no level names (p15: 'Challenge P1' for the lab)
   var trL = tierOf(i); if (trL) { $('title').dataset.tier = RG.TIERS[trL].label.toUpperCase(); $('title').dataset.tk = trL; } else { delete $('title').dataset.tier; delete $('title').dataset.tk; }   // p13: subtle tier tag on the header
   $('objective').dataset.tk = trL || '';
   setObjective(level.hint, false); $('hint').textContent = level.hint; $('hint').classList.remove('show');
@@ -3420,7 +3471,7 @@ var dotCache = null;    // free snap points for the selected tool
 function clearSel() { sel = null; hideSelButtons(); }
 function clearTool() { tool = null; wireFrom = null; beltFrom = null; }
 function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone -> bench parts sit on a surface just below, or hover (air)
-  if (part === 'plank' || part === 'gear') {   // proto10: magnetic snapping (planks butt flush end to end; gears mesh at the exact pitch distance)
+  if (part === 'plank' || part === 'gear' || part === 'curve') {   // proto10: magnetic snapping (p15: curves click onto a shared circle) (planks butt flush end to end; gears mesh at the exact pitch distance)
     var ms = RG.magnetSnap(level, placed, { part: part, c: c, r: r, rot: rot || 0 }, -1);
     if (ms.snap) return { c: ms.c, r: ms.r, dy: 0, air: false, ac: ms.c, ar: ms.r, snap: ms.snap, mesh: ms.mesh };
   }
@@ -3878,7 +3929,7 @@ function setMuted(m) { muted = m; try { localStorage.setItem(STORE + '.mute', mu
 $('sndOn').onclick = function () { setMuted(false); };
 $('sndOff').onclick = function () { setMuted(true); };
 setSoundIcon();
-$('wNext').onclick = function () { SFX.pick(); if (cur + 1 < RG.LEVELS.length) loadLevel(cur + 1); else showSelect(); };
+$('wNext').onclick = function () { SFX.pick(); if (hasNextLv(cur)) loadLevel(cur + 1); else showSelect(); };
 $('wAgain').onclick = function () { resetRun(); };
 $('wLevels').onclick = function () { SFX.pick(); showSelect(); };
 
@@ -4208,12 +4259,29 @@ var CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="n
 var lockTapAt = {}, mapToastT = null;
 function mapToast(txt) { var el = $('mapToast'); el.textContent = txt; el.classList.add('show'); clearTimeout(mapToastT); mapToastT = setTimeout(function () { el.classList.remove('show'); }, 2600); }
 var GENIUS_SVG = '<svg class="mg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#3a2a1e" stroke-width="1.6" stroke-linejoin="round"><path d="M10 30c-6-3-7-10-3-14 0 5 3 6 5 6-3-6 0-13 6-15-1 4 1 7 3 8 0-6 5-11 11-11-2 3-1 6 1 7 2-5 8-8 14-6-3 2-3 5-2 7 4-3 10-2 13 2-4 0-5 2-5 4 5 0 8 5 7 10-2-2-5-2-6-1 3 3 3 8 0 11z" fill="#fbfbf7"/><ellipse cx="32" cy="36" rx="17" ry="18" fill="#f6c99b"/><path d="M15 33c-4 0-5 6-1 8M49 33c4 0 5 6 1 8" fill="#f2b98a"/><path d="M13 27h38" stroke="#5b3a1a" stroke-width="3"/><circle cx="24" cy="29" r="7.2" fill="#bfe6f5"/><circle cx="40" cy="29" r="7.2" fill="#bfe6f5"/><circle cx="24" cy="29" r="7.2" fill="none" stroke="#b9862f" stroke-width="2.6"/><circle cx="40" cy="29" r="7.2" fill="none" stroke="#b9862f" stroke-width="2.6"/><circle cx="25.5" cy="30" r="2.4" fill="#2a1e14" stroke="none"/><circle cx="38.5" cy="30.5" r="2.4" fill="#2a1e14" stroke="none"/><circle cx="21.5" cy="26.5" r="1.6" fill="#fff" stroke="none"/><circle cx="37.5" cy="26.5" r="1.6" fill="#fff" stroke="none"/><path d="M31 36c1 2 2 2 3 0" fill="none"/><path d="M21 42c3-3 7-3 11-1 4-2 8-2 11 1-3 1-6 1-11 0-5 1-8 1-11 0z" fill="#fbfbf7"/><path d="M24 45c4 3 12 3 16 0-1 3-4 5-8 5s-7-2-8-5z" fill="#7a2a22"/><path d="M28 47c0 6 2 10 5 10s4-4 3-10c-2 1-6 1-8 0z" fill="#ff7a8a"/><path d="M32 48v6" stroke="#d24a5c" stroke-width="1.2"/></g></svg>';   // p13: original cartoon mad professor (wild white hair, brass goggles, tongue out) for the Mad Genius tier
-function tierOf(i) { var L = RG.LEVELS[i]; return L && L.tier && RG.TIERS[L.tier] ? L.tier : null; }
+function tierOf(i) { var L = LV(i); return L && L.tier && RG.TIERS[L.tier] ? L.tier : null; }
 function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chapters), difficulty badges on the tougher tiles. No path line.
   var sc = $('mapScroll'), host = $('map'); host.innerHTML = ''; host.className = 'grid';
   var vintage = SKIN !== 'modern';
   sc.style.backgroundImage = vintage && TEXTURES.bg && TEXTURES.bg.parchment ? 'url(' + TEXTURES.bg.parchment + ')' : '';
-  var N = RG.LEVELS.length, cur0 = curLv(), row = document.createElement('div'); row.className = 'grow'; host.appendChild(row);
+  var N = RG.LEVELS.length, cur0 = curLv();
+  if (RG.LAB && RG.LAB.length) {   // p15: Challenge Lab: the open-space prototypes, always unlocked, at the very top of the picker
+    var lh = document.createElement('div'); lh.className = 'labhead'; lh.innerHTML = '<b>Challenge Lab</b><span>Prototype puzzles: open space, few parts. All unlocked.</span>'; host.appendChild(lh);
+    var lrow = document.createElement('div'); lrow.className = 'grow labrow'; host.appendChild(lrow);
+    RG.LAB.forEach(function (LB, k) {
+      var li = LAB0 + k, tr = tierOf(li), TI = tr ? RG.TIERS[tr] : null, st = save.done[li] ? 'done' : 'open';
+      var cell = document.createElement('div'); cell.className = 'gcell';
+      var b = document.createElement('button'); b.className = 'node lab ' + st + (tr ? ' tier-' + tr : ''); b.id = 'lab' + (k + 1); b.dataset.lv = li; if (tr) b.dataset.tier = tr;
+      b.setAttribute('aria-label', 'Challenge ' + (LB.lab || 'P' + (k + 1)) + (TI ? ' (' + TI.label + ')' : '') + (st === 'done' ? ' (solved)' : ''));
+      b.innerHTML = '<span class="nn">' + (LB.lab || 'P' + (k + 1)) + '</span>' + (st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '');
+      b.onclick = (function (li) { return function () { audio(); SFX.pick(); loadLevel(li); }; })(li);
+      if (tr === 'genius') { var mg0 = document.createElement('span'); mg0.className = 'mgbadge'; mg0.innerHTML = GENIUS_SVG; b.appendChild(mg0); }
+      cell.appendChild(b); lrow.appendChild(cell);
+      if (TI) { var tb0 = document.createElement('div'); tb0.className = 'tierpill tier-' + tr; tb0.textContent = TI.label.toUpperCase(); var bx0 = document.createElement('div'); bx0.className = 'gtools'; bx0.appendChild(tb0); cell.appendChild(bx0); }
+    });
+    var lh2 = document.createElement('div'); lh2.className = 'labhead lv'; lh2.innerHTML = '<b>Levels</b>'; host.appendChild(lh2);
+  }
+  var row = document.createElement('div'); row.className = 'grow'; host.appendChild(row);
   function tag(cell, k, locked) {
     var tg = document.createElement('div'); tg.className = 'tooltag' + (locked ? ' lockd' : '');
     var ic = document.createElement('canvas'); ic.width = ic.height = 96; iconDraw(ic, k); tg.appendChild(ic);
@@ -4305,7 +4373,7 @@ function onWin() {
   setTimeout(function () {
     SFX.win(); winShown = true;
     $('wText').textContent = 'It worked in ' + (sim.winStep / 60).toFixed(1) + ' seconds.' + (wst ? ' Try ' + wst.attempts + (wst.hintsUsed ? ' · ' + wst.hintsUsed + ' hint' + (wst.hintsUsed > 1 ? 's' : '') : '') + '.' : '');
-    var hasNext = cur + 1 < RG.LEVELS.length;   // proto9: last level: no duplicate menu button; Main Menu becomes the main (green) button
+    var hasNext = hasNextLv(cur);   // proto9: last level: no duplicate menu button; Main Menu becomes the main (green) button
     $('wNext').textContent = 'Next level ▶'; $('wNext').style.display = hasNext ? '' : 'none';
     $('wLevels').className = hasNext ? 'btn brass' : 'btn go';
     $('win').classList.add('show');
@@ -4333,7 +4401,7 @@ function stepParticles(dt) {
 /* ---------- drawing ---------- */
 function OUTC() { return SKIN === 'modern' ? 'rgba(120,88,48,0.6)' : '#3d2210'; }
 function kindKey(k) { return k === 'bowling' && SKIN !== 'modern' ? TH.ball : k; }
-// Curved plank: quarter-circle wooden ramp drawn procedurally in the plank's wood style
+// Curved plank: 60 degree wooden arc (p15) drawn procedurally in the plank's wood style
 function drawCurve(c, x, y, rot) {
   var C = RG.CURVE, g = RG.curveGeom(x, y, rot), ri = C.ri, ro = C.ri + C.t;
   c.save();
@@ -4641,6 +4709,11 @@ function render0() {
   var dpr = window.devicePixelRatio || 1; PX = scale * dpr;
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, -RG.TOP * scale * dpr);
   shadowOff(ctx); bg(ctx);
+  if (mode === 'build' && level.noZones) level.noZones.forEach(function (Z) {   // p15: Challenge Lab no-build zones: soft grey hatch + dashed edge
+    ctx.save(); ctx.beginPath(); ctx.rect(Z[0], Z[1], Z[2], Z[3]); ctx.clip(); ctx.fillStyle = 'rgba(90,90,100,0.10)'; ctx.fillRect(Z[0], Z[1], Z[2], Z[3]);
+    ctx.strokeStyle = 'rgba(90,90,100,0.20)'; ctx.lineWidth = 2; for (var hx = Z[0] - Z[3]; hx < Z[0] + Z[2]; hx += 12) { ctx.beginPath(); ctx.moveTo(hx, Z[1] + Z[3]); ctx.lineTo(hx + Z[3], Z[1]); ctx.stroke(); }
+    ctx.restore(); ctx.save(); ctx.strokeStyle = 'rgba(90,90,100,0.45)'; ctx.lineWidth = 1.2; ctx.setLineDash([6, 4]); ctx.strokeRect(Z[0] + 0.6, Z[1] + 0.6, Z[2] - 1.2, Z[3] - 1.2); ctx.restore();
+  });
   if (drag && drag.moved) { // where this kind of part connects: dashed highlight on the free snap cells
     (level.snap || []).forEach(function (z) {
       if (z.parts.indexOf(drag.part) < 0) return;
@@ -4779,7 +4852,9 @@ function render0() {
     var ex = rp.b.x, ey = rp.b.y + (rp.b.kind === 'balloon' ? 18 : 0);
     ctx.save(); ctx.lineCap = 'round';
     var ay0 = rp.ay; if (rp.plat && ey > rp.ay) ay0 = rp.ay + 6;   // tied under a pulley plate: the rope leaves the plate's underside, not its top
-    if (!rp.cut) drawRope(ctx, rp.ax, ay0, ex, ey);
+    var wireT = RG.isWireTether && RG.isWireTether(rp);   // p15: balloon tethers are thin steel wire (fireproof, scissors only)
+    if (!rp.cut) { if (wireT) drawWire(ctx, rp.ax, ay0, ex, ey); else drawRope(ctx, rp.ax, ay0, ex, ey); }
+    else if (rp.tail && wireT) { var wch = rp.tail.chain; for (var wk = 0; wk + 1 < wch.length; wk++) drawWire(ctx, wch[wk].x, wch[wk].y, wch[wk + 1].x, wch[wk + 1].y); }
     else if (rp.tail) {   // proto9: the cut stub is a limp chain (engine ropeTails): it falls over and drapes instead of standing like a stick
       var tch = rp.tail.chain;
       if (SKIN === 'modern' && modImgOK('rope_tile')) modernRopePath(ctx, tch.map(function (q) { return [q.x, q.y]; }), 3.6);
@@ -5045,6 +5120,15 @@ function wireToolHints(s) {
   ctx.fillText(wireFrom ? (wireFrom.kind === 'battery' ? 'Now tap the fan or motor' : 'Now tap a battery') : 'Wire: tap a battery, then a fan or motor', RG.W / 2, 15.5); ctx.restore();
 }
 // hemp rope: two twisted strands (diagonal stripes), tan with a darker outline
+// p15: thin steel wire (balloon tethers): dark edge, silver core, a bright glint line
+function drawWire(c, x0, y0, x1, y1) {
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = 'rgba(0,0,0,0.25)'; c.lineWidth = 2.6; c.beginPath(); c.moveTo(x0 + 0.8, y0 + 0.8); c.lineTo(x1 + 0.8, y1 + 0.8); c.stroke();
+  c.strokeStyle = '#4b5562'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  c.strokeStyle = '#c9d2dc'; c.lineWidth = 1.2; c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 0.5; c.beginPath(); c.moveTo(x0 - 0.3, y0); c.lineTo(x1 - 0.3, y1); c.stroke();
+  c.restore();
+}
 function drawRope(c, x0, y0, x1, y1, w) {
   w = w || 4.2; var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 0.5) return;
   c.save(); c.translate(x0, y0); c.rotate(Math.atan2(dy, dx)); c.lineCap = 'round';
@@ -5100,7 +5184,8 @@ function devShot() {
     return true;
   }
   var li = (+q.l || 1) - 1; loadLevel(li);
-  var sol = RG.LEVELS[li].solution; placed = loadPlaced(sol.slice(0, q.n != null ? +q.n : sol.length));
+  if (q.p != null) { li = LAB0 + (+q.p || 1) - 1; loadLevel(li); }   // p15: #shot=build&p=2 opens Challenge P2
+  var sol = LV(li).solution; placed = loadPlaced(sol.slice(0, q.n != null ? +q.n : sol.length));
   if (q.layout) placed = loadPlaced(JSON.parse(decodeURIComponent(q.layout)));
   preview = RG.build(level, placed, true); buildTray();
   if (q.shot === 'run') {
@@ -5113,7 +5198,7 @@ function devShot() {
   devExtras(q);
   return true;
 }
-window.__p10 = { particles: function () { return particles; }, spinAt: function (x, y) { return spinAt(x, y); }, spin: function () { return SPIN; }, placed: function () { return placed; }, shreds: function (x, y) { balloonShreds({ x: x, y: y }); }, embers: function (x, y) { emberBurst({ x: x, y: y }); }, preview: function () { return preview; }, refresh: function () { refresh(); }, beltFrom: function () { return beltFrom; } };   // proto10 test hooks
+window.__p10 = { particles: function () { return particles; }, spinAt: function (x, y) { return spinAt(x, y); }, spin: function () { return SPIN; }, placed: function () { return placed; }, shreds: function (x, y) { balloonShreds({ x: x, y: y }); }, embers: function (x, y) { emberBurst({ x: x, y: y }); }, preview: function () { return preview; }, refresh: function () { refresh(); }, sim: function () { return sim; }, beltFrom: function () { return beltFrom; } };   // proto10 test hooks
 window.__sim = function () { return sim; }; window.__mode = function () { return mode; };   // test hook
 document.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
 setTheme('parchment');
