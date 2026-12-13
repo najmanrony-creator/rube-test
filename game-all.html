@@ -360,6 +360,8 @@ html:not(.skin-modern) .gsoon{border-color:rgba(90,58,24,.4);color:#6a4a22;font-
 /* picker: big Free Play (Landscape) card next to the Challenge Lab */
 .freecard{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 12px;padding:10px 14px;border-radius:16px;border:0;cursor:pointer;font:inherit;text-align:left;color:#fff;
  background:linear-gradient(#58875f,#3f6a46);box-shadow:0 0 0 2px #6f9d76,0 4px 0 #2d4f33,0 7px 12px rgba(0,0,0,.25)}
+.freerow{display:flex;gap:10px;width:100%;margin:2px 0 12px}.freerow .freecard{flex:1 1 0;width:auto;min-width:0;margin:0}.freerow .freecard small{font-size:10.5px}
+.ronycard{background:linear-gradient(#b8843f,#8d5f28)!important;box-shadow:0 0 0 2px #cf9d5c,0 4px 0 #5f3f17,0 7px 12px rgba(0,0,0,.25)!important}
 .freecard:active{transform:translateY(3px)}
 .freecard svg{flex:none;width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .freecard b{display:block;font-size:17px;font-weight:900}
@@ -2549,7 +2551,9 @@ RG.LAB = [
 /* Challenge P3 */
 {lab: "P3",name: "P3 Steel Wire",tier: "insane",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,plank: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 50,w: 84,h: 10},{t: "block",x: 96,y: 50,w: 44,h: 10},{t: "rope",anchor: [90,4],to: "bb"},{part: "bowling",c: 1.75,r: 2,id: "bb"},{t: "block",x: 0,y: 240,w: 290,h: 10},{t: "block",x: 440,y: 300,w: 120,h: 60},{part: "balloon",c: 11.5,r: 3,id: "bl"},{t: "rope",anchor: [480,300],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 0.25,dy: 4.8672},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 11.5,r: 6}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 11.5,r: 4.5}]},{name: "candle + curve + scissors, no bridge",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]},{name: "candle + plank + scissors, no curve",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P4 */
-{lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9}
+{lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9},
+/* Challenge R */
+{lab: "R",name: "Rony's Level",rony: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2706,r: 4.7665},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
 ];
 RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
@@ -3412,8 +3416,8 @@ function trimPlaced(list) {   // p13: drop only what the tray can't cover (and w
 var LAB0 = 100;
 function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
-function lvTitle(i) { return isLab(i) ? 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))) : 'Level ' + (i + 1); }
-function hasNextLv(i) { return isLab(i) ? i - LAB0 + 1 < (RG.LAB || []).length : i + 1 < RG.LEVELS.length; }
+function lvTitle(i) { return isLab(i) ? (LV(i).rony ? LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1)))) : 'Level ' + (i + 1); }
+function hasNextLv(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0 + 1] && !(RG.LAB || [])[i - LAB0 + 1].rony ? true : false : i + 1 < RG.LEVELS.length; }
 function loadLevel(i) {
   countFail(); hintFx = null; clearNotices();
   cur = i; level = LV(i); RG.setBoard(level); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
@@ -4351,11 +4355,19 @@ function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chap
   var N = RG.LEVELS.length, cur0 = curLv();
   var fc = document.createElement('button'); fc.className = 'freecard'; fc.id = 'freeLand';   // landscape: one tap into the wide Free Play board
   fc.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14.7 6.3a3.6 3.6 0 0 0-4.6 4.6L4.3 16.7a1.6 1.6 0 0 0 2.3 2.3l5.8-5.8a3.6 3.6 0 0 0 4.6-4.6l-2.2 2.2-2.1-.4-.4-2.1z"/></svg><span><b>Free Play (Landscape)</b><small>Wide open board, every tool. Build your own contraption.</small></span>';
-  fc.onclick = function () { audio(); SFX.pick(); loadFree(); }; host.appendChild(fc);
+  fc.onclick = function () { audio(); SFX.pick(); loadFree(); };
+  var frow = document.createElement('div'); frow.className = 'freerow'; frow.appendChild(fc); host.appendChild(frow);
+  (RG.LAB || []).forEach(function (LB, k) {   // Rony's own example level: its own card beside Free Play
+    if (!LB.rony) return;
+    var rc = document.createElement('button'); rc.className = 'freecard ronycard'; rc.id = 'ronyLevel'; rc.dataset.lv = LAB0 + k;
+    rc.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="2.6"/><path d="M9 8l7 4M5 20h14M16 12l3 8"/><circle cx="18" cy="17" r="1.8"/></svg><span><b>Rony\'s Level</b><small>Build the chain, drop the bowling ball in the bucket.</small></span>';
+    rc.onclick = function () { audio(); SFX.pick(); loadLevel(LAB0 + k); }; frow.appendChild(rc);
+  });
   if (RG.LAB && RG.LAB.length) {   // p15: Challenge Lab: the open-space prototypes, always unlocked, at the very top of the picker
     var lh = document.createElement('div'); lh.className = 'labhead'; lh.innerHTML = '<b>Challenge Lab (P1\u2013P4)</b><span>Landscape prototypes: wide open space, few parts. All unlocked.</span>'; host.appendChild(lh);
     var lrow = document.createElement('div'); lrow.className = 'grow labrow'; host.appendChild(lrow);
     RG.LAB.forEach(function (LB, k) {
+      if (LB.rony) return;
       var li = LAB0 + k, tr = tierOf(li), TI = tr ? RG.TIERS[tr] : null, st = save.done[li] ? 'done' : 'open';
       var cell = document.createElement('div'); cell.className = 'gcell';
       var b = document.createElement('button'); b.className = 'node lab ' + st + (tr ? ' tier-' + tr : ''); b.id = 'lab' + (k + 1); b.dataset.lv = li; if (tr) b.dataset.tier = tr;
