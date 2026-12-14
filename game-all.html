@@ -2638,6 +2638,19 @@ Object.keys(NUDGE).forEach(function (n) { Object.keys(NUDGE[n]).forEach(function
 [0, 2, 3].forEach(function (k) { RG.LAB[k].noRest = true; });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
 
+/* Dec 14: new main levels first, the original 25 follow as the Classic set (Classic 1-25) */
+RG.NNEW = 7;
+RG.LEVELS.forEach(function (L, i) { L.classic = i + 1; });
+RG.LEVELS = [
+{cols: 14,rows: 9,name: "First Roll",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1,plank: 1},scenery: [{part: "plank",c: 1,r: 2,rot: 1},{part: "bowling",c: 0.6,r: 1.3},{t: "block",x: 352,y: 240,w: 12,h: 120},{t: "basket",c: 10.5,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 3,r: 3.5},{part: "plank",c: 6.5,r: 5}],fresh: true},
+{cols: 14,rows: 9,name: "Hot Air",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,curve: 1},scenery: [{part: "plank",c: 3.5,r: 2.5,rot: 7},{part: "bowling",c: 4.3,r: 1.75},{t: "seg",a: [220,280],b: [420,280]},{part: "balloon",c: 8,r: 7}],solution: [{part: "curve",c: 0,r: 4.5,rot: 0},{part: "fan",c: 5.5,r: 7.5,rot: 0,dy: 1}],fresh: true},
+{cols: 14,rows: 9,name: "Glass Act",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1,plank: 1},scenery: [{part: "plank",c: 1,r: 2,rot: 1},{part: "steel",c: 0.6,r: 1.45},{t: "seg",a: [280,206],b: [340,222],glass: true},{t: "seg",a: [340,222],b: [400,206],glass: true},{part: "bowling",c: 8,r: 4.6},{t: "basket",c: 10.5,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 3.5,r: 4,rot: 0},{part: "plank",c: 5,r: 5,rot: 7}],fresh: true},
+{cols: 14,rows: 9,name: "Belt Kick",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{part: "conveyor",c: 3,r: 6,rot: 1},{part: "bowling",c: 3,r: 5.4},{t: "basket",c: 1,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 9,r: 5,rot: 11}],fresh: true,tier: "hard"},
+{cols: 14,rows: 9,name: "Relay",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {plank: 1,fan: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{part: "conveyor",c: 8.5,r: 5,rot: 1},{part: "bowling",c: 8.5,r: 4.4},{t: "seg",a: [100,280],b: [240,280]},{part: "balloon",c: 3.75,r: 7},{t: "block",x: 345,y: 332,w: 10,h: 28}],solution: [{part: "plank",c: 11,r: 4,rot: 0},{part: "fan",c: 5.5,r: 7.5,rot: 1,dy: 1}],fresh: true,tier: "hard"},
+{cols: 14,rows: 9,name: "Snip",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {scissors: 1,curve: 1,plank: 1},scenery: [{t: "seg",a: [0,90],b: [150,110]},{part: "bowling",c: 0.5,r: 1.55},{t: "block",x: 440,y: 300,w: 120,h: 60},{part: "balloon",c: 12,r: 4,id: "bl"},{t: "rope",anchor: [500,300],to: "bl"},{t: "block",x: 300,y: 310,w: 14,h: 50}],solution: [{part: "curve",c: 4.5,r: 4,rot: 0},{part: "plank",c: 8,r: 6,rot: 1},{part: "scissors",c: 12,r: 6.5,rot: 0,dy: 8.3}],fresh: true,tier: "hard"},
+{cols: 14,rows: 9,name: "Chain Reaction",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {curve: 2,fan: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{part: "conveyor",c: 3,r: 6,rot: 1},{part: "bowling",c: 3,r: 5.4},{t: "seg",a: [200,276],b: [380,276]},{part: "balloon",c: 7.25,r: 7}],solution: [{part: "curve",c: 9,r: 5,rot: 11},{part: "curve",c: 0.5,r: 7,rot: 1},{part: "fan",c: 4,r: 7.5,rot: 0,dy: 1}],fresh: true,tier: "genius"}
+].concat(RG.LEVELS);
+
 </script>
 <script id="art">
 /* ===== ART: every look comes from here. =====
@@ -3175,7 +3188,7 @@ var STORE = 'rgproto1';
 var save = { done: {}, layouts: {} };
 /* p14: the redesigned campaign (Levels 6-25 rebuilt) starts everyone from scratch ONCE: old progress, layouts, stats and hints are wiped
    the first time this build runs (a marker key remembers it); new progress saves normally afterwards. ?reset=1 in the URL wipes it on demand. */
-var CAMPAIGN = 'r14-redesign';
+var CAMPAIGN = 'r15-new10';   // Dec 14: new main levels 1-N + Classic set: everyone starts fresh
 try {
   var wantReset = /[?&]reset=1(&|$)/.test(location.search || '');
   if (wantReset || localStorage.getItem(STORE + '.campaign') !== CAMPAIGN) { localStorage.removeItem(STORE); localStorage.setItem(STORE + '.campaign', CAMPAIGN); }
@@ -3190,6 +3203,7 @@ if ((save.rotv || 0) < 8) { Object.keys(save.layouts || {}).forEach(function (k)
 if (save.rotv < 9) { Object.keys(save.layouts || {}).forEach(function (k) { (save.layouts[k] || []).forEach(function (q) { if (q && q.part === 'fan' && q.rot != null) q.rot = RG.fanR8(q.rot) === 4 ? 1 : 0; }); }); save.rotv = 9; }
 /* p15: curved planks are 60 degree arcs turning in 30 degree steps (12 rots); an old 45-degree rot k becomes round(1.5k). */
 if (save.rotv < 12) { Object.keys(save.layouts || {}).forEach(function (k) { (save.layouts[k] || []).forEach(function (q) { if (q && q.part === 'curve' && q.rot != null) q.rot = Math.round(q.rot * 1.5) % 12; }); }); save.rotv = 12; }
+if (save.rotv < 13) save.rotv = 13;   /* Dec 14: save version 13 (new main levels; indices shifted, campaign reset) */
 function persist() { try { localStorage.setItem(STORE, JSON.stringify(save)); } catch (e) {} }
 
 var cur = 0, level = null, placed = [], mode = 'build', sim = null, preview = null, acc = 0, last = 0, frozen = false, paused = false, clearArmed = 0;
@@ -3496,7 +3510,7 @@ function trimPlaced(list) {   // p13: drop only what the tray can't cover (and w
 var LAB0 = 100;
 function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
-function lvTitle(i) { return isLab(i) ? (LV(i).rony ? LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1)))) : 'Level ' + (i + 1); }
+function lvTitle(i) { if (isLab(i)) return LV(i).rony ? LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))); var L = LV(i); if (L && L.classic) return 'Classic ' + L.classic; return 'Level ' + (i + 1) + (L && L.name ? ': ' + L.name : ''); }
 function hasNextLv(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0 + 1] && !(RG.LAB || [])[i - LAB0 + 1].rony ? true : false : i + 1 < RG.LEVELS.length; }
 function loadLevel(i) {
   countFail(); hintFx = null; clearNotices();
@@ -4419,8 +4433,8 @@ function drawHintGhost(c, s) {
 }
 
 /* ---------- proto10: the Main Menu is a level map ---------- */
-function unlockedLv(i) { return i === 0 || !!save.done[i] || !!save.done[i - 1]; }
-function curLv() { for (var i = 0; i < RG.LEVELS.length; i++) if (!save.done[i]) return i; return RG.LEVELS.length - 1; }
+function unlockedLv(i) { return i === 0 || i >= (RG.NNEW || 0) || !!save.done[i] || !!save.done[i - 1]; }   // the Classic set is always open
+function curLv() { var N = RG.NNEW || RG.LEVELS.length; for (var i = 0; i < N; i++) if (!save.done[i]) return i; for (i = N; i < RG.LEVELS.length; i++) if (!save.done[i]) return i; return RG.LEVELS.length - 1; }
 function introTools(i) { var L = RG.LEVELS[i], seen = {}; for (var j = 0; j < i; j++) (RG.LEVELS[j].newTools || []).forEach(function (k) { seen[k] = 1; }); return (L.newTools || []).filter(function (k) { return !seen[k] && RG.PARTS[k]; }).slice(0, 2); }
 function isIntro(i) { return introTools(i).length > 0; }
 var LOCK_SVG = '<svg viewBox="0 0 24 24"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h.9c.8 0 1.4.6 1.4 1.4v8.2c0 .8-.6 1.4-1.4 1.4H6.1c-.8 0-1.4-.6-1.4-1.4v-8.2c0-.8.6-1.4 1.4-1.4zm2.5 0h5V7.5a2.5 2.5 0 0 0-5 0z"/></svg>';
@@ -4470,12 +4484,13 @@ function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chap
     box.appendChild(tg);
   }
   for (var i = 0; i < N; i++) {
+    if (RG.NNEW && i === RG.NNEW) { var ch = document.createElement('div'); ch.className = 'labhead lv'; ch.innerHTML = '<b>Classic Levels</b><span>The original 25 puzzles. All unlocked.</span>'; host.appendChild(ch); row = document.createElement('div'); row.className = 'grow'; host.appendChild(row); }
     var st = save.done[i] ? 'done' : !unlockedLv(i) ? 'locked' : i === cur0 ? 'cur' : 'open';
     var tr = tierOf(i), TI = tr ? RG.TIERS[tr] : null;
     var cell = document.createElement('div'); cell.className = 'gcell';
     var b = document.createElement('button'); b.className = 'node ' + st + (tr ? ' tier-' + tr : ''); b.id = 'node' + (i + 1); b.dataset.lv = i; if (tr) b.dataset.tier = tr;
-    b.setAttribute('aria-label', 'Level ' + (i + 1) + (TI ? ' (' + TI.label + ')' : '') + (st === 'locked' ? ' (locked)' : st === 'done' ? ' (solved)' : ''));
-    b.innerHTML = '<span class="nn">' + (i + 1) + '</span>' + (st === 'locked' ? '<span class="lk">' + LOCK_SVG + '</span>' : st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '') + (st === 'cur' ? '<span class="ph">PLAY</span>' : '');
+    b.setAttribute('aria-label', lvTitle(i) + (TI ? ' (' + TI.label + ')' : '') + (st === 'locked' ? ' (locked)' : st === 'done' ? ' (solved)' : ''));
+    b.innerHTML = '<span class="nn">' + (LV(i).classic ? 'C' + LV(i).classic : (i + 1)) + '</span>' + (st === 'locked' ? '<span class="lk">' + LOCK_SVG + '</span>' : st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '') + (st === 'cur' ? '<span class="ph">PLAY</span>' : '');
     b.onclick = (function (i, st) { return function () {
       audio();
       if (st === 'locked' && !(lockTapAt[i] && performance.now() - lockTapAt[i] < 3000)) { lockTapAt[i] = performance.now(); SFX.bad(); mapToast('Locked: solve Level ' + i + ' first. (Test build: tap again to open it.)'); return; }
