@@ -2,7 +2,16 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rube Test">
+<meta name="theme-color" content="#2a1608">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>Chain Reaction Workshop – prototype</title>
+<script>(function(){try{if(window.navigator.standalone||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||(window.matchMedia&&window.matchMedia('(display-mode: fullscreen)').matches))document.documentElement.classList.add('standalone');if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(function(){});}catch(e){}})();</script>
 <style>
 :root{
  --rv:radial-gradient(circle at 50% 50%,#fff3b8 0,#e0b84f 38%,#8a6420 68%,rgba(0,0,0,0) 72%),radial-gradient(circle at 50% 50%,#fff3b8 0,#e0b84f 38%,#8a6420 68%,rgba(0,0,0,0) 72%),radial-gradient(circle at 50% 50%,#fff3b8 0,#e0b84f 38%,#8a6420 68%,rgba(0,0,0,0) 72%),radial-gradient(circle at 50% 50%,#fff3b8 0,#e0b84f 38%,#8a6420 68%,rgba(0,0,0,0) 72%);
@@ -11,7 +20,7 @@
 }
 :root{--wood:url(data:image/jpeg;base64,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)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;color:#f6ecd2;touch-action:none;
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;font-family:-apple-system,system-ui,"Segoe UI",sans-serif;color:#f6ecd2;touch-action:none;
  background:linear-gradient(rgba(20,10,2,.55),rgba(20,10,2,.65)),var(--wood) #3a2412;background-size:auto,300px}
 #app{display:flex;flex-direction:column;height:100vh;height:100dvh;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:6px;padding:3px 6px 3px}
@@ -327,6 +336,7 @@ html:not(.skin-modern) .gsoon{border-color:rgba(90,58,24,.4);color:#6a4a22;font-
 #goalInline{display:none}
 #rotTip{display:none;flex:none;text-align:center;font-size:12px;font-weight:700;padding:4px 10px;background:#f3b93c;color:#2a1a00}
 #app.inlevel.wantland #rotTip{display:block}
+html.standalone #rotTip{display:none!important}
 @media (orientation:landscape){
  #app.inlevel.wantland #rotTip{display:none}
  header{padding:2px 8px;gap:8px;min-height:40px;flex:none}
@@ -452,7 +462,7 @@ var SPRING_ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Ma
 var SPRING_TIP = 0.35, SPRING_EDGE = 0.55;   // proto8: a hit near the plate's edge tips it: none in the stiff middle (|offset| < 55% of the half plate), growing to tan 0.35 (about 19 degrees) at the edge; past the edge the rounded corner's own normal is used
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
-var SEE = { L: 48, LIM: 0.42, I: 1600, WMAX: 14, CLX: 2, CLW: 1.6, CLT: 3.5 };   // p13: cleat inset from the end, cleat half-width, cleat top above the board surface
+var SEE = { L: 48, LIM: 0.42, I: 1600, WMAX: 14, CLX: 2, CLW: 1.6, CLT: 4.5 };   // p13: cleat inset from the end, cleat half-width, cleat top above the board surface
 SEE.CLH = 4 + SEE.CLT - SEE.CLW;   // cleat segment length from the board centreline (board hw 4)
 function seeTh(rot) { var k = (rot || 0) % 3; return k === 1 ? SEE.LIM : k === 2 ? -SEE.LIM : 0; }   // p13: 0 flat, 1 left side up, 2 right side up                      // seesaw: half length, tilt limit, inertia, max spin
 var PUL = { half: 34, X: 18, HW: 12, mid: 80, top: 14, rope: 1.0, MP: 0.6, wheelBot: 22, S: 1.6, R: 17.6 };   // X: platform centre offset = where the rope leaves the wheel, so the ropes hang vertically      // pulley: plate travel, plate x offset, plate half width, rest depth below the cell centre
@@ -483,12 +493,12 @@ var PARTS = {
   bowling:  { label: 'Bowling', rots: 1, info: 'Heavy. Smashes glass.' },
   steel:    { label: 'Steel Ball', rots: 1, info: 'Small, dense and magnetic: a magnet pulls it. Smashes glass.' },
   balloon:  { label: 'Balloon',      rots: 1, info: 'Floats up when let go.' },
-  fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). Needs power from a battery.' },
-  battery:  { label: 'Battery',      rots: 1, info: 'Powers a fan or motor it touches, or one at the end of each wire.' },
-  wire:     { label: 'Wire',         rots: 1, info: 'A stretchy cable: tap a battery, then the fan or motor it should power.', link: true },
+  fan:      { label: 'Fan',          rots: 2, info: 'Blows right or left (mirror it with the rotate button). A small lever on its back switches it on when something hits it hard enough; it then stays on.' },
+  battery:  { label: 'Battery',      rots: 1, info: 'No longer powers anything (fans, motors and conveyors now have their own back lever). Kept for future parts.' },
+  wire:     { label: 'Wire',         rots: 1, info: 'No longer powers anything (fans, motors and conveyors now have their own back lever). Kept for future parts.', link: true },
   gear:     { label: 'Gear',         rots: 1, info: 'Bolted to the wall. Drop it next to another gear and it snaps so the teeth interlock; meshed gears turn opposite ways. A gap means no turning.' },
   drivebelt:{ label: 'Drive Belt',   rots: 1, info: 'A stretchy rubber belt: tap a motor, gear or conveyor wheel, then a second wheel up to 4 cells away. Both wheels turn the same way.', link: true, dbelt: true },
-  conveyor: { label: 'Conveyor',     rots: 2, info: 'A 3-cell conveyor belt bolted to the wall. Mesh a gear or a motor with its big drive wheel and the belt carries balls along. The rotate button puts the drive wheel on the other end.' },
+  conveyor: { label: 'Conveyor',     rots: 2, info: 'A 3-cell conveyor belt bolted to the wall. Hit the small lever on its back end to switch it on; the arrow shows which way it carries balls. The rotate button mirrors it. A gear or motor meshed with its big drive wheel can also drive it.' },
   scissors: { label: 'Scissors',     rots: 8, info: 'Snip! Cuts a rope when a ball hits the handles. Rotate them in 45° steps.' },
   spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
   square:   { label: 'Square Block', rots: 1, info: 'A small plywood square bolted to the wall through its centre. Solid: things rest on it, lean against it and bounce off it.' },
@@ -499,7 +509,7 @@ var PARTS = {
   candle:   { label: 'Candle',       rots: 1, info: 'Burns a rope that touches its flame. Pops balloons. It can\'t burn a balloon\'s steel wire.' },
   bell:     { label: 'Bell',         rots: 1, info: 'A level goal: ring it (once or N times). Levels stand it on a shelf or bolt it to the wall.', prop: true },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
-  motor:    { label: 'Motor',        rots: 1, info: 'Powered by a battery, it spins the pulley on its shaft. Its plastic housing has no teeth: link the pulley to a gear or a conveyor with a Drive Belt. Free Play only.', free: true },
+  motor:    { label: 'Motor',        rots: 2, info: 'Hit the small lever on its back to switch it on; it spins the pulley on its shaft (the arrow shows which way; the rotate button mirrors it). Its plastic housing has no teeth: link the pulley to a gear or a conveyor with a Drive Belt. Free Play only.', free: true },
   rope:     { label: 'Rope',         rots: 1, info: 'Drop the rope on a part (or the top edge) to tie its first end there. Then drag the glowing loose end onto another part to tie it. The rope is 4 cells long; tap an end to untie it.', rope: true },
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
@@ -932,7 +942,7 @@ function settleBench(items, edit) {
   });
 }
 function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; q.ref = o.id || ('s' + i); return q; }); }
-function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, dx: o.dx, pin: o.pin, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor, ends: o.ends, len: o.len }; }).filter(Boolean); }
+function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, dy: o.dy, dx: o.dx, pin: o.pin, on: o.on, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor, ends: o.ends, len: o.len }; }).filter(Boolean); }
 function benchSnap(level, placed, p, skip, zone) {
   var B = benchB(p); if (B == null) return { c: p.c, r: p.r, dy: p.dy || 0 };
   var items = sceneryCopy(level).concat(placedCopy(placed, skip));
@@ -1228,7 +1238,7 @@ function build(level, placed) {
       }
       case 'fan': {
         var fr8 = fanR8(it.rot), d = FAN_DIRS[fr8];
-        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: fr8, powered: false, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
+        s.fans.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dx: d[0], dy: d[1], rot: fr8, powered: !!(it.on || level.startOn), on: !!(it.on || level.startOn), swAt: -9999, ang: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         addBox(s, x - 14, y - 14, 28, 28, 'fan');
         addSeg(s, x, y + 14, x, y + 30, { hw: 3, kind: 'fan' }); addSeg(s, x - 12, y + 34, x + 12, y + 34, { hw: 3, kind: 'fan' });   // stand and foot are solid too
         break;
@@ -1237,7 +1247,7 @@ function build(level, placed) {
       case 'wire': s.wires.push({ from: it.from, to: it.to, a: null, b: null, powered: false, fixed: it.fixed }); break;
       case 'drivebelt': s.dbelts.push({ ref: it.ref, from: it.from, to: it.to, ok: false, ang: 0, fixed: it.fixed }); break;
       case 'gear': s.gears.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, dir: 0, ang: 0, fixed: it.fixed }); addSeg(s, x, y - 0.5, x, y + 0.5, { hw: 16.5, kind: 'gear', e: 0.3, fric: 0.02 }); break;   // a solid steel gear
-      case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, powered: false, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
+      case 'motor': s.motors.push({ ref: it.ref, c: it.c, r: it.r, x: x, y: y, rot: (it.rot || 0) % 2, face: (it.rot || 0) % 2 ? -1 : 1, powered: !!(it.on || level.startOn), on: !!(it.on || level.startOn), swAt: -9999, dir: 0, ang: 0, fixed: true, fallD: it.fallD || 0, _it: it }); addBox(s, x - 15, y - 13, 30, 26, 'motor'); break;
       case 'belt': {
         var yy = cy(it.r), sg = addSeg(s, it.c1 * CELL + 6, yy, (it.c2 + 1) * CELL - 6, yy, { hw: 8, kind: 'belt', e: 0.1 });
         s.belts.push({ ref: it.ref, c1: it.c1, c2: it.c2, r: it.r, drive: it.drive, seg: sg, dir: 0, ang: 0 }); break;
@@ -1245,7 +1255,7 @@ function build(level, placed) {
       case 'conveyor': {   // a placed conveyor: the same belt as Level 4's, plus its big drive wheel, which is solid like a gear
         var cg = convGeom(it), csg = addSeg(s, cg.ax, cg.y, cg.bx, cg.y, { hw: CONV.HW, kind: 'belt', e: 0.1 });
         addSeg(s, cg.dxw, cg.y - 0.5, cg.dxw, cg.y + 0.5, { hw: 16.5, kind: 'gear', e: 0.3, fric: 0.02 });
-        s.belts.push({ ref: it.ref, placed: true, x: cg.x, y: cg.y, dxw: cg.dxw, rot: (it.rot || 0) % 2, seg: csg, dir: 0, ang: 0, fixed: it.fixed }); break;
+        s.belts.push({ ref: it.ref, placed: true, x: cg.x, y: cg.y, dxw: cg.dxw, rot: (it.rot || 0) % 2, face: (it.rot || 0) % 2 ? -1 : 1, on: !!it.on, powered: !!it.on, swAt: -9999, seg: csg, dir: 0, ang: 0, fixed: it.fixed }); break;
       }
       case 'scissors': var nS0g = s.segs.length, scT = scisTilt(it); s.scissors.push({ c: it.c, r: it.r, x: x, y: y, dir: scisDir(it), rot: (it.rot || 0) % 8, th: dynB ? 0 : scT, px: x, py: y, lx: 0, ly: 0, fired: false, snap: 0, cut: false, fixed: it.fixed, fallD: it.fallD || 0, _it: it });
         (function (sd) {   // solid: the two handle rings (a little inside the trigger radius, so touching a handle still snips), the pivot arm and the blades
@@ -1389,20 +1399,20 @@ function gearMesh(a, b) { var d = Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b
 function computePower(s) {
   var byRef = {};
   s.batteries.concat(s.fans, s.motors).forEach(function (o) { if (o.ref) byRef[o.ref] = o; });
-  s.fans.concat(s.motors).forEach(function (o) { o.powered = s.batteries.some(function (b) { return sideBySide(b, o); }); });
+  s.fans.concat(s.motors).forEach(function (o) { o.powered = !!o.on; });   // switch power: only the part's own lever turns it on (batteries and wires no longer power anything)
   s.wires.forEach(function (w) {
     var A = byRef[w.from], B = byRef[w.to];
     if (A && B && s.batteries.indexOf(B) >= 0 && s.batteries.indexOf(A) < 0) { var t = A; A = B; B = t; }   // either end order works
     w.a = A || null; w.b = B || null;
-    w.powered = !!(A && B && s.batteries.indexOf(A) >= 0 && (s.fans.indexOf(B) >= 0 || s.motors.indexOf(B) >= 0));
-    if (w.powered) B.powered = true;
+    w.powered = false;
   });
   var meshNodes = [], wheelRef = {}, q = [], links = [];
   s.gears.forEach(function (g) { g.dir = 0; g.wk = 'gear'; meshNodes.push(g); if (g.ref) wheelRef[g.ref] = g; });
-  s.motors.forEach(function (m) { m.dir = 0; m.wk = 'motor'; if (m.ref) wheelRef[m.ref] = m; if (m.powered && !m.gone) { m.dir = 1; q.push(m); } });
+  s.motors.forEach(function (m) { m.dir = 0; m.wk = 'motor'; if (m.ref) wheelRef[m.ref] = m; if (m.powered && !m.gone) { m.dir = m.face || 1; q.push(m); } });
   s.belts.forEach(function (b) {
     b.pulley = b.placed ? { x: b.dxw, y: b.y, dir: 0, belt: b, wk: 'wheel' } : { x: cx(b.drive), y: cy(b.r), dir: 0, belt: b, wk: 'wheel' };
     meshNodes.push(b.pulley); if (b.ref) wheelRef[b.ref] = b.pulley;
+    if (b.placed && b.on && !b.gone) { b.pulley.dir = b.face || 1; q.push(b.pulley); }
   });
   for (var i = 0; i < meshNodes.length; i++) for (var j = i + 1; j < meshNodes.length; j++) {
     var A = meshNodes[i], B = meshNodes[j]; if (A.belt && B.belt) continue;
@@ -1793,9 +1803,51 @@ function collideBell(s, b, bl) {
   b.contact = true;
 }
 
+
+/* Switch power: a fan, a motor and a placed conveyor each carry a small lever on their BACK. The lever flips ON when something hits it hard enough
+   (momentum, so a ball or domino merely resting against it never counts), then stays ON for good (no toggling off). Levels may start a part ON with
+   the per-part flag on:true (or every fan/motor/conveyor with level.startOn). Motor and conveyor spin comes from the way the part faces (rot 0 faces
+   right, clockwise / belt moving right; rot 1 is the mirror image); the lever is on the opposite side. */
+var SW = { LEN: 11, LEAN: 0.52, IMP: 90, VMIN: 60, IMPR: 40, VMINR: 80, RAD: 6, ANIM: 12 };
+function swGeom(o, kind) {
+  var sx = kind === 'fan' ? (o.dx >= 0 ? -1 : 1) : -(o.face || 1), th = o.th || 0, cs = Math.cos(th), sn = Math.sin(th);
+  var ox = kind === 'fan' ? sx * 14 : kind === 'motor' ? sx * 15 : sx * 60, oy = kind === 'fan' ? 4 : kind === 'motor' ? 5 : 6;
+  return { sx: sx, px: o.x + ox * cs - oy * sn, py: o.y + ox * sn + oy * cs, th: th };
+}
+/* lever angle from vertical, positive = leaning to the back (OFF); animates to -LEAN (ON) over SW.ANIM steps */
+function swLean(o, t) { if (!o.on) return SW.LEAN; var p = Math.max(0, Math.min(1, (t - o.swAt) / SW.ANIM)); p = 1 - (1 - p) * (1 - p); return SW.LEAN * (1 - 2 * p); }
+function swTip(o, kind) {   // the lever tip while OFF (the sensor point)
+  var g = swGeom(o, kind), a = SW.LEAN, lx = g.sx * Math.sin(a) * SW.LEN, ly = -Math.cos(a) * SW.LEN, cs = Math.cos(g.th), sn = Math.sin(g.th);
+  return { x: g.px + lx * cs - ly * sn, y: g.py + lx * sn + ly * cs };
+}
+function updateSwitches(s) {
+  var groups = [['fan', s.fans], ['motor', s.motors], ['belt', s.belts]], changed = false;
+  groups.forEach(function (G) {
+    G[1].forEach(function (o) {
+      if (G[0] === 'belt' && !o.placed) return;
+      if (o.on || o.gone) return;
+      var k = G[0] === 'belt' ? 'conv' : G[0], tip = swTip(o, k === 'conv' ? 'belt' : k), hit = false, i;
+      for (i = 0; i < s.bodies.length && !hit; i++) {
+        var b = s.bodies[i]; if (!b.alive) continue;
+        if (Math.hypot(b.x - tip.x, b.y - tip.y) > b.r + SW.RAD) continue;
+        var sp = Math.hypot(b.vx, b.vy); if (sp >= SW.VMIN && sp * b.mass >= SW.IMP) hit = true;
+      }
+      var rg = s.rigid || [];
+      for (i = 0; i < rg.length && !hit; i++) {
+        var q = rg[i]; if (!q.alive || (q.kind !== 'domino' && q.kind !== 'candle' && !isBench(q.kind))) continue;
+        if (s.bench && s.bench.some(function (e) { return e.rb === q && e.obj === o; })) continue;
+        var dx = tip.x - q.x, dy = tip.y - q.y, c2 = Math.cos(q.th), s2 = Math.sin(q.th), lx = dx * c2 + dy * s2, ly = -dx * s2 + dy * c2;
+        if (Math.abs(lx) > q.hw + SW.RAD || Math.abs(ly) > q.hh + SW.RAD) continue;
+        var sp2 = Math.hypot(q.vx - q.w * dy, q.vy + q.w * dx); if (sp2 >= SW.VMINR && sp2 * q.m >= SW.IMPR) hit = true;
+      }
+      if (hit) { o.on = true; o.powered = true; o.swAt = s.t; changed = true; s.events.push({ type: 'switch', x: tip.x, y: tip.y }); }
+    });
+  });
+  if (changed) computePower(s);
+}
 function substep(s) {
   var bs = s.bodies, i, j, b;
-  updateKin(s);
+  updateKin(s); updateSwitches(s);
   for (i = 0; i < bs.length; i++) {
     b = bs[i]; if (!b.alive) continue;
     var ax = 0, ay = G * b.grav;
@@ -2234,7 +2286,7 @@ var FREE = { name: 'Free Play', chapter: 0, free: true, cols: 14, rows: 9, teach
   hint: 'Free Play: drop any parts on the empty board, press Start, and see what happens. Tap a placed part to select it, then use the rotate or trash button.' };
 FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 
-root.RG = { candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { SW: SW, swGeom: swGeom, swLean: swLean, swTip: swTip, candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
@@ -2527,7 +2579,7 @@ RG.LEVELS = [
 /* Level 10 */
 {tier: "hard",newTools: ["candle"],hint: "Smash the glass: set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,plank: 2,scissors: 1},scenery: [{t: "rope",anchor: [70,10],to: "bb"},{part: "bowling",c: 1.25,r: 3,id: "bb"},{t: "block",x: 0,y: 80,w: 64,h: 10},{t: "block",x: 76,y: 80,w: 64,h: 10},{t: "block",x: 170,y: 300,w: 10,h: 70},{t: "block",x: 250,y: 300,w: 10,h: 70},{t: "seg",a: [180,304],b: [250,304],glass: true},{t: "block",x: 170,y: 370,w: 90,h: 10},{part: "balloon",c: 4.875,r: 8}],solution: [{part: "candle",c: 1.25,r: 1,dy: 4.8672},{part: "plank",c: 1,r: 4,rot: 1},{part: "plank",c: 3.25,r: 6,rot: 0}]},
 /* Level 11 */
-{newTools: ["seesaw"],hint: "Launch the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1,curve: 1},scenery: [{part: "seesaw",c: 2,r: 9,rot: 2},{part: "bouncy",c: 2,r: 9,dx: -39.18,dy: 0.66},{t: "seg",a: [280,110],b: [210,122]},{part: "bowling",c: 6.1,r: 1.6},{t: "block",x: 200,y: 240,w: 80,h: 10},{t: "basket",c: 6,r: 5.05,ball: "bouncy"}],solution: [{part: "plank",c: 4,r: 3.5,rot: 2}]},
+{newTools: ["seesaw"],hint: "Launch the rubber ball into the basket.",goal: {kind: "basket",who: "ball"},tray: {plank: 1,curve: 1},scenery: [{part: "seesaw",c: 2,r: 9,rot: 2},{part: "bouncy",c: 2,r: 9,dx: -38.3,dy: 0.27},{t: "seg",a: [280,110],b: [210,122]},{part: "bowling",c: 6.1,r: 1.6},{t: "block",x: 200,y: 240,w: 80,h: 10},{t: "basket",c: 6,r: 5.05,ball: "bouncy"}],solution: [{part: "plank",c: 4,r: 3.5,rot: 2}]},
 /* Level 12 */
 {newTools: ["magnet","steel"],hint: "Pull the steel ball over the wall.",goal: {kind: "basket",who: "ball"},tray: {magnet: 1,plank: 1},scenery: [{t: "seg",a: [0,100],b: [70,112]},{part: "steel",c: 0,r: 1.75,dx: 2},{t: "block",x: 150,y: 220,w: 10,h: 220},{t: "basket",c: 5,r: 10,ball: "bowling"}],solution: [{part: "magnet",c: 1.75,r: 3.25,rot: 6}]},
 /* Level 13 */
@@ -2561,15 +2613,17 @@ RG.LAB = [
 /* Challenge P1 */
 {lab: "P1",name: "P1 Launch Pad",tier: "hard",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,curve: 1,spring: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{t: "basket",c: 7.5,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0}],shortcuts: [{name: "candle only (ball drops straight down)",sol: [{part: "candle",c: 1.75,r: 1}]},{name: "candle + flat spring on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0}]},{name: "candle + curve only",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0}]},{name: "candle + spring tilted right on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 1}]}],cols: 14,rows: 9},
 /* Challenge P2 */
-{lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,candle: 2},scenery: [{t: "block",x: 0,y: 50,w: 84,h: 10},{t: "block",x: 96,y: 50,w: 14,h: 10},{t: "block",x: 130,y: 50,w: 14,h: 10},{t: "block",x: 156,y: 50,w: 20,h: 10},{t: "rope",anchor: [90,4],to: "rb"},{part: "bouncy",c: 1.75,r: 7.4415,id: "rb"},{t: "rope",anchor: [150,4],to: "bb"},{part: "bowling",c: 3.25,r: 4,id: "bb"},{t: "block",x: 225,y: 200,w: 10,h: 160},{t: "basket",c: 8.25,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 0.25,dy: 4.8672},{part: "candle",c: 3.25,r: 0.25,dy: 4.8672},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}],shortcuts: [{name: "both candles, no seesaw",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25}]},{name: "seesaw + only the bowling ball candle",sol: [{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw + only the rubber ball candle",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw laid flat",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.75,rot: 0}]}],cols: 14,rows: 9},
+{lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,candle: 2},scenery: [{t: "block",x: 0,y: 50,w: 82,h: 10},{t: "block",x: 94,y: 50,w: 14,h: 10},{t: "block",x: 130,y: 50,w: 14,h: 10},{t: "block",x: 156,y: 50,w: 20,h: 10},{t: "rope",anchor: [88,4],to: "rb"},{part: "bouncy",c: 1.7,r: 7.4317,id: "rb"},{t: "rope",anchor: [150,4],to: "bb"},{part: "bowling",c: 3.25,r: 4,id: "bb"},{t: "block",x: 225,y: 200,w: 10,h: 160},{t: "basket",c: 8.25,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.7,r: 0.25,dy: 4.8672},{part: "candle",c: 3.25,r: 0.25,dy: 4.8672},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}],shortcuts: [{name: "both candles, no seesaw",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25}]},{name: "seesaw + only the bowling ball candle",sol: [{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw + only the rubber ball candle",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw laid flat",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.75,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P3 */
 {lab: "P3",name: "P3 Steel Wire",tier: "insane",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,plank: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 50,w: 84,h: 10},{t: "block",x: 96,y: 50,w: 44,h: 10},{t: "rope",anchor: [90,4],to: "bb"},{part: "bowling",c: 1.75,r: 2,id: "bb"},{t: "block",x: 0,y: 240,w: 290,h: 10},{t: "block",x: 440,y: 300,w: 120,h: 60},{part: "balloon",c: 11.5,r: 3,id: "bl"},{t: "rope",anchor: [480,300],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 0.25,dy: 4.8672},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 11.5,r: 6}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 11.5,r: 4.5}]},{name: "candle + curve + scissors, no bridge",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "curve",c: 1.75,r: 4.25,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]},{name: "candle + plank + scissors, no curve",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "plank",c: 8.5,r: 6.5,rot: 0},{part: "scissors",c: 11.5,r: 6,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P4 */
 {lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge R */
-{lab: "R",name: "Rony's Level",rony: true,restRule: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{t: "seg",a: [474,40],b: [508,40]},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2706,r: 4.7665},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
+{lab: "R",name: "Rony's Level",rony: true,restRule: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{t: "seg",a: [474,40],b: [508,40]},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2625,r: 4.7667},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
 ];
 RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
+/* switch power (Dec 13): fans, motors and conveyors now carry their own lever instead of taking battery power, so these older levels start every such part ON (as if its lever were already flipped). The old battery and wire pieces stay but power nothing. */
+[8, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25].forEach(function (n) { if (RG.LEVELS[n - 1]) RG.LEVELS[n - 1].startOn = true; });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
 
 </script>
@@ -3378,7 +3432,7 @@ function resize() {
   // Only if the area is shorter than 280x500 (very short or wide screens) do we scale to the height and allow side strips.
   if (level) RG.setBoard(level);   // landscape: per-level board size (14 x 9 for Free Play / Challenge Lab, 7 x 11 for L1-L25)
   var landNow = isLand(); if (landNow !== lastLand) { lastLand = landNow; if (level && mode !== 'select') buildTray(); }
-  $('app').classList.toggle('wantland', !!(level && RG.LAND && window.innerWidth < 700));   // portrait phone on a landscape board: slim 'rotate your phone' tip
+  $('app').classList.toggle('wantland', !!(level && RG.LAND && window.innerWidth < 700 && !document.documentElement.classList.contains('standalone')));   // portrait phone on a landscape board: slim 'rotate your phone' tip
   w = st.clientWidth; h = st.clientHeight;
   var wantVH = Math.ceil(h / w * RG.W);   // world height that fills the width
   RG.setVH(wantVH);
@@ -4436,7 +4490,7 @@ function handleEvents(s) {
     else if (ev.type === 'snip') SFX.snip();
     else if (ev.type === 'break') { SFX.smash(Math.hypot(ev.vx || 0, ev.vy || 0)); glassShards(ev); }
     else if (ev.type === 'bucketIn') SFX.bucketIn(Math.min(ev.v, 400));
-    else if (ev.type === 'domino') SFX.tick();
+    else if (ev.type === 'domino' || ev.type === 'switch') SFX.tick();
     else if (ev.type === 'spring') SFX.spring();
     else if (ev.type === 'bell') SFX.bell();
     else if (ev.type === 'burn') { SFX.burn(); emberBurst(ev); }
@@ -4888,7 +4942,7 @@ function render0() {
   // conveyor belts (Level 4's fixed one and placed Conveyor parts)
   s.belts.forEach(function (b) {
     var g = b.seg, x0 = g.ax - 4, x1 = g.bx + 4, y = g.ay;
-    if (b.placed) { drawBeltBody(ctx, x0, x1, y, b.ang, [b.x - RG.CONV.DRIVE, b.x, b.x + RG.CONV.DRIVE], b.dxw, (b.pulley && b.pulley.ph) || 0); return; }
+    if (b.placed) { drawBeltBody(ctx, x0, x1, y, b.ang, [b.x - RG.CONV.DRIVE, b.x, b.x + RG.CONV.DRIVE], b.dxw, (b.pulley && b.pulley.ph) || 0); drawSpinArrow(ctx, b.x, b.y - 14, b.face, 'conv'); drawSwitch(ctx, b, 'belt', s.t); return; }
     ctx.save(); shadowOn(ctx);
     var bgd = ctx.createLinearGradient(0, y - 9, 0, y + 9); bgd.addColorStop(0, '#4a5568'); bgd.addColorStop(1, '#232a36');
     ctx.fillStyle = bgd; rr(ctx, x0, y - 9, x1 - x0, 18, 9); ctx.fill(); shadowOff(ctx);
@@ -4904,7 +4958,7 @@ function render0() {
   s.motors.forEach(function (m0) { tilt(ctx, m0, function (m) {
     drawArt(ctx, 'motor', m.x, m.y, {});
     pulleyWheel(ctx, m.x, m.y, RG.DBELT.PR + 1.4, m.ang);   // proto10: a belt pulley on the shaft (the motor never meshes directly)
-    ctx.fillStyle = m.powered ? '#ffd34d' : '#5a4a30'; ctx.beginPath(); ctx.arc(m.x + 12, m.y - 12, 2.4, 0, 6.2832); ctx.fill();
+    drawSpinArrow(ctx, m.x, m.y, m.face, 'motor'); drawSwitch(ctx, m, 'motor', s.t);
   }); });
   s.gears.forEach(function (g) { drawArt(ctx, 'gear', g.x, g.y, { ang: g.ang + (g.ph || 0) }); });
   drawDriveBelts(ctx, s);
@@ -4945,7 +4999,7 @@ function render0() {
       }
       ctx.restore(); ctx.restore();
     }
-    drawPart(ctx, { part: 'fan', rot: f.rot, x: f.x, y: f.y, powered: f.powered, spin: f.ang });
+    drawPart(ctx, { part: 'fan', rot: f.rot, x: f.x, y: f.y, powered: f.powered, spin: f.ang }); drawSwitch(ctx, f, 'fan', s.t);
   }); });
   // wires: stretchy cables from a battery to the part it powers; they follow both ends
   s.wires.forEach(function (w) { var e = wireEnds(s, w); if (e) cableCurve(cablePts(e), w.powered && mode === 'run', w.powered); });
@@ -5005,6 +5059,37 @@ function render0() {
     ctx.fillStyle = SKIN === 'modern' ? '#2a2c30' : TH.text; ctx.font = 'bold 8.5px system-ui'; ctx.fillText('Not quite — tap Reset and try a change', RG.W / 2, 16);
   }
 }
+/* switch power: the small lever on the back of a fan, motor or conveyor (animated: it swings from leaning back (OFF, red knob) to leaning forward (ON, green knob)) */
+function drawSwitch(c, o, kind, t) {
+  if (!o || o.gone) return;
+  var q = { x: o.x, y: o.y, dx: o.dx, face: o.face, th: 0 }, g = RG.swGeom(q, kind), SW = RG.SW, lean = RG.swLean(o, t || 0), on = !!o.on;
+  c.save(); c.translate(g.px, g.py);
+  c.fillStyle = '#6a7380'; c.strokeStyle = 'rgba(20,24,30,0.9)'; c.lineWidth = 0.8; rr(c, -3.6, -2.2, 7.2, 7.4, 1.8); c.fill(); c.stroke();
+  c.rotate(g.sx * lean); c.lineCap = 'round';
+  c.strokeStyle = 'rgba(20,24,30,0.92)'; c.lineWidth = 3.8; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -SW.LEN + 1.5); c.stroke();
+  c.strokeStyle = '#d3d8df'; c.lineWidth = 2.1; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -SW.LEN + 1.5); c.stroke();
+  c.fillStyle = on ? '#43c254' : '#e2523a'; c.strokeStyle = 'rgba(20,24,30,0.92)'; c.lineWidth = 1; c.beginPath(); c.arc(0, -SW.LEN, 3.4, 0, 6.2832); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.arc(-1, -SW.LEN - 1.1, 1, 0, 6.2832); c.fill();
+  c.fillStyle = '#2b3138'; c.beginPath(); c.arc(0, 0, 1.5, 0, 6.2832); c.fill();
+  c.restore();
+}
+/* small direction arrow: a curved clockwise / counter-clockwise arrow over a motor (face 1 = clockwise), a straight one along a conveyor (face 1 = moves right) */
+function drawSpinArrow(c, x, y, face, kind) {
+  c.save(); c.translate(x, y); c.lineCap = 'round'; c.lineJoin = 'round';
+  var pass = function (col, w) {
+    c.strokeStyle = col; c.fillStyle = col; c.lineWidth = w; c.beginPath();
+    if (kind === 'motor') {
+      var R = 10.5, a0 = face > 0 ? -2.45 : -0.69, a1 = face > 0 ? -0.69 : -2.45; c.arc(0, 0, R, a0, a1, face < 0); c.stroke();
+      var ex = R * Math.cos(a1), ey = R * Math.sin(a1), tx = face > 0 ? -Math.sin(a1) : Math.sin(a1), ty = face > 0 ? Math.cos(a1) : -Math.cos(a1);
+      c.beginPath(); c.moveTo(ex + tx * 4.2, ey + ty * 4.2); c.lineTo(ex - ty * 3.4, ey + tx * 3.4); c.lineTo(ex + ty * 3.4, ey - tx * 3.4); c.closePath(); c.fill(); if (w > 2) c.stroke();
+    } else {
+      var d = face > 0 ? 1 : -1; c.moveTo(-10 * d, 0); c.lineTo(8 * d, 0); c.stroke();
+      c.beginPath(); c.moveTo(13 * d, 0); c.lineTo(6 * d, -4.2); c.lineTo(6 * d, 4.2); c.closePath(); c.fill(); if (w > 2) c.stroke();
+    }
+  };
+  pass('rgba(25,28,34,0.9)', 4.2); pass('#ffd34d', 2);
+  c.restore();
+}
 /* a loose bench part is a rigid body: draw it in its own frame, tipped by th about its body centre (px,py); a part that fell off the board is not drawn */
 function tilt(c, o, fn) {
   if (!o || o.gone) return;
@@ -5021,12 +5106,15 @@ function tilt(c, o, fn) {
 /* p13: the seesaw's small wooden end cleats (they match the physics: inset SEE.CLX from each end, SEE.CLT px above the board surface) */
 function drawSeeCleats(c, x, y, th) {
   var S = RG.SEE; c.save(); c.translate(x, y); c.rotate(th || 0);
-  [-1, 1].forEach(function (sg) {
-    var ex = sg * (S.L - S.CLX), w = S.CLW * 2 + 1.2, h = S.CLT + 1.4, x0 = ex - w / 2, y0 = -4.2 - h;
-    var g = c.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, '#d9a663'); g.addColorStop(1, '#94612c');
-    c.fillStyle = g; c.beginPath(); c.moveTo(x0, -4); c.lineTo(x0, y0 + 1); c.quadraticCurveTo(x0, y0, x0 + 1, y0); c.lineTo(x0 + w - 1, y0); c.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + 1); c.lineTo(x0 + w, -4); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(70,40,12,0.85)'; c.lineWidth = 0.7; c.stroke();
-    c.fillStyle = 'rgba(255,236,200,0.55)'; c.fillRect(x0 + 0.5, y0 + 0.5, w - 1, 0.7);
+  [-1, 1].forEach(function (sg) {   // light birch pins, same wood as the plank (cream face, tan veneer edge and grain)
+    var ex = sg * (S.L - S.CLX), w = S.CLW * 2 + 1.4, h = S.CLT + 1.6, x0 = ex - w / 2, y0 = -4.2 - h;
+    c.fillStyle = '#ecd7a8'; c.beginPath(); c.moveTo(x0, -4); c.lineTo(x0, y0 + 1.2); c.quadraticCurveTo(x0, y0, x0 + 1.2, y0); c.lineTo(x0 + w - 1.2, y0); c.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + 1.2); c.lineTo(x0 + w, -4); c.closePath(); c.fill();
+    c.save(); c.clip();
+    var g = c.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, 'rgba(255,250,235,0.55)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(150,105,50,0.35)'); c.fillStyle = g; c.fillRect(x0, y0, w, h + 1);
+    c.strokeStyle = 'rgba(150,108,58,0.45)'; c.lineWidth = 0.5; for (var gi = 1; gi < 3; gi++) { var gy = y0 + h * gi / 3; c.beginPath(); c.moveTo(x0, gy); c.lineTo(x0 + w, gy + 0.6); c.stroke(); }
+    c.fillStyle = 'rgba(170,128,72,0.6)'; c.fillRect(x0 + w - 1, y0, 1, h + 1);
+    c.restore();
+    c.strokeStyle = 'rgba(95,62,26,0.9)'; c.lineWidth = 0.7; c.beginPath(); c.moveTo(x0, -4); c.lineTo(x0, y0 + 1.2); c.quadraticCurveTo(x0, y0, x0 + 1.2, y0); c.lineTo(x0 + w - 1.2, y0); c.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + 1.2); c.lineTo(x0 + w, -4); c.stroke();
   });
   c.restore();
 }
