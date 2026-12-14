@@ -2626,7 +2626,9 @@ RG.LAB = [
 /* Challenge P4 */
 {lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge R */
-{lab: "R",name: "Rony's Level",rony: true,restRule: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{t: "seg",a: [474,40],b: [508,40]},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2625,r: 4.7667},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
+{lab: "R",name: "Rony's Level",rony: true,restRule: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{t: "seg",a: [474,40],b: [508,40]},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2625,r: 4.7667},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9},
+/* Hard H1 */
+{cols: 14,rows: 9,lab: "H1",name: "Bank Shot",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "bouncy"},tray: {conveyor: 1,fan: 1,curve: 1,plank: 1,candle: 1,scissors: 1},scenery: [{part: "plank",c: 12.5,r: 1.5,rot: 7},{part: "steel",c: 13.1,r: 0.95},{t: "block",x: 100,y: 150,w: 120,h: 8},{part: "bouncy",c: 2.6,r: 3.15},{t: "basket",c: 4,r: 8,ball: "bouncy"}],solution: [{part: "curve",c: 9.75,r: 3,rot: 11},{part: "conveyor",c: 7,r: 3.5,rot: 1},{part: "fan",c: 4.5,r: 2.5,rot: 1,dy: -7},{part: "plank",c: 0.5,r: 4.25,rot: 3}],hard: true,tier: "genius"}
 ];
 RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
 /* switch power (Dec 13): fans, motors and conveyors now carry their own lever instead of taking battery power, so these older levels start every such part ON (as if its lever were already flipped). The old battery and wire pieces stay but power nothing. */
@@ -3513,8 +3515,8 @@ function trimPlaced(list) {   // p13: drop only what the tray can't cover (and w
 var LAB0 = 100;
 function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
-function lvTitle(i) { if (isLab(i)) return LV(i).rony ? LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))); var L = LV(i); if (L && L.classic) return 'Classic ' + L.classic; return 'Level ' + (i + 1) + (L && L.name ? ': ' + L.name : ''); }
-function hasNextLv(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0 + 1] && !(RG.LAB || [])[i - LAB0 + 1].rony ? true : false : i + 1 < RG.LEVELS.length; }
+function lvTitle(i) { if (isLab(i)) return LV(i).rony ? LV(i).name : LV(i).hard ? 'Hard ' + LV(i).lab + ': ' + LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))); var L = LV(i); if (L && L.classic) return 'Classic ' + L.classic; return 'Level ' + (i + 1) + (L && L.name ? ': ' + L.name : ''); }
+function hasNextLv(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0 + 1] && !(RG.LAB || [])[i - LAB0 + 1].rony && !!(RG.LAB || [])[i - LAB0 + 1].hard === !!LV(i).hard ? true : false : i + 1 < RG.LEVELS.length; }
 function loadLevel(i) {
   countFail(); hintFx = null; clearNotices();
   cur = i; level = LV(i); RG.setBoard(level); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
@@ -4461,11 +4463,26 @@ function buildMap() {   // p13: ONE continuous numbered grid (5 per row, no chap
     rc.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="7" cy="6" r="2.6"/><path d="M9 8l7 4M5 20h14M16 12l3 8"/><circle cx="18" cy="17" r="1.8"/></svg><span><b>Rony\'s Level</b><small>Build the chain, drop the bowling ball in the bucket.</small></span>';
     rc.onclick = function () { audio(); SFX.pick(); loadLevel(LAB0 + k); }; frow.appendChild(rc);
   });
+  if ((RG.LAB || []).some(function (L) { return L.hard; })) {   // Hard Prototypes (H1-H3): always unlocked, at the very top of the picker
+    var hh = document.createElement('div'); hh.className = 'labhead'; var nh = RG.LAB.filter(function (L) { return L.hard; }).length; hh.innerHTML = '<b>Hard Prototypes (H1' + (nh > 1 ? '\u2013H' + nh : '') + ')</b><span>4+ tools, decoys in the tray, few ways to win. All unlocked.</span>'; host.appendChild(hh);
+    var hrow = document.createElement('div'); hrow.className = 'grow labrow'; host.appendChild(hrow);
+    RG.LAB.forEach(function (LB, k) {
+      if (!LB.hard) return;
+      var li = LAB0 + k, st = save.done[li] ? 'done' : 'open';
+      var cell = document.createElement('div'); cell.className = 'gcell';
+      var b = document.createElement('button'); b.className = 'node lab ' + st + ' tier-genius'; b.id = 'hard' + LB.lab; b.dataset.lv = li; b.dataset.tier = 'genius';
+      b.setAttribute('aria-label', 'Hard ' + LB.lab + ': ' + LB.name + (st === 'done' ? ' (solved)' : ''));
+      b.innerHTML = '<span class="nn">' + LB.lab + '</span>' + (st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '');
+      b.onclick = (function (li) { return function () { audio(); SFX.pick(); loadLevel(li); }; })(li);
+      cell.appendChild(b); hrow.appendChild(cell);
+      var tb1 = document.createElement('div'); tb1.className = 'tierpill tier-genius'; tb1.textContent = 'HARD'; var bx1 = document.createElement('div'); bx1.className = 'gtools'; bx1.appendChild(tb1); cell.appendChild(bx1);
+    });
+  }
   if (RG.LAB && RG.LAB.length) {   // p15: Challenge Lab: the open-space prototypes, always unlocked, at the very top of the picker
     var lh = document.createElement('div'); lh.className = 'labhead'; lh.innerHTML = '<b>Challenge Lab (P1\u2013P4)</b><span>Landscape prototypes: wide open space, few parts. All unlocked.</span>'; host.appendChild(lh);
     var lrow = document.createElement('div'); lrow.className = 'grow labrow'; host.appendChild(lrow);
     RG.LAB.forEach(function (LB, k) {
-      if (LB.rony) return;
+      if (LB.rony || LB.hard) return;
       var li = LAB0 + k, tr = tierOf(li), TI = tr ? RG.TIERS[tr] : null, st = save.done[li] ? 'done' : 'open';
       var cell = document.createElement('div'); cell.className = 'gcell';
       var b = document.createElement('button'); b.className = 'node lab ' + st + (tr ? ' tier-' + tr : ''); b.id = 'lab' + (k + 1); b.dataset.lv = li; if (tr) b.dataset.tier = tr;
