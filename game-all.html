@@ -1235,7 +1235,7 @@ function build(level, placed) {
         break;
       }
       case 'bouncy': case 'bowling': case 'steel': case 'balloon': {
-        var p = BODY[t], b = { kind: t, x: x, y: y, vx: 0, vy: 0, r: p.r, mass: p.mass, e: p.e, grav: p.grav, drag: p.drag, ang: 0, alive: true, fixed: it.fixed };
+        var p = BODY[t], b = { kind: t, x: x, y: y, vx: 0, vy: 0, r: p.r, mass: p.mass, e: p.e, grav: p.grav, drag: p.drag, ang: 0, alive: true, fixed: it.fixed, num: it.num };   // Dec 14: num = the ball's printed number (goal 'ball N')
         b.ref = it.id || it.ref; s.bodies.push(b); if (b.ref) ids[b.ref] = b; break;
       }
       case 'fan': {
@@ -2027,6 +2027,13 @@ function magnetPullParts(s) {
 }
 
 
+// Dec 14: two-part goals. g.also = 'bell' (any bell rang at least once) or 'switch' (any lever switched on) must also be true when the ball rests in the bucket
+function goalAlsoOk(s, g) {
+  if (!g.also) return true;
+  if (g.also === 'bell') return s.bells.some(function (q) { return q.rings > 0; });
+  if (g.also === 'switch') return [].concat(s.fans || [], s.motors || [], s.belts || []).some(function (q) { return q.swAt != null; });
+  return true;
+}
 function checkGoal(s) {
   if (s.won) return;
   var g = s.goal;
@@ -2036,6 +2043,7 @@ function checkGoal(s) {
   }
   for (var i = 0; i < s.bodies.length && !s.won; i++) {
     var b = s.bodies[i]; if (!b.alive) continue;
+    if (g.num != null && b.num !== g.num) continue;   // Dec 14: numbered target ball
     if (g.who !== 'any' && g.who !== b.kind && !(g.who === 'ball' && b.kind !== 'balloon') && !(g.who === 'both' && (b.kind === 'bowling' || b.kind === 'bouncy'))) continue;
     if (g.kind === 'basket' || g.kind === 'free') {
       var inside = false, bkIn = null;
@@ -2048,6 +2056,7 @@ function checkGoal(s) {
       b.inB = inside && slow ? (b.inB || 0) + 1 : 0;   // inside the bucket AND at rest for a moment
       if (g.kind === 'free') { if (b.inB >= BASKET.rest && !b.scored) { b.scored = true; bkIn.winAt = s.t; s.events.push({ type: 'bucketWin', x: bkIn.x, y: bkIn.y - bkIn.g.yTop }); } }
       else if (b.inB >= BASKET.rest && g.who === 'both') { b.restIn = bkIn; }   // p14: both balls must rest in the SAME bucket (checked below)
+      else if (b.inB >= BASKET.rest && !goalAlsoOk(s, g)) { s.waitAlso = true; }   // Dec 14: two-part goal: the ball is in, the other part is still missing
       else if (b.inB >= BASKET.rest) { s.won = true; s.winStep = s.t; bkIn.winAt = s.t; s.events.push({ type: 'bucketWin', x: bkIn.x, y: bkIn.y - bkIn.g.yTop }); }
     }
     if (g.kind === 'top' && b.y + b.r + ESCAPE_M < TOP && !b.escaped) { b.escaped = true; s.escaped = (s.escaped || 0) + 1; s.events.push({ type: 'escape', kind: b.kind, n: s.escaped, need: g.n || 1 }); if (s.escaped >= (g.n || 1)) { s.won = true; s.winStep = s.t; } }   // p14: g.n objects (default 1) must COMPLETELY leave the visible top   // proto10: the object (balloon + its knot) must have COMPLETELY left the visible top, whatever the screen height (RG.setVH)
@@ -2636,7 +2645,7 @@ RG.LEVELS = [
 ];
 RG.LAB = [
 /* Challenge P1 */
-{lab: "P1",name: "P1 Launch Pad",tier: "hard",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {candle: 1,curve: 1,spring: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{t: "basket",c: 7.5,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0}],shortcuts: [{name: "candle only (ball drops straight down)",sol: [{part: "candle",c: 1.75,r: 1}]},{name: "candle + flat spring on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0}]},{name: "candle + curve only",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0}]},{name: "candle + spring tilted right on the floor",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 1}]}],cols: 14,rows: 9},
+{cols: 14,rows: 9,lab: "P1",name: "Glass Ceiling",tier: "genius",hint: "Put ball 1 in the bucket.",goal: {kind: "basket",who: "steel",num: 1},tray: {launcher: 1,curve: 1,plank: 1,fan: 1,spring: 1,scissors: 1},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "bowling",c: 0.45,r: 0.85,num: 2},{t: "seg",a: [300,110],b: [420,110],glass: true},{part: "steel",c: 9.9,r: 1.97,num: 1},{t: "block",x: 440,y: 240,w: 12,h: 120},{t: "basket",c: 12.5,r: 8,ball: "steel"}],solution: [{part: "curve",c: 4.5,r: 6.5,rot: 0},{part: "launcher",c: 8.5,r: 8,rot: 0},{part: "plank",c: 9.75,r: 4,rot: 2}]},
 /* Challenge P2 */
 {lab: "P2",name: "P2 Catapult",tier: "insane",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "ball"},tray: {seesaw: 1,candle: 2},scenery: [{t: "block",x: 0,y: 50,w: 82,h: 10},{t: "block",x: 94,y: 50,w: 14,h: 10},{t: "block",x: 130,y: 50,w: 14,h: 10},{t: "block",x: 156,y: 50,w: 20,h: 10},{t: "rope",anchor: [88,4],to: "rb"},{part: "bouncy",c: 1.7,r: 7.4317,id: "rb"},{t: "rope",anchor: [150,4],to: "bb"},{part: "bowling",c: 3.25,r: 4,id: "bb"},{t: "block",x: 225,y: 200,w: 10,h: 160},{t: "basket",c: 8.25,r: 8,ball: "bouncy"}],solution: [{part: "candle",c: 1.7,r: 0.25,dy: 4.8672},{part: "candle",c: 3.25,r: 0.25,dy: 4.8672},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}],shortcuts: [{name: "both candles, no seesaw",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25}]},{name: "seesaw + only the bowling ball candle",sol: [{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw + only the rubber ball candle",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "seesaw",c: 2.5,r: 7.5,rot: 2}]},{name: "seesaw laid flat",sol: [{part: "candle",c: 1.75,r: 0.25},{part: "candle",c: 3.25,r: 0.25},{part: "seesaw",c: 2.5,r: 7.75,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge P3 */
@@ -4688,6 +4697,11 @@ function drawSquare(c, x, y) {   // Square Block: a small plywood square (side =
   c.save(); c.strokeStyle = OUTC(); c.lineWidth = 1.2; c.strokeRect(x - h + 0.6, y - h + 0.6, 2 * h - 1.2, 2 * h - 1.2); c.restore();
   steelScrew(c, x, y, 2.2);
 }
+function drawBallNum(c, b) {   // Dec 14: the printed number on a numbered ball (stays upright)
+  c.save(); var fs = Math.max(9, Math.round(b.r * 1.15));
+  c.beginPath(); c.arc(b.x, b.y, fs * 0.62, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.92)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#222'; c.stroke();
+  c.fillStyle = '#111'; c.font = 'bold ' + fs + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(b.num), b.x, b.y + 0.5); c.restore();
+}
 function drawPart(c, o) {
   var k = o.part;
   if (drawNewPart(c, k, o.x, o.y, o.rot || 0)) return;
@@ -5148,6 +5162,7 @@ function render0() {
     if (mball) ballFxUnder(ctx, b, mode === 'build' || b.contact);
     drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' || (SKIN === 'modern' && (b.kind === 'bouncy' || b.kind === 'steel')) ? 0 : b.ang, noShadow: inB, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
     if (mball) ballFxOver(ctx, b);
+    if (b.num != null) drawBallNum(ctx, b);
   });
   s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) tilt(ctx, bk, function (bk1) { drawBucketFront(ctx, s, bk1); }); });
   s.baskets.forEach(function (bk0) { tilt(ctx, bk0, function (bk) { bucketFx(ctx, s, bk); }); });
