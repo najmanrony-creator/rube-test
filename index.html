@@ -855,7 +855,7 @@ function supportsOf(items, skip) {
     if (t === 'plank') { if ((o.rot || 0) % 8 === 0) out.push({ x1: x - PLANK.HALF, x2: x + PLANK.HALF, top: y - 7, plank: true }); }
     else if (t === 'conveyor') { var cvS = convGeom(o); out.push({ x1: cvS.ax - 4, x2: cvS.bx + 4, top: cvS.y - CONV.HW }); }
     else if (t === 'belt') out.push({ x1: o.c1 * CELL + 2, x2: (o.c2 + 1) * CELL - 2, top: cy(o.r) - 8 });
-    else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : SHELF_HW) }); }
+    else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : SHELF_HW), plank: !o.glass }); }
     else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: o.y });
     else if (t === 'square') out.push({ x1: x - SQ / 2, x2: x + SQ / 2, top: y - SQ / 2 });
     else if (SUPTOP[t]) out.push({ x1: x - SUPTOP[t][1], x2: x + SUPTOP[t][1], top: y + SUPTOP[t][0] });
@@ -1661,6 +1661,19 @@ function ropeEndXY(level, placed, e) {
   return [bx + (e.ox || 0), by + (e.oy || 0)];
 }
 /* Can a part go here? It must be on the board and its shape must not overlap any scenery or other placed part. */
+/* Rony's Level placement rule (Dec 13, only when level.restRule): an unpinned non-moving tool (scissors, candle, spring, fan, bucket,
+   battery, motor, bell, domino) must rest on top of a flat plank / shelf or on the floor. Balls, balloons, and pinned parts (planks,
+   curved planks, seesaws, square blocks, gears...) can go anywhere. */
+function restNeedsSupport(t) { return isBench(t) || t === 'dominoes'; }
+function restRuleProblem(level, placed, p, skip) {
+  var t = p.part, x = cx(p.c) + (p.dx || 0), y = cy(p.r) + (p.dy || 0);
+  var B = t === 'dominoes' ? -6 : benchB(p);
+  var base = y + B, items = sceneryCopy(level).concat(placedCopy(placed, skip));
+  if (Math.abs(base - FLOOR_TOP) <= 2.5) return null;
+  var sup = supportsOf(items, null).filter(function (s) { return s.plank; });   // flat planks and flat wooden shelves only
+  for (var i = 0; i < sup.length; i++) { var q = sup[i]; if (x >= q.x1 - 1 && x <= q.x2 + 1 && Math.abs(base - q.top) <= 2.5) return null; }
+  return 'must rest on a plank or the floor';
+}
 function placeProblem(level, placed, p, skip) {
   if (PARTS[p.part] && (PARTS[p.part].link || PARTS[p.part].rope)) return null;
   if (p.c == null || p.r == null) return 'out of grid';
@@ -1685,6 +1698,7 @@ function placeProblem(level, placed, p, skip) {
       if (dW < GEAR.D - GEAR.TOL - 0.01) return 'gear teeth would grind into another gear';
       if (dW > GEAR.D + GEAR.TOL + 0.01 && dW < 2 * GEAR.TIP) return 'gear teeth would clash tip to tip'; }
   }
+  if (level.restRule && restNeedsSupport(p.part)) { var rp0 = restRuleProblem(level, placed, p, skip); if (rp0) return rp0; }   // Rony's Level only (level.restRule): unpinned non-moving tools must rest on a plank / shelf or the floor
   if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
   return null;
 }
@@ -2553,7 +2567,7 @@ RG.LAB = [
 /* Challenge P4 */
 {lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge R */
-{lab: "R",name: "Rony's Level",rony: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2706,r: 4.7665},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
+{lab: "R",name: "Rony's Level",rony: true,restRule: true,hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 2,scissors: 1,seesaw: 1,bouncy: 1,balloon: 1},scenery: [{part: "plank",c: 2,r: 1.25,rot: 0},{part: "dominoes",c: 1.5,r: 1.25,dy: -1},{part: "dominoes",c: 2,r: 1.25,dy: -1},{part: "bouncy",c: 2.75,r: 0.75},{part: "seesaw",c: 6.5,r: 1.25,rot: 0},{part: "steel",c: 6.5,r: 0.95},{part: "bowling",c: 11.5,r: 1.625},{part: "square",c: 11.5,r: 2.2},{part: "square",c: 4.25,r: 3.5},{part: "plank",c: 12.25,r: 6.25,rot: 0},{t: "basket",c: 12.75,r: 5.625,ball: "bowling"},{part: "plank",c: 4.25,r: 7.5,rot: 0},{t: "seg",a: [468,32],b: [505,32]},{part: "balloon",c: 5.5,r: 3.5,id: "bl"},{t: "rope",anchor: [225,313],to: "bl"}],solution: [{part: "plank",c: 0.5,r: 0,rot: 7},{part: "plank",c: 1.75,r: 5,rot: 1},{part: "scissors",c: 5,r: 7,rot: 0,dy: 1.3},{part: "seesaw",c: 8.25,r: 4.75,rot: 2},{part: "bouncy",c: 7.2706,r: 4.7665},{part: "balloon",c: 0.25,r: 7}],shortcuts: [],cols: 14,rows: 9}
 ];
 RG.LAB.forEach(function (L, i) { L.name = L.name || 'Challenge ' + (L.lab || ('P' + (i + 1))); });
 RG.LEVELS.forEach(function (L, i) { L.name = L.name || 'Level ' + (i + 1); if (L.newTools && !L.teaches) L.teaches = L.newTools.filter(function (k) { return RG.PARTS[k]; })[0]; if (!L.teaches) delete L.teaches; });
