@@ -460,6 +460,7 @@ function bGeom(ballKind) {
 /* ---- parts added in proto6 ---- */
 var SPRING_ANG = [0, Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4, Math.PI, -3 * Math.PI / 4, -Math.PI / 2, -Math.PI / 4], SPRING_V = 470, SPRING_VH = 390;
 var SPRING_TIP = 0.35, SPRING_EDGE = 0.55;   // proto8: a hit near the plate's edge tips it: none in the stiff middle (|offset| < 55% of the half plate), growing to tan 0.35 (about 19 degrees) at the edge; past the edge the rounded corner's own normal is used
+var LAUNCH_V = 760, LAUNCH_VH = 580;   // Spring Launcher (Dec 14): launch speed for light balls / heavy balls (mass >= 3), px/s along its axis
 var SPRING_E_LIGHT = 0.86, SPRING_E_HEAVY = 0.5, SPRING_MIN_IN = 40;   // restitution of the spring pad (light / heavy balls); below SPRING_MIN_IN the ball settles      // launch direction (from vertical) per rotation; speeds for light / heavy balls
 var MAG_R = 95, MAG_K = 2400, MAG_POLE = 14;                           // magnet: reach, pull strength, pole distance from the cell centre
 var SEE = { L: 48, LIM: 0.42, I: 1600, WMAX: 14, CLX: 2, CLW: 1.6, CLT: 4.5 };   // p13: cleat inset from the end, cleat half-width, cleat top above the board surface
@@ -500,6 +501,7 @@ var PARTS = {
   drivebelt:{ label: 'Drive Belt',   rots: 1, info: 'A stretchy rubber belt: tap a motor, gear or conveyor wheel, then a second wheel up to 4 cells away. Both wheels turn the same way.', link: true, dbelt: true },
   conveyor: { label: 'Conveyor',     rots: 2, info: 'A 3-cell conveyor belt bolted to the wall. Hit the small lever on its back end to switch it on; the arrow shows which way it carries balls. The rotate button mirrors it. A gear or motor meshed with its big drive wheel can also drive it.' },
   scissors: { label: 'Scissors',     rots: 8, info: 'Snip! Cuts a rope when a ball hits the handles. Rotate them in 45° steps.' },
+  launcher: { label: 'Spring Launcher', rots: 8, info: 'A loaded spring, cocked and latched. When a ball hits its yellow trigger plate it fires ONCE, adding its own stored energy: it throws the ball along its own axis (a bowling ball clears a 2-3 cell wall; a rubber ball flies much farther). After that it is spent and acts like a plain spring. It must rest on a plank or the floor; rotate it in 45 degree steps to aim.' },
   spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
   square:   { label: 'Square Block', rots: 1, info: 'A small plywood square bolted to the wall through its centre. Solid: things rest on it, lean against it and bounce off it.' },
   pulley:   { label: 'Pulley',       rots: 1, info: 'A weight on one plate lifts the other plate.' },
@@ -514,7 +516,7 @@ var PARTS = {
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
 };
-var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'square', 'bucket', 'spring', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
+var FREE_ORDER = ['bouncy', 'bowling', 'balloon', 'plank', 'curve', 'square', 'bucket', 'spring', 'launcher', 'seesaw', 'pulley', 'dominoes', 'magnet', 'steel',
   'battery', 'wire', 'fan', 'motor', 'gear', 'conveyor', 'drivebelt', 'scissors', 'candle', 'rope'];   // proto10: Drive Belt added; Bell is a level goal prop only   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
 /* proto8: 8 orientations for every rotating part, one rotate tap = 45 degrees clockwise.
    Fan: the head tilts on its stand; rot k blows at k x 45 degrees clockwise from right (0 right, 2 down, 4 left, 6 up). */
@@ -754,11 +756,11 @@ function collideKin(s, b, k) {
    whatever is under it) carrying its own detailed colliders (which balls hit). It rides seesaws and pulley plates, slides down slopes steeper
    than its friction angle, tips when its centre of mass passes the edge of its base, and can be knocked over by a fast ball.
    Friction is Coulomb with a coefficient per pair of materials. Scenery and pinned parts stay fixed. */
-var BENCH_MASS = { battery: 2, motor: 3, fan: 2.5, bucket: 1.5, bell: 2, spring: 2, scissors: 0.6 };
+var BENCH_MASS = { battery: 2, motor: 3, fan: 2.5, bucket: 1.5, bell: 2, spring: 2, launcher: 2.4, scissors: 0.6 };
 // proto7m: how much of a loose part is iron (the magnet pulls it); 0 or missing = never pulled (plastic battery case, rubber-footed fan, wood, wax)
-var BENCH_IRON = { bell: 1, spring: 1, bucket: 1, scissors: 0.8, motor: 0.6 };
+var BENCH_IRON = { bell: 1, spring: 1, launcher: 1, bucket: 1, scissors: 0.8, motor: 0.6 };
 var MAG_SAT = 4;   // pole saturation: the pull on an iron object grows with its iron mass but levels off, so heavier parts accelerate less
-var BENCH_MAT = { battery: 'plastic', motor: 'steel', fan: 'rubber', bucket: 'steel', bell: 'steel', spring: 'steel', scissors: 'steel' };   // material of the part's base (fan: rubber feet)
+var BENCH_MAT = { battery: 'plastic', motor: 'steel', fan: 'rubber', bucket: 'steel', bell: 'steel', spring: 'steel', launcher: 'steel', scissors: 'steel' };   // material of the part's base (fan: rubber feet)
 var MU = { 'rubber|wood': 0.8, 'rubber|steel': 0.7, 'rubber|plastic': 0.7, 'rubber|glass': 0.7, 'rubber|rubber': 1.0, 'rubber|wax': 0.6,
   'plastic|wood': 0.4, 'plastic|steel': 0.35, 'plastic|plastic': 0.35, 'plastic|glass': 0.3, 'plastic|wax': 0.35,
   'steel|wood': 0.35, 'steel|steel': 0.25, 'steel|glass': 0.2, 'steel|wax': 0.3,
@@ -775,7 +777,7 @@ function benchBox(it, t, x, y) {   // the part's body box (centre, half sizes), 
   if (t === 'fan') return [x, y + 11.5, 14, 25.5];
   if (t === 'bell') return [x, y + 1.5, 12, 15.5];
   if (t === 'scissors') { var sd = scisDir(it); if (scisTilt(it)) return [x - sd * 16, y - 4.35, 29, 16.05]; return [x - sd * 24, y - 4.35, 21, 16.05]; }   // proto8: turned scissors: the box spans the blades too (otherwise they would poke through what they lie on)   // handles + pivot: where the steel (and the mass) is; the thin blades only stop balls
-  if (t === 'spring') return [x, y + 1, 14, 17];   // coil + plate, built upright; a rotated spring is turned about (x,y) afterwards (makeBenchBody)
+  if (t === 'spring' || t === 'launcher') return [x, y + 1, 14, 17];   // coil + plate, built upright; a rotated spring is turned about (x,y) afterwards (makeBenchBody)
   if (t === 'bucket') { var G2 = bGeom('bowling'), by = it.r * CELL + CELL - 2 + (it.dy || 0); return [cx(it.c), by - G2.yTop / 2, (G2.sw / 2 - 3) * 0.92, G2.yTop / 2]; }
   return null;
 }
@@ -795,7 +797,7 @@ function makeBenchBody(s, it, t, x, y, capt) {
     if (obj.ang != null && obj.nx != null) obj.ang0 = obj.ang;
   }
   s.rigid.push(rb); (s.bench = s.bench || []).push({ rb: rb, segs: segs, obj: obj });
-  if (it._sa && (t === 'spring' || t === 'scissors')) {   // rotated in the editor: turn the upright (level) body about the part's origin
+  if (it._sa && (t === 'spring' || t === 'launcher' || t === 'scissors')) {   // rotated in the editor: turn the upright (level) body about the part's origin
     var ca = Math.cos(it._sa), sa3 = Math.sin(it._sa), ox = rb.x - x, oy = rb.y - y;
     rb.x = x + ox * ca - oy * sa3; rb.y = y + ox * sa3 + oy * ca; rb.th = it._sa;
   }
@@ -846,7 +848,7 @@ function bodyHit(s, b, rb, nx, ny, pen, qx, qy, e) {
   return vn;
 }
 /* ---------- proto7: wall parts are pinned, bench parts rest on a surface ---------- */
-var BENCH = { battery: 11, motor: 13, fan: 37, bucket: 18, candle: 16, bell: 17, spring: 18, scissors: 11.7 };   // distance from the part centre down to its base
+var BENCH = { battery: 11, motor: 13, fan: 37, bucket: 18, candle: 16, bell: 17, spring: 18, launcher: 18, scissors: 11.7 };   // distance from the part centre down to its base
 var SUPTOP = { battery: [-11, 16], motor: [-13, 16], fan: [-25, 14], gear: [-20, 20], magnet: [-12, 12], wire: [-6, 20] };   // [top offset, half width] of parts that can carry a bench part
 var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5, SQ = 14;   // Square Block side = a plank's thickness (2 x 7)
 function isBench(t) { return BENCH[t] != null; }
@@ -1275,14 +1277,15 @@ function build(level, placed) {
         var BB = BODY.balloon, rbb = { kind: 'balloon', x: x, y: y - RB_LEN + RB_SLACK, vx: 0, vy: 0, r: BB.r, mass: BB.mass, e: BB.e, grav: BB.grav, drag: BB.drag, ang: 0, alive: true, fixed: it.fixed };
         s.bodies.push(rbb); ropes.push({ anchor: [x, y], to: rbb, direct: true, snap: true, bal: true }); break;
       }
-      case 'spring': {
+      case 'spring': case 'launcher': {
         // no wooden base: just a coil and a top plate. A loose spring is built upright and turned to its rotation as a rigid body (makeBenchBody)
-        var saR = SPRING_ANG[(it.rot || 0) % 8], sa = dynB ? 0 : saR; it._sa = dynB ? saR : 0;
+        var saR = SPRING_ANG[(it.rot || 0) % 8], sa = dynB && t === 'spring' ? 0 : saR; it._sa = dynB && t === 'spring' ? saR : 0;   // the launcher's flat steel base stays level; only its coil and plate are aimed
         var snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
         var ssg = addSeg(s, ppx + sny * 14, ppy - snx * 14, ppx - sny * 14, ppy + snx * 14, { hw: 3, kind: 'springpad', e: 0.1 });
-        var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it };
+        var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it, loaded: t === 'launcher', fired: false };
         ssg.spring = sp0; s.springs.push(sp0);
-        addSeg(s, x + snx * 1, y + sny * 1, x - snx * 9, y - sny * 9, { hw: 8.5, kind: 'springbody', e: 0.2 });   // the coil under the pad is solid
+        if (t === 'launcher') { addSeg(s, x, y - 7, x, y + 9, { hw: 8.5, kind: 'springbody', e: 0.2 }); addSeg(s, x - 14, y + 15, x + 14, y + 15, { hw: 3, kind: 'springbody', e: 0.2 }); addSeg(s, x, y, x + snx * 9, y + sny * 9, { hw: 6, kind: 'springbody', e: 0.2 }); }   // base block, base plate, aimed coil
+        else addSeg(s, x + snx * 1, y + sny * 1, x - snx * 9, y - sny * 9, { hw: 8.5, kind: 'springbody', e: 0.2 });   // the coil under the pad is solid
         if (false) {
           var wsy = 0, wxx = 0, wh = 0, sgn = 1;
           addSeg(s, wxx - WEDGE_W / 2, sgn > 0 ? wsy - wh : wsy, wxx + WEDGE_W / 2, sgn > 0 ? wsy : wsy - wh, { hw: 2, kind: 'wedge', e: 0.1 });
@@ -1606,6 +1609,8 @@ function shapesOf(it) {
       if (tS) for (var iS = nSh; iS < out.length; iS++) { var o5 = out[iS], pa5 = rotP(o5.ax - x, o5.ay - y, tS), pb5 = rotP(o5.bx - x, o5.by - y, tS); o5.ax = x + pa5[0]; o5.ay = y + pa5[1]; o5.bx = x + pb5[0]; o5.by = y + pb5[1]; }
       break; }   // handle rings, pivot arm, blades (as the colliders), turned with the part
     case 'square': c2(-3, -3, 3, -3, 4); c2(-3, 3, 3, 3, 4); break;   // 14x14, corners rounded by 4
+    case 'launcher': { var saL = SPRING_ANG[rot % 8], nxL = Math.sin(saL), nyL = -Math.cos(saL); c2(0, -7, 0, 9, 9.5); c2(-11, 14.5, 11, 14.5, 3.5); c2(0, 0, nxL * 9, nyL * 9, 6);
+      var qxL = nxL * 13, qyL = nyL * 13; c2(qxL + nyL * 14, qyL - nxL * 14, qxL - nyL * 14, qyL + nxL * 14, 3); break; }   // base, coil and trigger plate
     case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
@@ -1740,6 +1745,13 @@ function collideSeg(s, b, sg) {
     if (t <= 0 || t >= 1) { enx = nx; eny = ny; }   // hit on the plate's rounded corner: pushed along the real contact normal (outward), not up the axis
     else { var au = Math.abs(u), tip = au > SPRING_EDGE ? SPRING_TIP * (u > 0 ? 1 : -1) * (au - SPRING_EDGE) / (1 - SPRING_EDGE) : 0;   // on the flat near an edge: the plate tips a little
       enx = ax5 + tgx0 * tip; eny = ay5 + tgy0 * tip; var el = Math.sqrt(enx * enx + eny * eny); enx /= el; eny /= el; }
+    if (sp1.loaded && !sp1.fired) {   // Spring Launcher (Dec 14): the first real hit on the trigger plate releases the latch and the stored energy throws the ball straight along the launcher's axis, whatever its own speed
+      sp1.fired = true; var VL = b.kind === 'balloon' ? 330 : b.mass >= 3 ? LAUNCH_VH : LAUNCH_V, tgL = b.vx * -ay5 + b.vy * ax5;
+      b.vx = ax5 * VL; b.vy = ay5 * VL; sp1.comp = 12; sp1.firedAt = s.t; b.contact = false;
+      s.events.push({ type: 'launch', x: sp1.x, y: sp1.y });
+      // no recoil: the latch and the heavy flat base take the kick, so a fired launcher stays where it was set
+      return;
+    }
     var tgx = -eny, tgy = enx, vtg = b.vx * tgx + b.vy * tgy, ven = b.vx * enx + b.vy * eny;
     // the spring never adds energy: the rebound along the push is the incoming speed times a restitution below 1 (capped at the old launch speed)
     var vin = Math.max(0, -ven), eS = b.kind === 'balloon' ? SPRING_E_LIGHT : b.mass >= 3 ? SPRING_E_HEAVY : SPRING_E_LIGHT;
@@ -2520,7 +2532,13 @@ function stepRigid1(s) {
       // a loose part's colliders belong to its body: whatever touches them pushes that body back
       // the floor: loose parts stand on the board's floor line (FLOOR_TOP, where the editor seats them), 2 px into the ball floor collider
       if (b.compound && sg.kind === 'bound') { add(b, null, rbSegContacts(b, { ax: sg.ax - 40, ay: FLOOR_TOP + 30, bx: sg.bx + 40, by: FLOOR_TOP + 30, hw: 30 }), Math.min(b.e, sg.e), mu(b.mat, 'wood')); continue; }
-      add(b, sg.body || null, rbSegContacts(b, sg), Math.min(b.e, sg.e), b.compound ? mu(b.mat, segMat(sg)) : Math.max(b.fr, sg.fric || 0.3));
+      var ctsL = rbSegContacts(b, sg);
+      if (sg.spring && sg.spring.loaded && !sg.spring.fired && ctsL.length) {   // Spring Launcher (Dec 14): a part (not just a ball) striking the trigger plate fires it too
+        var spL = sg.spring, vL = rbVelAt(b, ctsL[0].px, ctsL[0].py), vnL = vL[0] * spL.nx + vL[1] * spL.ny;
+        if (vnL < -40) { spL.fired = true; spL.comp = 12; spL.firedAt = s.t; var VLp = b.mass >= 3 ? (typeof LAUNCH_VH !== 'undefined' ? LAUNCH_VH : 580) : (typeof LAUNCH_V !== 'undefined' ? LAUNCH_V : 760);
+          b.vx = spL.nx * VLp; b.vy = spL.ny * VLp; s.events.push({ type: 'launch', x: spL.x, y: spL.y }); continue; }
+      }
+      add(b, sg.body || null, ctsL, Math.min(b.e, sg.e), b.compound ? mu(b.mat, segMat(sg)) : Math.max(b.fr, sg.fric || 0.3));
     }
     for (j = 0; j < s.kins.length; j++) {
       var kk = s.kins[j];
@@ -2650,7 +2668,7 @@ RG.LEVELS = [
 {cols: 14,rows: 9,name: "Hot Air",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {fan: 1,curve: 1},scenery: [{part: "plank",c: 3.5,r: 2.5,rot: 7},{part: "bowling",c: 4.3,r: 1.75},{t: "seg",a: [220,280],b: [420,280]},{part: "balloon",c: 8,r: 7}],solution: [{part: "curve",c: 0,r: 4.5,rot: 0},{part: "fan",c: 5.5,r: 7.5,rot: 0,dy: 1}],fresh: true},
 {cols: 14,rows: 9,name: "Burn Notice",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {candle: 1,plank: 1,curve: 1},scenery: [{t: "rope",anchor: [260,6],to: "bb"},{part: "bowling",c: 6,r: 2.6,id: "bb"},{t: "basket",c: 9,r: 8,ball: "bowling"}],solution: [{part: "plank",c: 5.5,r: 1.5,rot: 0},{part: "candle",c: 6,r: 1,dy: -3},{part: "curve",c: 6,r: 6,rot: 0}],fresh: true},
 {cols: 14,rows: 9,name: "Glass Act",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1,plank: 1},scenery: [{part: "plank",c: 1,r: 2,rot: 1},{part: "steel",c: 0.6,r: 1.45},{t: "seg",a: [284,194],b: [340,222],glass: true},{t: "seg",a: [340,222],b: [396,194],glass: true},{part: "bowling",c: 8,r: 4.6},{t: "basket",c: 10.5,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 3.5,r: 3,rot: 11},{part: "plank",c: 8,r: 6.5,rot: 1}],fresh: true},
-{cols: 14,rows: 9,name: "Belt Kick",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {curve: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{part: "conveyor",c: 3,r: 6,rot: 1},{part: "bowling",c: 3,r: 5.4},{t: "basket",c: 1,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 9,r: 5,rot: 11}],fresh: true},
+{cols: 14,rows: 9,name: "Belt Kick",hint: "Get the bowling ball into the bucket.",goal: {kind: "basket",who: "bowling"},tray: {plank: 1,curve: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{part: "conveyor",c: 3,r: 6,rot: 1},{part: "bowling",c: 3,r: 5.4},{t: "basket",c: 1,r: 8,ball: "bowling"}],solution: [{part: "curve",c: 9,r: 5,rot: 11}],fresh: true},
 {cols: 14,rows: 9,name: "Bump Start",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {plank: 1,fan: 1},scenery: [{part: "plank",c: 12.5,r: 2,rot: 7},{part: "steel",c: 13.1,r: 1.45},{t: "block",x: 318,y: 220,w: 44,h: 12},{part: "bowling",c: 8.5,r: 4.4},{t: "seg",a: [100,280],b: [240,280]},{part: "balloon",c: 3.75,r: 7},{t: "block",x: 345,y: 332,w: 10,h: 28}],solution: [{part: "plank",c: 11,r: 4,rot: 0},{part: "fan",c: 5.5,r: 7.5,rot: 1,dy: 1}],fresh: true,tier: "hard"},
 {cols: 14,rows: 9,name: "Snip",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {scissors: 1,curve: 1,plank: 1},scenery: [{t: "seg",a: [0,90],b: [150,110]},{part: "bowling",c: 0.5,r: 1.55},{t: "block",x: 440,y: 300,w: 120,h: 60},{part: "balloon",c: 12,r: 4,id: "bl"},{t: "rope",anchor: [500,300],to: "bl"},{t: "block",x: 300,y: 310,w: 14,h: 50}],solution: [{part: "curve",c: 4.5,r: 4,rot: 0},{part: "plank",c: 8,r: 6,rot: 1},{part: "scissors",c: 12,r: 6.5,rot: 0,dy: 8.3}],fresh: true,tier: "hard"},
 {cols: 14,rows: 9,name: "Twin Fans",hint: "Set both balloons free.",goal: {kind: "top",who: "balloon",n: 2},tray: {fan: 2,plank: 1},scenery: [{part: "plank",c: 3,r: 1.5,rot: 1},{part: "bowling",c: 2.6,r: 0.8},{part: "plank",c: 12.5,r: 2,rot: 7},{t: "seg",a: [60,276],b: [200,276]},{part: "balloon",c: 2.75,r: 7},{t: "seg",a: [340,276],b: [450,276]},{part: "balloon",c: 10,r: 7},{t: "block",x: 328,y: 240,w: 10,h: 120}],solution: [{part: "fan",c: 5.5,r: 7.5,rot: 1,dy: 1},{part: "fan",c: 7,r: 7.5,rot: 0,dy: 1},{part: "plank",c: 13,r: 3.5,rot: 0}],fresh: true,tier: "hard"},
@@ -3634,6 +3652,7 @@ function iconSpecial(c, k) {
   if (k === 'bell') { drawArt(c, 'bell', 24, 25, { scale: 1.12 }); return true; }
   if (k === 'candle') { drawArt(c, 'candle', 24, 25, { scale: 1.18 }); if (SKIN === 'modern' && modImgOK('flame')) { c.save(); c.translate(24, 25); c.scale(1.18, 1.18); modDraw(c, 'flame', 0, 0, {}); c.restore(); } return true; }
   if (k === 'spring') { drawArt(c, 'spring', 24, 25, { scale: 1.12 }); return true; }
+  if (k === 'launcher') { c.save(); c.translate(24, 27); c.scale(1.0, 1.0); drawLauncher(c, 0, 0, Math.PI / 4, false); c.restore(); return true; }
   if (k === 'square') { drawSquare(c, 24, 24); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', 24, 25, { scale: 1.2 }); return true; }
   if (k === 'steel') { drawArt(c, 'steel', 24, 25, { scale: 1.9 }); return true; }
@@ -4541,7 +4560,7 @@ function handleEvents(s) {
     else if (ev.type === 'break') { SFX.smash(Math.hypot(ev.vx || 0, ev.vy || 0)); glassShards(ev); }
     else if (ev.type === 'bucketIn') SFX.bucketIn(Math.min(ev.v, 400));
     else if (ev.type === 'domino' || ev.type === 'switch') SFX.tick();
-    else if (ev.type === 'spring') SFX.spring();
+    else if (ev.type === 'spring' || ev.type === 'launch') SFX.spring();
     else if (ev.type === 'bell') SFX.bell();
     else if (ev.type === 'burn') { SFX.burn(); emberBurst(ev); }
     else if (ev.type === 'pop') { SFX.pop(); balloonShreds(ev); if (ev.goal && !s.won && !winShown && level.goal.kind !== 'free') { $('lostNote').textContent = 'Balloon popped!  Tap \u21ba Reset to try again.'; $('lostNote').classList.add('show'); $('reset').classList.add('nudge'); } }
@@ -4696,9 +4715,39 @@ function drawBeltBody(c, x0, x1, y, ang, wheels, driveX, dph) {
   wheels.forEach(function (wx) { if (Math.abs(wx - driveX) > 0.5) drawArt(c, 'gear', wx, y, { ang: ang, scale: 0.36, noShadow: true }); });
   drawArt(c, 'gear', driveX, y, { ang: ang + (dph || 0), scale: 1 });   // proto10: full size: it meshes with gears like a gear
 }
+/* Spring Launcher (Dec 14): a flat steel base that always sits level, an aimed coil and a yellow trigger plate.
+   Cocked: coil squeezed tight, red latch hooks over the plate, an arrow shows where it throws. Spent: hooks swung open, coil loose, plate grey. */
+function drawLauncher(c, x, y, ang, fired, kick) {
+  c.save(); c.translate(x, y); c.translate(0, 18); c.scale(1.12, 1.12); c.translate(0, -18); c.lineJoin = 'round'; c.lineCap = 'round';
+  var oc = typeof OUTC === 'function' ? OUTC() : '#2b2b2b';
+  c.fillStyle = '#5d6670'; c.strokeStyle = oc; c.lineWidth = 1.4;
+  c.beginPath(); c.rect(-15, 12, 30, 6); c.fill(); c.stroke();          // base plate
+  c.fillStyle = '#8a949e'; c.beginPath(); c.rect(-7, -2, 14, 14); c.fill(); c.stroke();   // base block
+  c.rotate(ang);
+  var py = kick ? -17 : -13;   // plate (along the axis = up in this frame); a fresh shot shows the plate thrown out for a moment
+  // coil
+  var turns = fired ? 4 : 7, amp = fired ? 7 : 8.5, y0 = 0, y1 = py + 2.5;
+  c.strokeStyle = fired ? '#7b8188' : '#3b4249'; c.lineWidth = fired ? 1.6 : 2.2; c.beginPath(); c.moveTo(0, y0);
+  for (var i = 0; i <= turns * 2; i++) { var yy = y0 + (y1 - y0) * (i + 0.5) / (turns * 2 + 1); c.lineTo(i % 2 ? amp : -amp, yy); }
+  c.lineTo(0, y1); c.stroke();
+  // trigger plate
+  c.fillStyle = fired ? '#a3a8ad' : '#ffcf2e'; c.strokeStyle = oc; c.lineWidth = 1.5;
+  c.beginPath(); c.rect(-14, py - 2.5, 28, 5); c.fill(); c.stroke();
+  if (!fired) { c.fillStyle = '#c0392b'; c.beginPath(); c.rect(-3, py - 1.5, 6, 3); c.fill(); }   // red trigger button in the plate's centre
+  // latch hooks
+  c.strokeStyle = '#c0392b'; c.lineWidth = 2.4;
+  if (!fired) { [-1, 1].forEach(function (sg) { c.beginPath(); c.moveTo(sg * 16, 3); c.lineTo(sg * 16, py - 4.5); c.lineTo(sg * 11, py - 4.5); c.stroke(); }); }
+  else { [-1, 1].forEach(function (sg) { c.beginPath(); c.moveTo(sg * 16, 3); c.lineTo(sg * 22, py - 2); c.lineTo(sg * 25, py + 1); c.stroke(); }); }
+  if (!fired) {   // aim arrow
+    c.fillStyle = 'rgba(255,190,30,0.85)'; c.strokeStyle = oc; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, py - 19); c.lineTo(6, py - 10); c.lineTo(2, py - 10); c.lineTo(2, py - 6); c.lineTo(-2, py - 6); c.lineTo(-2, py - 10); c.lineTo(-6, py - 10); c.closePath(); c.fill(); c.stroke();
+  }
+  c.restore();
+}
 function MAGA(rot) { return RG.magAng(rot); }   // proto8: 8 magnet orientations
 function drawNewPart(c, k, x, y, rot) {
   if (k === 'spring') { drawArt(c, 'spring', x, y, { ang: RG.SPRING_ANG[rot % 8] }); return true; }
+  if (k === 'launcher') { drawLauncher(c, x, y, RG.SPRING_ANG[rot % 8], false); return true; }
   if (k === 'square') { drawSquare(c, x, y); return true; }
   if (k === 'magnet') { drawArt(c, 'magnet', x, y, { ang: MAGA(rot) }); return true; }
   if (k === 'seesaw') { var thN = RG.seeTh(rot); drawArt(c, 'seesawBase', x, y + 2, {}); drawArt(c, 'seesawBoard', x, y + 2, { ang: thN }); drawSeeCleats(c, x, y + 2, thN); return true; }
@@ -5198,6 +5247,7 @@ function drawNewParts(c, s) {
     c.strokeStyle = OUTC(); c.lineWidth = 1.6; c.lineJoin = 'round'; c.stroke(); c.restore();
   }); });
   s.springs.forEach(function (sp0) { tilt(c, sp0, function (sp) {
+    if (sp.loaded) { drawLauncher(c, sp.x, sp.y, sp.ang0 != null ? sp.ang0 : sp.ang, sp.fired, sp.fired && s.t - (sp.firedAt || -99) < 8); return; }
     c.save(); c.translate(sp.x, sp.y); c.rotate(sp.ang0 != null ? sp.ang0 : sp.ang); var sq = 1 - 0.26 * Math.sin(Math.min(1, sp.comp / 12) * Math.PI);
     c.translate(0, 18); c.scale(1, sq); c.translate(0, -18); drawArt(c, 'spring', 0, 0, {}); c.restore();
   }); });
