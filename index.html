@@ -1165,6 +1165,42 @@ function ropeTails(s) {
   }
 }
 
+// Dec 14 (Rony): scenery balls are authored slightly sunk into the part under them; the running physics pushes them out on its first
+// steps, but the build-mode preview never steps, so every ball looked partly inside its plank / glass / shelf / conveyor at level start.
+// For the preview only, push each ball out of the solids it overlaps (same capsule contact as the physics), without moving anything else.
+function seatStartBalls(s) {
+  var tied = [];
+  (s.ropes || []).forEach(function (rp) { if (rp.b) tied.push(rp.b); if (rp.a2) tied.push(rp.a2); });
+  for (var i = 0; i < s.bodies.length; i++) {
+    var b = s.bodies[i]; if (!b.fixed || tied.indexOf(b) >= 0 || b.kind === 'balloon') continue;
+    for (var it = 0; it < 8; it++) {
+      var moved = false;
+      for (var j = 0; j < s.segs.length; j++) {
+        var sg = s.segs[j]; if (sg.broken || sg.kind === 'bound') continue;
+        if (sg.kind === 'pulleybrace' || sg.kind === 'blade') continue;
+        var dx = sg.bx - sg.ax, dy = sg.by - sg.ay, L2 = dx * dx + dy * dy;
+        var t = L2 < 1e-9 ? 0 : ((b.x - sg.ax) * dx + (b.y - sg.ay) * dy) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        var px = b.x - (sg.ax + t * dx), py = b.y - (sg.ay + t * dy), d = Math.sqrt(px * px + py * py), R = b.r + sg.hw;
+        if (d >= R - 0.01) continue;
+        var nx, ny;
+        if (d < 1e-6) { var L = Math.sqrt(L2) || 1; nx = -dy / L; ny = dx / L; if (ny > 0) { nx = -nx; ny = -ny; } } else { nx = px / d; ny = py / d; }
+        b.x += nx * (R - d); b.y += ny * (R - d); moved = true;
+      }
+      if (!moved) break;
+    }
+  }
+}
+// Dec 14 (Rony): numbers on balls are gone. When identical balls of the target type can be on screen (another scenery ball of that
+// type, or spares of that type in the tray), the target (starting) ball gets a small star; otherwise the goal names it by type.
+function markTargetStar(level, s) {
+  var g = level.goal; if (!g || !g.who || g.who === 'any') return;
+  var same = 0; (level.scenery || []).forEach(function (o) { if (o.part === g.who) same++; });
+  same += (level.tray && level.tray[g.who]) || 0;
+  if (same < 2) return;
+  var tgt = null;
+  s.bodies.forEach(function (b) { if (!tgt && b.fixed && b.kind === g.who && (g.num == null || b.num === g.num)) tgt = b; });
+  if (tgt) tgt.star = true;
+}
 function build(level, placed) {
   var s = { t: 0, bodies: [], segs: [], ropes: [], fans: [], scissors: [], gears: [], wires: [], batteries: [],
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
@@ -1387,6 +1423,9 @@ function build(level, placed) {
     for (var q = 0; q + 1 < row.length; q++) if (row[q + 1].x - row[q].x <= DOM.SP + 1.5) { row[q].nxt = row[q + 1]; row[q + 1].prv = row[q]; }
   });
   // dominoes are rigid boxes: no kinematic geometry
+  if (arguments[2]) seatStartBalls(s);
+  markTargetStar(level, s);
+  // Dec 14: build-mode preview shows balls resting ON planks / shelves / glass / belts, as the physics does once it runs
   computePower(s);
   return s;
 }
@@ -2645,11 +2684,11 @@ RG.LEVELS = [
 ];
 RG.LAB = [
 /* Challenge P1 */
-{cols: 14,rows: 9,lab: "P1",name: "Glass Ceiling",tier: "genius",hint: "Put ball 1 in the bucket.",goal: {kind: "basket",who: "steel",num: 1},tray: {launcher: 1,curve: 1,plank: 1,fan: 1,spring: 1,scissors: 1},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "bowling",c: 0.45,r: 0.85,num: 2},{t: "seg",a: [300,110],b: [420,110],glass: true},{part: "steel",c: 9.9,r: 1.97,num: 1},{t: "block",x: 440,y: 240,w: 12,h: 120},{t: "basket",c: 12.5,r: 8,ball: "steel"}],solution: [{part: "curve",c: 4.5,r: 6.5,rot: 0},{part: "launcher",c: 8.5,r: 8,rot: 0},{part: "plank",c: 9.75,r: 4,rot: 2}]},
+{cols: 14,rows: 9,lab: "P1",name: "Glass Ceiling",tier: "genius",hint: "Get the steel ball into the bucket.",goal: {kind: "basket",who: "steel",num: 1},tray: {launcher: 1,curve: 1,plank: 1,fan: 1,spring: 1,scissors: 1},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "bowling",c: 0.45,r: 0.85,num: 2},{t: "seg",a: [300,110],b: [420,110],glass: true},{part: "steel",c: 9.9,r: 1.97,num: 1},{t: "block",x: 440,y: 240,w: 12,h: 120},{t: "basket",c: 12.5,r: 8,ball: "steel"}],solution: [{part: "curve",c: 4.5,r: 6.5,rot: 0},{part: "launcher",c: 8.5,r: 8,rot: 0},{part: "plank",c: 9.75,r: 4,rot: 2}]},
 /* Challenge P2 */
 {cols: 14,rows: 9,lab: "P2",name: "Bell Checkpoint",tier: "genius",hint: "Ring the bell, then get the steel ball into the bucket.",goal: {kind: "basket",who: "steel",also: "bell"},tray: {plank: 1,curve: 1,launcher: 1,fan: 1,spring: 1,scissors: 1},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "steel",c: 0.45,r: 0.95},{t: "seg",a: [390,234],b: [285,250]},{t: "seg",a: [272,340],b: [192,354]},{t: "block",x: 182,y: 300,w: 10,h: 60},{part: "bell",c: 8,r: 5},{t: "block",x: 28,y: 130,w: 10,h: 230},{t: "block",x: 38,y: 298,w: 44,h: 62},{t: "basket",c: 1,r: 6.5,ball: "steel"}],solution: [{part: "curve",c: 3.5,r: 3.75,rot: 0},{part: "plank",c: 5.75,r: 7,rot: 1},{part: "launcher",c: 9,r: 8,rot: 7}]},
 /* Challenge P3 */
-{cols: 14,rows: 9,lab: "P3",name: "Domino Bridge",tier: "genius",hint: "Put ball 1 in the bucket.",goal: {kind: "basket",who: "bouncy",num: 1},tray: {dominoes: 3},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "bowling",c: 0.45,r: 0.85,num: 2},{t: "block",x: 120,y: 200,w: 120,h: 10},{t: "block",x: 240,y: 210,w: 44,h: 10},{t: "block",x: 284,y: 200,w: 66,h: 10},{part: "bouncy",c: 7.85,r: 4.2,num: 1},{t: "seg",a: [450,250],b: [110,310]},{t: "block",x: 450,y: 200,w: 10,h: 60},{t: "basket",c: 1.5,r: 8,ball: "bouncy"}],solution: [{part: "dominoes",c: 6.25,r: 4.75,dy: 4},{part: "dominoes",c: 6.75,r: 4.5,dy: 4},{part: "dominoes",c: 7,r: 4.5,dy: 4}]},
+{cols: 14,rows: 9,lab: "P3",name: "Domino Bridge",tier: "genius",hint: "Get the rubber ball into the bucket.",goal: {kind: "basket",who: "bouncy",num: 1},tray: {dominoes: 3},scenery: [{part: "plank",c: 1,r: 1.5,rot: 1},{part: "bowling",c: 0.45,r: 0.85,num: 2},{t: "block",x: 120,y: 200,w: 120,h: 10},{t: "block",x: 240,y: 210,w: 44,h: 10},{t: "block",x: 284,y: 200,w: 66,h: 10},{part: "bouncy",c: 7.85,r: 4.2,num: 1},{t: "seg",a: [450,250],b: [110,310]},{t: "block",x: 450,y: 200,w: 10,h: 60},{t: "basket",c: 1.5,r: 8,ball: "bouncy"}],solution: [{part: "dominoes",c: 6.25,r: 4.75,dy: 4},{part: "dominoes",c: 6.75,r: 4.5,dy: 4},{part: "dominoes",c: 7,r: 4.5,dy: 4}]},
 /* Challenge P4 */
 {lab: "P4",name: "P4 Mad Genius",tier: "genius",hint: "Set the balloon free.",goal: {kind: "top",who: "balloon"},tray: {candle: 1,curve: 1,spring: 1,scissors: 1},scenery: [{t: "block",x: 0,y: 80,w: 84,h: 10},{t: "block",x: 96,y: 80,w: 40,h: 10},{t: "rope",anchor: [90,10],to: "rb"},{part: "bouncy",c: 1.75,r: 3.25,id: "rb"},{t: "block",x: 118,y: 270,w: 10,h: 90},{part: "balloon",c: 6.5,r: 3.5,id: "bl"},{t: "rope",anchor: [280,358],to: "bl"}],solution: [{part: "candle",c: 1.75,r: 1,dy: 4.8672},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "spring",c: 1.25,r: 5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}],shortcuts: [{name: "candle on the steel wire",sol: [{part: "candle",c: 6.5,r: 8}]},{name: "candle under the balloon (pops it)",sol: [{part: "candle",c: 6.5,r: 5}]},{name: "candle + scissors (ball never crosses)",sol: [{part: "candle",c: 1.75,r: 1},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + flat spring + scissors (no curve)",sol: [{part: "candle",c: 1.75,r: 1},{part: "spring",c: 1.75,r: 8,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]},{name: "candle + curve + scissors (no spring)",sol: [{part: "candle",c: 1.75,r: 1},{part: "curve",c: 1,r: 7.5,rot: 0},{part: "scissors",c: 6.5,r: 7,rot: 0}]}],cols: 14,rows: 9},
 /* Challenge R */
@@ -3540,7 +3579,7 @@ function loadFree() {
 function trimPlaced(list) {   // p13: drop only what the tray can't cover (and wires/belts whose ends are gone); overlapping pieces stay and show red
   var n = {}, out = list.filter(function (p) { n[p.part] = (n[p.part] || 0) + 1; return level.free || n[p.part] <= (level.tray[p.part] || 0); });
   out.forEach(function (p, i) { if (p.c != null && !RG.PARTS[p.part].link && !RG.PARTS[p.part].rope && RG.placeProblem(level, out.slice(0, i).filter(function (q) { return !q.bad; }), { part: p.part, c: p.c, r: p.r, rot: p.rot || 0, dy: p.dy }, -1)) p.bad = true; });   // a saved piece in a blocked spot comes back red
-  return out;
+  return out.filter(function (p) { return !p.bad; });   // Dec 14: a saved piece that overlaps a fixed part is dropped (back in the tray)
 }
 /* p15: Challenge Lab prototypes (RG.LAB, P1-P4) live at level index LAB0 + k, so saves / stats / layouts keyed by index never clash with L1-L25 */
 var LAB0 = 100;
@@ -4010,8 +4049,8 @@ function endDrag(e) {
   var mk = function () { return { part: d.part, c: d.cell.c, r: d.cell.r, ac: d.cell.ac, ar: d.cell.ar, rot: d.rot, dy: RG.isBench(d.part) ? d.dy : ((RG.isBall(d.part) || d.part === 'dominoes') && d.dy ? d.dy : undefined), id: d.id || newId() }; };
   if (d.cell && d.ok) { placed.push(mk()); if (settled) snapSound(); SFX.place(); afterPlace(placed[placed.length - 1]); }
   else if (d.cell) {   // p13: no clear spot nearby: the piece stays right where it was dropped, red and selected, ready to drag or rotate (never back to the tray)
-    var bp = mk(); bp.bad = true; placed.push(bp); refresh(); sel = placed.length - 1; badPulse = nowT; SFX.bad();
-    tip('That spot is blocked. Drag or rotate the red piece to a clear spot (or 🗑 to put it back).', 3200);
+    SFX.bad();   // Dec 14 (Rony): a piece is never left overlapping a fixed part; a blocked drop goes back to the tray
+    tip('That spot is blocked, so the piece went back to the tray. Drop it on a clear spot.', 3200);
   }
   else if (d.from === -1) SFX.remove();   // dragged back to the tray (or far off the board): returned
   refresh();
@@ -4470,7 +4509,7 @@ function drawHintGhost(c, s) {
 }
 
 /* ---------- proto10: the Main Menu is a level map ---------- */
-function unlockedLv(i) { return i === 0 || i >= (RG.NNEW || 0) || !!save.done[i] || !!save.done[i - 1]; }   // the Classic set is always open
+function unlockedLv(i) { return true; }   // Dec 14 (Rony): test builds keep every level unlocked, the Levels 1-10 set and the Classic set
 function curLv() { var N = RG.NNEW || RG.LEVELS.length; for (var i = 0; i < N; i++) if (!save.done[i]) return i; for (i = N; i < RG.LEVELS.length; i++) if (!save.done[i]) return i; return RG.LEVELS.length - 1; }
 function introTools(i) { var L = RG.LEVELS[i], seen = {}; for (var j = 0; j < i; j++) (RG.LEVELS[j].newTools || []).forEach(function (k) { seen[k] = 1; }); return (L.newTools || []).filter(function (k) { return !seen[k] && RG.PARTS[k]; }).slice(0, 2); }
 function isIntro(i) { return introTools(i).length > 0; }
@@ -4697,6 +4736,12 @@ function drawSquare(c, x, y) {   // Square Block: a small plywood square (side =
   c.save(); c.strokeStyle = OUTC(); c.lineWidth = 1.2; c.strokeRect(x - h + 0.6, y - h + 0.6, 2 * h - 1.2, 2 * h - 1.2); c.restore();
   steelScrew(c, x, y, 2.2);
 }
+function drawBallStar(c, b) {   // small gold star badge on the target ball (replaces the old number badges)
+  c.save(); var R = Math.max(5.5, b.r * 0.55), bx = b.x + b.r * 0.62, by = b.y - b.r * 0.62;
+  c.beginPath(); c.arc(bx, by, R + 1.2, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.94)'; c.fill(); c.lineWidth = 1; c.strokeStyle = '#333'; c.stroke();
+  c.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R * 0.45 : R * 0.95; c.lineTo(bx + rr * Math.cos(a), by + rr * Math.sin(a)); }
+  c.closePath(); c.fillStyle = '#f2b21b'; c.fill(); c.lineWidth = 0.8; c.strokeStyle = '#7a5200'; c.stroke(); c.restore();
+}
 function drawBallNum(c, b) {   // Dec 14: the printed number on a numbered ball (stays upright)
   c.save(); var fs = Math.max(9, Math.round(b.r * 1.15));
   c.beginPath(); c.arc(b.x, b.y, fs * 0.62, 0, Math.PI * 2); c.fillStyle = 'rgba(255,255,255,0.92)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#222'; c.stroke();
@@ -4721,9 +4766,9 @@ function drawPart(c, o) {
 /* proto9: a conveyor belt body (same look as Level 4's belt): rounded dark belt, moving cleats, small idler wheels, one big drive wheel */
 function drawBeltBody(c, x0, x1, y, ang, wheels, driveX, dph) {
   c.save(); shadowOn(c);
-  var bgd = c.createLinearGradient(0, y - 9, 0, y + 9); bgd.addColorStop(0, '#4a5568'); bgd.addColorStop(1, '#232a36');
-  c.fillStyle = bgd; rr(c, x0, y - 9, x1 - x0, 18, 9); c.fill(); shadowOff(c);
-  c.strokeStyle = THEME.brass; c.lineWidth = 2.2; rr(c, x0, y - 9, x1 - x0, 18, 9); c.stroke(); c.restore();
+  var bgd = c.createLinearGradient(0, y - 7.4, 0, y + 7.4); bgd.addColorStop(0, '#4a5568'); bgd.addColorStop(1, '#232a36');
+  c.fillStyle = bgd; rr(c, x0, y - 7.4, x1 - x0, 14.8, 7.4); c.fill(); shadowOff(c);
+  c.strokeStyle = THEME.brass; c.lineWidth = 1.2; rr(c, x0, y - 7.4, x1 - x0, 14.8, 7.4); c.stroke(); c.restore();
   c.save(); c.strokeStyle = 'rgba(255,255,255,0.28)'; c.lineWidth = 2;
   var off = ((ang * 9) % 16 + 16) % 16;
   for (var x = x0 + 8 + off; x < x1 - 8; x += 16) { c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 5, y - 7); c.stroke(); }
@@ -4734,28 +4779,51 @@ function drawBeltBody(c, x0, x1, y, ang, wheels, driveX, dph) {
 /* Spring Launcher (Dec 14): a flat steel base that always sits level, an aimed coil and a yellow trigger plate.
    Cocked: coil squeezed tight, red latch hooks over the plate, an arrow shows where it throws. Spent: hooks swung open, coil loose, plate grey. */
 function drawLauncher(c, x, y, ang, fired, kick) {
+  // Dec 14: redrawn in the realistic style of the other parts: brushed steel base with bolts, a shaded round-wire coil, a glossy steel plate
   c.save(); c.translate(x, y); c.translate(0, 18); c.scale(1.12, 1.12); c.translate(0, -18); c.lineJoin = 'round'; c.lineCap = 'round';
-  var oc = typeof OUTC === 'function' ? OUTC() : '#2b2b2b';
-  c.fillStyle = '#5d6670'; c.strokeStyle = oc; c.lineWidth = 1.4;
-  c.beginPath(); c.rect(-15, 12, 30, 6); c.fill(); c.stroke();          // base plate
-  c.fillStyle = '#8a949e'; c.beginPath(); c.rect(-7, -2, 14, 14); c.fill(); c.stroke();   // base block
+  var oc = 'rgba(28,32,38,0.9)';
+  c.save(); c.shadowColor = 'rgba(0,0,0,0.28)'; c.shadowBlur = 4; c.shadowOffsetY = 2;
+  var bg = c.createLinearGradient(0, 12, 0, 18); bg.addColorStop(0, '#e3e7eb'); bg.addColorStop(0.45, '#a7aeb6'); bg.addColorStop(1, '#5f666e');
+  c.fillStyle = bg; rr(c, -16, 12, 32, 6, 1.6); c.fill(); c.restore();
+  c.strokeStyle = oc; c.lineWidth = 1; rr(c, -16, 12, 32, 6, 1.6); c.stroke();
+  [-12.5, 12.5].forEach(function (sx) { steelScrew(c, sx, 15, 1.7); });
+  var cg = c.createLinearGradient(-7, 0, 7, 0); cg.addColorStop(0, '#6b727a'); cg.addColorStop(0.35, '#d5dade'); cg.addColorStop(0.6, '#9aa1a9'); cg.addColorStop(1, '#4d545b');
+  c.fillStyle = cg; c.strokeStyle = oc; rr(c, -7, -2, 14, 14, 1.2); c.fill(); c.stroke();
   c.rotate(ang);
-  var py = kick ? -17 : -13;   // plate (along the axis = up in this frame); a fresh shot shows the plate thrown out for a moment
-  // coil
-  var turns = fired ? 4 : 7, amp = fired ? 7 : 8.5, y0 = 0, y1 = py + 2.5;
-  c.strokeStyle = fired ? '#7b8188' : '#3b4249'; c.lineWidth = fired ? 1.6 : 2.2; c.beginPath(); c.moveTo(0, y0);
-  for (var i = 0; i <= turns * 2; i++) { var yy = y0 + (y1 - y0) * (i + 0.5) / (turns * 2 + 1); c.lineTo(i % 2 ? amp : -amp, yy); }
-  c.lineTo(0, y1); c.stroke();
-  // trigger plate
-  c.fillStyle = fired ? '#a3a8ad' : '#ffcf2e'; c.strokeStyle = oc; c.lineWidth = 1.5;
-  c.beginPath(); c.rect(-14, py - 2.5, 28, 5); c.fill(); c.stroke();
-  if (!fired) { c.fillStyle = '#c0392b'; c.beginPath(); c.rect(-3, py - 1.5, 6, 3); c.fill(); }   // red trigger button in the plate's centre
-  // latch hooks
-  c.strokeStyle = '#c0392b'; c.lineWidth = 2.4;
-  if (!fired) { [-1, 1].forEach(function (sg) { c.beginPath(); c.moveTo(sg * 16, 3); c.lineTo(sg * 16, py - 4.5); c.lineTo(sg * 11, py - 4.5); c.stroke(); }); }
-  else { [-1, 1].forEach(function (sg) { c.beginPath(); c.moveTo(sg * 16, 3); c.lineTo(sg * 22, py - 2); c.lineTo(sg * 25, py + 1); c.stroke(); }); }
-  if (!fired) {   // aim arrow
-    c.fillStyle = 'rgba(255,190,30,0.85)'; c.strokeStyle = oc; c.lineWidth = 1;
+  var py = kick ? -17 : -13;
+  // coil: round steel wire drawn as stacked ellipses, back halves first then front halves, with a highlight along each turn
+  var turns = fired ? 4 : 6, y0 = -1, y1 = py + 2.2, rx = 8, ry = fired ? 2.6 : 1.9, lw = fired ? 2.4 : 2.8;
+  function loop(i, front) {
+    var yy = y0 + (y1 - y0) * (i + 0.5) / turns;
+    var g = c.createLinearGradient(-rx, 0, rx, 0); g.addColorStop(0, '#5c646c'); g.addColorStop(0.3, '#eef1f4'); g.addColorStop(0.55, '#a3abb3'); g.addColorStop(1, '#4a5158');
+    c.strokeStyle = g; c.lineWidth = lw; c.beginPath();
+    if (front) c.ellipse(0, yy, rx, ry, 0, 0, Math.PI); else c.ellipse(0, yy, rx, ry, 0, Math.PI, Math.PI * 2);
+    c.stroke();
+    c.strokeStyle = 'rgba(20,24,28,0.55)'; c.lineWidth = 0.6; c.stroke();
+  }
+  for (var i = 0; i < turns; i++) loop(i, false);
+  c.strokeStyle = '#8d959d'; c.lineWidth = lw; c.beginPath(); c.moveTo(0, 1); c.lineTo(0, y0 + (y1 - y0) * 0.5 / turns); c.stroke();
+  for (var k = 0; k < turns; k++) loop(k, true);
+  // plate: brushed steel, glossy when cocked (warm tint), dull grey when spent
+  var pg = c.createLinearGradient(0, py - 2.6, 0, py + 2.6);
+  if (fired) { pg.addColorStop(0, '#d3d6d9'); pg.addColorStop(0.5, '#9a9fa5'); pg.addColorStop(1, '#6c7177'); }
+  else { pg.addColorStop(0, '#fff3bf'); pg.addColorStop(0.35, '#f2c53d'); pg.addColorStop(0.7, '#c9971c'); pg.addColorStop(1, '#8f6a10'); }
+  c.fillStyle = pg; c.strokeStyle = oc; c.lineWidth = 1; rr(c, -14, py - 2.6, 28, 5.2, 1.4); c.fill(); c.stroke();
+  c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-11.5, py - 1.6); c.lineTo(11.5, py - 1.6); c.stroke();
+  if (!fired) { var rg = c.createRadialGradient(-0.6, py - 0.6, 0.3, 0, py, 2.2); rg.addColorStop(0, '#ff8a7a'); rg.addColorStop(1, '#9e2018'); c.fillStyle = rg; c.beginPath(); c.arc(0, py, 1.9, 0, Math.PI * 2); c.fill(); }
+  // latch hooks: steel with red-painted tips
+  [-1, 1].forEach(function (sg) {
+    var hg = c.createLinearGradient(sg * 15, 0, sg * 18, 0); hg.addColorStop(0, '#5a6169'); hg.addColorStop(0.5, '#dfe3e7'); hg.addColorStop(1, '#6a717a');
+    c.strokeStyle = hg; c.lineWidth = 2.3;
+    c.beginPath();
+    if (!fired) { c.moveTo(sg * 16, 4); c.lineTo(sg * 16, py - 4.6); c.lineTo(sg * 11.5, py - 4.6); }
+    else { c.moveTo(sg * 16, 4); c.lineTo(sg * 22, py - 2); c.lineTo(sg * 25, py + 1); }
+    c.stroke();
+    c.strokeStyle = 'rgba(25,28,32,0.6)'; c.lineWidth = 0.6; c.stroke();
+  });
+  if (!fired) {
+    var ag = c.createLinearGradient(0, py - 19, 0, py - 6); ag.addColorStop(0, '#ffe27a'); ag.addColorStop(1, '#e0a112');
+    c.fillStyle = ag; c.strokeStyle = oc; c.lineWidth = 0.9;
     c.beginPath(); c.moveTo(0, py - 19); c.lineTo(6, py - 10); c.lineTo(2, py - 10); c.lineTo(2, py - 6); c.lineTo(-2, py - 6); c.lineTo(-2, py - 10); c.lineTo(-6, py - 10); c.closePath(); c.fill(); c.stroke();
   }
   c.restore();
@@ -5059,9 +5127,9 @@ function render0() {
     var g = b.seg, x0 = g.ax - 4, x1 = g.bx + 4, y = g.ay;
     if (b.placed) { drawBeltBody(ctx, x0, x1, y, b.ang, [b.x - RG.CONV.DRIVE, b.x, b.x + RG.CONV.DRIVE], b.dxw, (b.pulley && b.pulley.ph) || 0); drawSpinArrow(ctx, b.x, b.y - 14, b.face, 'conv'); drawSwitch(ctx, b, 'belt', s.t); return; }
     ctx.save(); shadowOn(ctx);
-    var bgd = ctx.createLinearGradient(0, y - 9, 0, y + 9); bgd.addColorStop(0, '#4a5568'); bgd.addColorStop(1, '#232a36');
-    ctx.fillStyle = bgd; rr(ctx, x0, y - 9, x1 - x0, 18, 9); ctx.fill(); shadowOff(ctx);
-    ctx.strokeStyle = THEME.brass; ctx.lineWidth = 2.2; rr(ctx, x0, y - 9, x1 - x0, 18, 9); ctx.stroke(); ctx.restore();
+    var bgd = ctx.createLinearGradient(0, y - 7.4, 0, y + 7.4); bgd.addColorStop(0, '#4a5568'); bgd.addColorStop(1, '#232a36');
+    ctx.fillStyle = bgd; rr(ctx, x0, y - 7.4, x1 - x0, 14.8, 7.4); ctx.fill(); shadowOff(ctx);
+    ctx.strokeStyle = THEME.brass; ctx.lineWidth = 1.2; rr(ctx, x0, y - 7.4, x1 - x0, 14.8, 7.4); ctx.stroke(); ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2;
     var off = ((b.ang * 9) % 16 + 16) % 16;
     for (var x = x0 + 8 + off; x < x1 - 8; x += 16) { ctx.beginPath(); ctx.moveTo(x, y - 7); ctx.lineTo(x + 5, y - 7); ctx.stroke(); }
@@ -5162,7 +5230,7 @@ function render0() {
     if (mball) ballFxUnder(ctx, b, mode === 'build' || b.contact);
     drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' || (SKIN === 'modern' && (b.kind === 'bouncy' || b.kind === 'steel')) ? 0 : b.ang, noShadow: inB, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
     if (mball) ballFxOver(ctx, b);
-    if (b.num != null) drawBallNum(ctx, b);
+    if (b.star) drawBallStar(ctx, b);   // Dec 14 (Rony): a small star marks the target ball only when identical balls of its type can be on screen
   });
   s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) tilt(ctx, bk, function (bk1) { drawBucketFront(ctx, s, bk1); }); });
   s.baskets.forEach(function (bk0) { tilt(ctx, bk0, function (bk) { bucketFx(ctx, s, bk); }); });
