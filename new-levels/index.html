@@ -2375,7 +2375,9 @@ function extinguish(s, cd) { if (!cd.lit) return; cd.lit = false; cd.smoke = 50;
 // pop a balloon: it is removed, and any rope tied to it or from it is released so whatever it held falls
 function popBalloon(s, b) {
   if (!b.alive) return;
-  b.alive = false; b.poppedAt = s.t; s.events.push({ type: 'pop', x: b.x, y: b.y, goal: isGoalObject(s, b) });
+  var popWin = !!(s.goal && s.goal.kind === 'pop' && b.kind === 'balloon');   // L28 only: goal kind 'pop' = popping the balloon wins
+  b.alive = false; b.poppedAt = s.t; s.events.push({ type: 'pop', x: b.x, y: b.y, goal: popWin ? false : isGoalObject(s, b) });
+  if (popWin && !s.won) { s.won = true; s.winStep = s.t; s.events.push({ type: 'win' }); }
   s.ropes.forEach(function (rp) { if (rp.b === b || rp.a2 === b || (rp.tieBalloon && b._id === rp.tieBalloon)) { rp.cut = true; rp.cutAt = { x: b.x, y: b.y }; rp.taut = false; } });
 }
 function step(s) {
@@ -3918,12 +3920,82 @@ RG.LAB = RG.LAB.concat([
       ]
     },
 
+    // 26 · Pure Contraption #2 (NO catapult, NO crossbow! Scissors cuts rope -> heavy bowling ball drops on seesaw -> flings bouncy into bucket)
     {
-      cols: 14, rows: 9, lab: 'S26', name: 'Level 26', morningHidden: true,
-      goal: { kind: 'basket', who: 'bowling' }, hint: 'Get the bowling ball into the bucket.',
-      tray: {}, scenery: [], solution: []
+      "cols": 14,
+      "rows": 9,
+      "lab": "S26",
+      "name": "Level 26",
+      "goal": {
+        "kind": "basket",
+        "who": "bowling"
+      },
+      "hint": "Get the bowling ball into the bucket.",
+      "pack": 2,
+      "tray": {
+        "plank": 2,
+        "dominoes": 2
+      },
+      "scenery": [
+        {
+          "t": "seg",
+          "a": [
+            560,
+            180
+          ],
+          "b": [
+            470,
+            210
+          ]
+        },
+        {
+          "part": "steel",
+          "c": 12.6,
+          "r": 4
+        },
+        {
+          "t": "block",
+          "x": 270,
+          "y": 300,
+          "w": 90,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 110,
+          "y": 300,
+          "w": 100,
+          "h": 10
+        },
+        {
+          "part": "bowling",
+          "c": 3.3,
+          "r": 6.8
+        },
+        {
+          "t": "basket",
+          "c": 1.4,
+          "r": 8,
+          "ball": "bowling"
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 10,
+          "r": 6,
+          "rot": 7
+        },
+        {
+          "part": "plank",
+          "c": 6,
+          "r": 7.5,
+          "rot": 1
+        }
+      ]
     },
 
+    // 27 · Crossbow Diagonal-Down Glass Breaker (Ring the bell! Crossbow perched high shoots down-right through glass)
     {
       "cols": 14,
       "rows": 9,
@@ -3999,7 +4071,158 @@ RG.LAB = RG.LAB.concat([
       ]
     },
 
-    
+    // 28 · Catapult Bell Ringer + Bucket (Two-part goal: steel ball rings high bell AND lands in bucket!)
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S28",
+      "name": "Level 28",
+      "goal": {
+        "kind": "pop",
+        "who": "balloon"
+      },
+      "objective": "Pop the balloon before it flies away.",
+      "hint": "Pop the balloon before it flies away.",
+      "pack": 2,
+      "tray": {
+        "curve": 1,
+        "plank": 1,
+        "launcher": 1,
+        "steel": 1
+      },
+      "scenery": [
+        {
+          "part": "plank",
+          "c": 2.3,
+          "r": -0.005,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 4.5,
+          "r": -0.005,
+          "rot": 0
+        },
+        {
+          "part": "bowling",
+          "c": 3.503,
+          "r": -0.575
+        },
+        {
+          "part": "crossbow",
+          "c": 5,
+          "r": -0.565,
+          "rot": 0
+        },
+        {
+          "part": "balloon",
+          "c": 12.25,
+          "r": 5.995
+        }
+      ],
+      "solution": [
+        {
+          "part": "curve",
+          "c": 1.5,
+          "r": -1.25,
+          "rot": 1
+        },
+        {
+          "part": "plank",
+          "c": 8.5,
+          "r": 1.745,
+          "rot": 0
+        },
+        {
+          "part": "launcher",
+          "c": 8.5,
+          "r": 1.035,
+          "rot": 7
+        },
+        {
+          "part": "steel",
+          "c": 8.255,
+          "r": -1.75
+        }
+      ]
+    },
+
+    // 29 · Pure Contraption #3 (NO catapult, NO crossbow! Candle burns rope -> bowling ball drops onto launcher -> launches over wall into bucket)
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S29",
+      "name": "Level 29",
+      "goal": {
+        "kind": "basket",
+        "who": "bowling"
+      },
+      "objective": "Get the bowling ball into the bucket.",
+      "hint": "Get the bowling ball into the bucket.",
+      "pack": 2,
+      "tray": {
+        "curve": 2,
+        "bowling": 1,
+        "plank": 1,
+        "launcher": 1
+      },
+      "scenery": [
+        {
+          "part": "seesaw",
+          "c": 2.0,
+          "r": 7.4938,
+          "rot": 2
+        },
+        {
+          "part": "bouncy",
+          "c": 1.0,
+          "r": 7.4965
+        },
+        {
+          "part": "plank",
+          "c": 11.5008,
+          "r": 1.497,
+          "rot": 0
+        },
+        {
+          "t": "basket",
+          "c": 11.7508,
+          "r": 0.872,
+          "ball": "bowling"
+        }
+      ],
+      "solution": [
+        {
+          "part": "bowling",
+          "c": 2.7558,
+          "r": 2.742
+        },
+        {
+          "part": "plank",
+          "c": 8.0002,
+          "r": 6.4978,
+          "rot": 0
+        },
+        {
+          "part": "launcher",
+          "c": 8.0002,
+          "r": 5.8928,
+          "rot": 0
+        },
+        {
+          "part": "curve",
+          "c": 8.0225,
+          "r": -1.89,
+          "rot": 4
+        },
+        {
+          "part": "curve",
+          "c": 10.0225,
+          "r": -1.89,
+          "rot": 6
+        }
+      ]
+    }
   ];
   P2.forEach(function (L) { L.pack = 2; RG.LAB.push(L); });
 })();
@@ -4868,7 +5091,7 @@ function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
 
 /* ===== iPhone v2: 20-level 14x9 campaign + progressive Free Play tool unlocks ===== */
-var CAMP_SPEC = [["N", "T1", "Level 1"], ["N", "T2", "Level 2"], ["N", "T3", "Level 3"], ["N", "T4", "Level 4"], ["N", "T5", "Level 5"], ["N", "T6", "Level 6"], ["N", "P1", "Level 7"], ["N", "N2", "Level 8"], ["N", "N4", "Level 9"], ["N", "H3", "Level 10"], ["N", "P2", "Level 11"], ["N", "N6", "Level 12"], ["N", "N5", "Level 13"], ["N", "P3", "Level 14"], ["N", "P4", "Level 15"], ["N", "H2", "Level 16"], ["N", "H1", "Level 17"], ["N", "N3", "Level 18"], ["N", "N1", "Level 19"], ["N", "R", "Level 20"], ["lab", "S21", "Level 21"], ["lab", "S22", "Level 22"], ["lab", "S23", "Level 23"], ["lab", "S24", "Level 24"], ["lab", "S25", "Level 25"], ["lab", "S26", "Level 26"], ["lab", "S27", "Level 27"]];
+var CAMP_SPEC = [["N", "T1", "Level 1"], ["N", "T2", "Level 2"], ["N", "T3", "Level 3"], ["N", "T4", "Level 4"], ["N", "T5", "Level 5"], ["N", "T6", "Level 6"], ["N", "P1", "Level 7"], ["N", "N2", "Level 8"], ["N", "N4", "Level 9"], ["N", "H3", "Level 10"], ["N", "P2", "Level 11"], ["N", "N6", "Level 12"], ["N", "N5", "Level 13"], ["N", "P3", "Level 14"], ["N", "P4", "Level 15"], ["N", "H2", "Level 16"], ["N", "H1", "Level 17"], ["N", "N3", "Level 18"], ["N", "N1", "Level 19"], ["N", "R", "Level 20"], ["lab", "S21", "Level 21"], ["lab", "S22", "Level 22"], ["lab", "S23", "Level 23"], ["lab", "S24", "Level 24"], ["lab", "S25", "Level 25"], ["lab", "S26", "Level 26"], ["lab", "S27", "Level 27"], ["lab", "S28", "Level 28"], ["lab", "S29", "Level 29"]];
 var activePack = 1;
 var CAMP = null;
 function campInit() {
@@ -4882,7 +5105,7 @@ function campInit() {
   return CAMP;
 }
 function campPos(i) { return campInit().indexOf(i); }
-function nextLv(i) { var p = campPos(i); if (p < 0) return -1; for (var q = p + 1; q < CAMP.length; q++) if (!LV(CAMP[q]).morningHidden) return CAMP[q]; return -1; }
+function nextLv(i) { var p = campPos(i); return p >= 0 && p + 1 < CAMP.length ? CAMP[p + 1] : -1; }
 function campName(i) { var q = campPos(i); if (q >= 0 && CAMP_SPEC[q][2]) return CAMP_SPEC[q][2]; var n = LV(i).name || ''; return n.replace(/^P\d+\s+/, ''); }
 
 // Starter kit unlocked from Lv 0: bouncy, bowling, bucket, plank, dominoes
@@ -4945,7 +5168,6 @@ function objectiveOf(lv) {
 }
 
 function loadLevel(i) {
-  if (LV(i) && LV(i).morningHidden) { showSelect(); return; }   // morning web copy
   countFail(); hintFx = null; clearNotices();
   cur = i; level = LV(i); RG.setBoard(level); mode = 'build'; sim = null; frozen = false; paused = false; clearArmed = 0; particles = []; winShown = false;
   placed = trimPlaced(loadPlaced(save.layouts[i]));   // p13: a saved piece in a blocked spot stays (red) instead of wiping the whole layout
@@ -5896,7 +6118,7 @@ function drawHintGhost(c, s) {
 
 /* ---------- proto10: the Main Menu is a level map ---------- */
 function unlockedLv(i) { return true; }   // Dec 14 (Rony): test builds keep every level unlocked, the Levels 1-10 set and the Classic set
-function curLv() { var C = campInit(); for (var q = 0; q < C.length; q++) if (!LV(C[q]).morningHidden && !save.done[C[q]]) return C[q]; return C[0]; }
+function curLv() { var C = campInit(); for (var q = 0; q < C.length; q++) if (!save.done[C[q]]) return C[q]; return C[0]; }
 function curLvOrig() { var N = RG.NNEW || RG.LEVELS.length; for (var i = 0; i < N; i++) if (!save.done[i]) return i; for (i = N; i < RG.LEVELS.length; i++) if (!save.done[i]) return i; return RG.LEVELS.length - 1; }
 function introTools(i) { var L = RG.LEVELS[i], seen = {}; for (var j = 0; j < i; j++) (RG.LEVELS[j].newTools || []).forEach(function (k) { seen[k] = 1; }); return (L.newTools || []).filter(function (k) { return !seen[k] && RG.PARTS[k]; }).slice(0, 2); }
 function isIntro(i) { return introTools(i).length > 0; }
@@ -6020,7 +6242,7 @@ function buildMap() {   // iPhone v4: Pack 1 (1-20) & Pack 2 Siege Pack (21-40) 
   for (var di = 0; di < 20; di++) if (save.done[C[di]]) p1Done++;
   for (var di2 = 20; di2 < C.length; di2++) if (save.done[C[di2]]) p2Done++;
   bar.appendChild(mkTab(1, 'Pack 1 · Workshop', 'Levels 1–20 · ' + p1Done + '/20'));
-  bar.appendChild(mkTab(2, 'Pack 2 · Siege Pack', 'Levels 21–27 · ' + p2Done + '/' + Math.max(0, campInit().filter(function (ci) { return !LV(ci).morningHidden; }).length - 20)));
+  bar.appendChild(mkTab(2, 'Pack 2 · Siege Pack', 'Levels 21–' + C.length + ' · ' + p2Done + '/' + (C.length - 20)));
   host.appendChild(bar);
 
   var startIdx = activePack === 2 ? 20 : 0;
@@ -6029,7 +6251,6 @@ function buildMap() {   // iPhone v4: Pack 1 (1-20) & Pack 2 Siege Pack (21-40) 
   var row = document.createElement('div'); row.className = 'grow';
   for (var q = startIdx; q < endIdx; q++) {
     (function (pos, i) {
-      if (LV(i).morningHidden) return;   // morning web copy: old Level 26 placeholder not shown
       var done = !!save.done[i], isC = i === cur0;
       var st = done ? 'done' : isC ? 'cur' : 'open';
       var cell = document.createElement('div'); cell.className = 'gcell';
