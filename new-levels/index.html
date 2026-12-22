@@ -536,17 +536,19 @@ var TOP = -60;   // the visible board extends above the old top edge (empty sky)
    Nothing else assumes this value: occupancy uses part shapes, gears/power use distances. */
 var SNAP = 0.25;   // proto8: quarter cells (10 px) so parts can go where you want them (dominoes close together, tight fits)
 var REST_D = 20;    // a part dropped within this many px above a surface sits on it (was tied to SNAP)
-var MINVH = 440, MAXSKY = Infinity;   // landscape: MAXSKY caps the extra sky (RG.setBoard)
+var MINVH = 440, MAXSKY = Infinity, SKYMIN = 0;   // SKYMIN: per-level minimum sky above the board top (lv.sky)   // landscape: MAXSKY caps the extra sky (RG.setBoard)
 /* landscape: the board size is per level. Legacy portrait levels L1-L25 keep their native 7 x 11 board (280 x 440); Free Play and the
    Challenge Lab use the wide landscape board (lv.cols x lv.rows = 14 x 9 -> 560 x 360). Same 40 px cell, same part sizes and weights.
    RG.build(level) calls setBoard itself, so every engine function sees the right W / H / FLOOR_TOP. */
 function setBoard(cols, rows) {
+  var skyL = (cols && typeof cols === 'object' && cols.sky > 0) ? cols.sky : 0;
   if (cols && typeof cols === 'object') { rows = cols.rows; cols = cols.cols; }
   cols = cols || 7; rows = rows || 11;
-  if (cols === COLS && rows === ROWS) return false;
+  if (cols === COLS && rows === ROWS && skyL === SKYMIN) return false;
+  var same = (cols === COLS && rows === ROWS);
   COLS = cols; ROWS = rows; W = COLS * CELL; H = ROWS * CELL; FLOOR_TOP = H - 2; MINVH = H;
-  var land = COLS > ROWS; MAXSKY = land ? 80 : Infinity; TOP = land ? 0 : -60;
-  if (root.RG) { var R = root.RG; R.COLS = COLS; R.ROWS = ROWS; R.W = W; R.H = H; R.FLOOR_TOP = FLOOR_TOP; R.MINVH = MINVH; R.MAXSKY = MAXSKY; R.TOP = TOP; R.VH = H - TOP; R.LAND = land; }
+  var land = COLS > ROWS; MAXSKY = land ? (skyL || 80) : Infinity; SKYMIN = land ? skyL : 0; if (!same) TOP = land ? 0 : -60;
+  if (root.RG) { var R = root.RG; R.COLS = COLS; R.ROWS = ROWS; R.W = W; R.H = H; R.FLOOR_TOP = FLOOR_TOP; R.MINVH = MINVH; R.MAXSKY = MAXSKY; R.SKYMIN = SKYMIN; R.TOP = TOP; R.VH = H - TOP; R.LAND = land; }
   return true;
 }   // shortest view: the 11-row grid, no extra sky. Taller screens add sky at the top (RG.setVH).
 function snapV(v) { return Math.round(v / SNAP) * SNAP; }
@@ -600,7 +602,7 @@ var BODY = {
 };
 
 /* Water balloon prototype (Dec 20). Lies sideways, rx wide x ry tall; physics is a circle of radius WB.R (= ry). */
-var WB = { RX: 19, RY: 13, R: 13, SPLASH_X: 56, SPLASH_UP: 26, SPLASH_DOWN: 44 };   // splash: |dx| <= 56 from the centre, from 26 above the centre to 44 below it
+var WB = { RX: 19, RY: 13, R: 13, SPLASH_X: 56, SPLASH_UP: 26, SPLASH_DOWN: 44, BURST_DOWN: 22, POUR: 0.6, FALL_G: 900 };   // burst: |dx| <= 56, 26 above to 22 below the centre; then the water pours down (0.6 s) and falls with gravity to the floor
 
 /* The player's part set. rots = how many orientations a tap cycles through. */
 var PARTS = {
@@ -1066,7 +1068,7 @@ function settleBench(items, edit) {
     o._s = true;
   });
 }
-function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = true; q.ref = o.id || ('s' + i); return q; }); }
+function sceneryCopy(level) { return level.scenery.map(function (o, i) { var q = {}; for (var k in o) q[k] = o[k]; q.fixed = o.loose ? false : true; q.ref = o.id || ('s' + i); return q; }); }
 function placedCopy(placed, skip) { return (placed || []).map(function (o, i) { return i === skip ? null : { part: o.part, c: o.c, r: o.r, rot: o.rot || 0, tension: o.tension, dy: o.dy, dx: o.dx, pin: o.pin, on: o.on, fixed: false, ref: o.id || ('p' + i), from: o.from, to: o.to, side: o.side, anchor: o.anchor, ends: o.ends, len: o.len }; }).filter(Boolean); }
 function benchSnap(level, placed, p, skip, zone) {
   var B = benchB(p); if (B == null) return { c: p.c, r: p.r, dy: p.dy || 0 };
@@ -2360,7 +2362,9 @@ var ESCAPE_M = 8, SIDE_HW = 6;   // p15: SIDE_HW = half thickness of the left / 
 function loseOffBoard(s) {
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
-    if (b.x + b.r < 0 || b.x - b.r > W || b.y + b.r + ESCAPE_M < Math.min(-60, TOP)) {   // proto9: on a tall screen (more sky shown) a rising object is lost only once it is out of view
+    // Dec 21 (Rony): no invisible line at the top. Anything other than a party balloon that goes above the top keeps moving and
+    // falls back if its path brings it back over the board; it is lost only out the left or right side. Balloons still leave through the top.
+    if (b.x + b.r < 0 || b.x - b.r > W || (b.kind === 'balloon' && b.y + b.r + ESCAPE_M < Math.min(-60, TOP))) {
       b.alive = false; b.lost = true; b.lostAt = s.t;
       s.events.push({ type: 'lost', kind: b.kind, x: b.x, y: b.y, goal: isGoalObject(s, b) });
     }
@@ -2433,15 +2437,132 @@ function popBalloon(s, b) {
 }
 /* Water balloon prototype: pop only from something sharp (crossbow dart, closing scissors). Once popped it is gone, so its
    weight leaves whatever it was resting on (a seesaw). The splash is a fixed box around where it popped: candles whose flame is inside go out. */
-function wbInSplash(x, y, fx, fy) { return Math.abs(fx - x) <= WB.SPLASH_X && fy >= y - WB.SPLASH_UP && fy <= y + WB.SPLASH_DOWN; }
+
+/* Water balloon: pop only from something sharp (crossbow dart, closing scissors). Once popped it is gone, so its
+   weight leaves whatever it was resting on (a seesaw). At the pop the burst wets candles beside it (as before, but only 22 below).
+   Then the water falls down like real water: it stops on the first shelf / plank / block / floor below the pop, spreads along that
+   surface to its ends, pours off each open end and falls on to the next surface or the floor. A lit candle standing on a surface
+   the water lands on or runs across goes out (and stays out); so does a lit candle that falling water from an end pours onto. */
+var WB_SOLID = { plank: 1, shelf: 1, glass: 1, belt: 1, wedge: 1, springbody: 1, springpad: 1, basket: 1, block: 1, candle: 1, top: 1 };
+function wbSurfaces(s) {
+  var out = [];
+  function addTop(x1, y1, x2, y2, th, kind) {
+    if (x2 < x1) { var tx = x1, ty = y1; x1 = x2; y1 = y2; x2 = tx; y2 = ty; }
+    out.push({ x1: x1, x2: x2, y1: y1, y2: y2, th: th, kind: kind, slope: Math.abs(y2 - y1) > 1.5 });
+  }
+  function addLine(ax, ay, bx, by, hw, kind) {   // top face of a capsule (plank, shelf): centre line shifted up by hw, ends extended by hw
+    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 0.01) return;
+    var nx = dy / L, ny = -dx / L; if (ny > 0) { nx = -nx; ny = -ny; }
+    var ux = dx / L, uy = dy / L;
+    addTop(ax + nx * hw - ux * hw, ay + ny * hw - uy * hw, bx + nx * hw + ux * hw, by + ny * hw + uy * hw, 2 * hw, kind);
+  }
+  (s.planks || []).forEach(function (p) { var e = plankEnds(p.x, p.y, p.rot || 0); addLine(e[0], e[1], e[2], e[3], PLANK.HW, 'plank'); });
+  (s.segs || []).forEach(function (g) {
+    if (g.broken || !WB_SOLID[g.kind]) return;
+    if (g.kind === 'plank') return;   // straight planks come from s.planks (above); curved planks are added below
+    if (Math.hypot(g.bx - g.ax, g.by - g.ay) < 4) return;
+    addLine(g.ax, g.ay, g.bx, g.by, g.hw || 4, g.kind);
+  });
+  (s.curves || []).forEach(function (cv) { (cv.segs || []).forEach(function (g) { if (!g.broken) addLine(g.ax, g.ay, g.bx, g.by, g.hw || 2, 'curve'); }); });
+  (s.blocks || []).forEach(function (b) {
+    if (b.w >= b.h) addTop(b.x, b.y, b.x + b.w, b.y, b.h, 'block');
+    else addTop(b.x, b.y, b.x + b.w, b.y, b.h, 'post');
+  });
+  out.push({ x1: -60, x2: W + 60, y1: FLOOR_TOP, y2: FLOOR_TOP, th: 0, kind: 'floor', slope: false });
+  return out;
+}
+function wbSurfY(u, x) { if (u.x2 - u.x1 < 0.01) return u.y1; var t = (x - u.x1) / (u.x2 - u.x1); return u.y1 + (u.y2 - u.y1) * t; }
+function wbFallTime(d) { if (d <= 0) return 0; return (-150 + Math.sqrt(150 * 150 + 2 * WB.FALL_G * d)) / WB.FALL_G; }
+function wbFallDist(t) { if (t <= 0) return 0; return 150 * t + 0.5 * WB.FALL_G * t * t; }
+function wbBuildFlow(s, sp) {
+  var surfs = wbSurfaces(s), flows = [], falls = [], TOL = 3, SPREAD = 120, POUR_LAG = 0.35;
+  function under(x, y) {   // first surface top strictly below y at x
+    var best = null, by = 1e9;
+    surfs.forEach(function (u) {
+      if (x < u.x1 - 0.5 || x > u.x2 + 0.5) return;
+      var sy = wbSurfY(u, Math.max(u.x1, Math.min(u.x2, x)));
+      if (sy > y + 2 && sy < by) { by = sy; best = u; }
+    });
+    return best ? { u: best, y: by } : null;
+  }
+  function runTo(u, x, dir, t0) {   // water running from x toward one side; returns the end it pours from (or null)
+    var dLow = u.slope ? (u.y2 > u.y1 ? 1 : -1) : 0;
+    if (dLow && dir !== dLow) return null;   // on a slope water runs downhill only
+    var ex = dir < 0 ? u.x1 : u.x2;
+    // joined-on surface continuing past this end (planks butted flush): keep running onto it
+    var cont = null;
+    if (!u.slope) surfs.forEach(function (v) {
+      if (v === u || v.slope || v.kind === 'floor') return;
+      var near = dir < 0 ? v.x2 : v.x1;
+      if (Math.abs(near - ex) > 2.5) return;
+      if (Math.abs(wbSurfY(v, near) - wbSurfY(u, ex)) > 3) return;
+      if (dir < 0 ? v.x1 < u.x1 - 1 : v.x2 > u.x2 + 1) cont = v;
+    });
+    var ey = wbSurfY(u, ex), dist = Math.abs(ex - x), t1 = t0 + dist / SPREAD;
+    flows.push({ u: u, x0: x, x1: ex, y0: wbSurfY(u, x), y1: ey, t0: t0, t1: t1 });
+    if (cont) { var cx0 = dir < 0 ? cont.x2 : cont.x1; return runTo(cont, cx0, dir, t1); }
+    if (dist < 1.5) return null;   // water that landed right at this end (dripped from the shelf above) runs inward, it does not pour straight back off
+    return { x: ex - dir * 0.5, y: ey + (u.th || 0) + 1, t: t1 + POUR_LAG, dir: dir };   // pours off the end and drops just inside it, onto the end of a shelf below if one is there
+  }
+  function land(x, y, t, depth) {
+    if (depth > 14 || t > 12) return;
+    var hit = under(x, y); if (!hit) return;
+    var u = hit.u, ly = hit.y;
+    falls.push({ x: x, y0: y, y1: ly, t0: t, t1: t + wbFallTime(ly - y), floor: u.kind === 'floor' });
+    var tl = t + wbFallTime(ly - y), lx = Math.max(u.x1, Math.min(u.x2, x));
+    if (u.kind === 'floor') { flows.push({ u: u, x0: lx, x1: lx - 30, y0: ly, y1: ly, t0: tl, t1: tl + 0.3, puddle: true }); flows.push({ u: u, x0: lx, x1: lx + 30, y0: ly, y1: ly, t0: tl, t1: tl + 0.3, puddle: true }); return; }
+    if (u.kind === 'post') return;
+    [-1, 1].forEach(function (dir) {
+      var e = runTo(u, lx, dir, tl);
+      if (e) pour(e, depth + 1);
+    });
+  }
+  function pour(e, depth) {
+    // the end may continue onto a lower surface right beside it (a step down): handled by falling onto it
+    land(e.x, e.y, e.t, depth);
+  }
+  // the pop: water drops from the burst onto whatever is right below the balloon
+  land(sp.x, sp.y + WB.RY * 0.5, 0.12, 0);
+  sp.flows = flows; sp.falls = falls;
+}
+function wbInSplash(x, y, fx, fy) { return Math.abs(fx - x) <= WB.SPLASH_X && fy >= y - WB.SPLASH_UP && fy <= y + WB.BURST_DOWN; }
+function wbFlowFront(f, age) {   // current end of a run at time age
+  if (age <= f.t0) return f.x0;
+  if (age >= f.t1 || f.t1 <= f.t0) return f.x1;
+  return f.x0 + (f.x1 - f.x0) * (age - f.t0) / (f.t1 - f.t0);
+}
+function wbWetCandles(s, sp) {
+  var age = (s.t - sp.t0) / 60;
+  s.candles.forEach(function (cd) {
+    if (!cd.lit) return;
+    if (age < 0.6 && wbInSplash(sp.x, sp.y, cd.fx, cd.fy)) { extinguish(s, cd); sp.wet++; return; }
+    var base = cd.y + 13, cxd = cd.x, wet = false;
+    (sp.flows || []).forEach(function (f) {
+      if (wet || age < f.t0 || f.puddle) return;
+      var fy = wbSurfY(f.u, cxd);
+      if (Math.abs(fy - base) > 9) return;   // candle must stand on this surface
+      var fr = wbFlowFront(f, age), a = Math.min(f.x0, fr) - 3, b = Math.max(f.x0, fr) + 3;
+      if (cxd >= a && cxd <= b) wet = true;
+    });
+    (sp.falls || []).forEach(function (fl) {
+      if (wet || age < fl.t0) return;
+      var front = Math.min(fl.y1, fl.y0 + wbFallDist(age - fl.t0));
+      if (Math.abs(cxd - fl.x) <= 12 && base >= fl.y0 - 2 && cd.fy <= front + 4 && base <= fl.y1 + 9) wet = true;
+    });
+    if (wet) { extinguish(s, cd); sp.wet++; }
+  });
+}
+function stepWaterSplashes(s) { if (s.splashes) s.splashes.forEach(function (sp) { if (s.t - sp.t0 < 720) wbWetCandles(s, sp); }); }
 function popWaterBalloon(s, b, why) {
   if (!b.alive) return;
   b.alive = false; b.popped = true; b.poppedAt = s.t; b.vx = 0; b.vy = 0;
-  var wet = 0;
-  s.candles.forEach(function (cd) { if (cd.lit && wbInSplash(b.x, b.y, cd.fx, cd.fy)) { extinguish(s, cd); wet++; } });
   s.splashes = s.splashes || [];
-  s.splashes.push({ x: b.x, y: b.y, t0: s.t, wet: wet });
-  s.events.push({ type: 'wbsplash', x: b.x, y: b.y, why: why, wet: wet });
+  var sp = { x: b.x, y: b.y, t0: s.t, wet: 0 };
+  wbBuildFlow(s, sp);
+  s.splashes.push(sp);
+  wbWetCandles(s, sp);
+  s.events.push({ type: 'wbsplash', x: b.x, y: b.y, why: why, wet: sp.wet });
+  if (s.goal && s.goal.kind === 'pop' && s.goal.who === 'waterballoon' && !s.won) { s.won = true; s.winStep = s.t; s.events.push({ type: 'win' }); }   // L30: goal 'pop the water balloon'
 }
 function wbCheckScissors(s) {
   for (var i = 0; i < s.scissors.length; i++) {
@@ -2469,6 +2590,7 @@ function step(s) {
   }
   s.t++;
   if (s.scissors.length) wbCheckScissors(s);
+  stepWaterSplashes(s);
   if (s.gropes && s.gropes.length) gropeChain(s);
   ropeTails(s);
   // post-step guard: a fast ball pressed more than 1.5 px into a fixed collider (a bucket wall, a blade, a part's box) is pushed back out
@@ -3042,7 +3164,8 @@ function stepBucketTip(s) {
   }
 }
 
-root.RG = { WB: WB, catapultVel: catapultVel, catapultCup: catapultCup, catapultLever: catapultLever, xbowDir: xbowDir, crossbowTrig: crossbowTrig, xbowSupportY: xbowSupportY, xbowRaise: xbowRaise, SW: SW, swGeom: swGeom, swLean: swLean, swTip: swTip, candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
+root.RG = { WB: WB, catapultVel: catapultVel, catapultCup: catapultCup, catapultLever: catapultLever, xbowDir: xbowDir, crossbowTrig: crossbowTrig, xbowSupportY: xbowSupportY, xbowRaise: xbowRaise, SW: SW, swGeom: swGeom, swLean: swLean, swTip: swTip, candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); if (SKYMIN) TOP = Math.min(TOP, -SKYMIN);   // lv.sky: show at least this much sky (landscape too, scaled to fit)
+    root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
   plankEnds: plankEnds, ropeTarget: ropeTarget, ropeEndXY: ropeEndXY, GROPE: GROPE, gropeNear: gropeNear, cx: cx, cy: cy, key: key, mu: mu, BENCH_MASS: BENCH_MASS, BENCH_MAT: BENCH_MAT, BENCH_IRON: BENCH_IRON, ROLL_RES: ROLL_RES, MAG_K: MAG_K, MAG_SAT: MAG_SAT };
@@ -4313,6 +4436,129 @@ RG.LAB = RG.LAB.concat([
           "rot": 6
         }
       ]
+    },
+
+    // 30 · Rony's design
+{
+      "sky": 180, "cols": 14,
+      "rows": 9,
+      "lab": "S30",
+      "name": "Level 30",
+      "goal": {
+        "kind": "pop",
+        "who": "waterballoon"
+      },
+      "objective": "Pop the water balloon.",
+      "hint": "Pop the water balloon.",
+      "pack": 2,
+      "tray": {
+        "curve": 1,
+        "crossbow": 1,
+        "plank": 3,
+        "launcher": 1
+      },
+      "scenery": [
+        {
+          "part": "plank",
+          "c": 2.496,
+          "r": -2.75,
+          "rot": 0
+        },
+        {
+          "part": "bowling",
+          "c": 1.753,
+          "r": -3.324
+        },
+        {
+          "part": "plank",
+          "c": 3.25,
+          "r": -0.75,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 5.453,
+          "r": -0.75,
+          "rot": 0
+        },
+        {
+          "part": "waterballoon",
+          "c": 4.5,
+          "r": -1.253
+        },
+        {
+          "part": "steel",
+          "c": 8.75,
+          "r": -0.5
+        },
+        {
+          "part": "plank",
+          "c": 4.752,
+          "r": 1.5,
+          "rot": 0
+        },
+        {
+          "part": "candle",
+          "c": 4.752,
+          "r": 1.0
+        },
+        {
+          "part": "seesaw",
+          "c": 7.752,
+          "r": 3.748,
+          "rot": 2
+        },
+        {
+          "part": "bouncy",
+          "c": 7.003,
+          "r": 3.75
+        },
+        {
+          "part": "scissors",
+          "c": 2.992,
+          "r": -1.15,
+          "rot": 0,
+          "loose": true
+        }
+      ],
+      "solution": [
+        {
+          "part": "curve",
+          "c": 0.5,
+          "r": -1.25,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 9.503,
+          "r": -2.999,
+          "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 9.503,
+          "r": -3.581,
+          "rot": 4
+        },
+        {
+          "part": "plank",
+          "c": 11.996,
+          "r": -3.634,
+          "rot": 2
+        },
+        {
+          "part": "plank",
+          "c": 11.248,
+          "r": 3.001,
+          "rot": 0
+        },
+        {
+          "part": "launcher",
+          "c": 11.248,
+          "r": 2.35,
+          "rot": 0
+        }
+      ]
     }
   ];
   P2.forEach(function (L) { L.pack = 2; RG.LAB.push(L); });
@@ -5233,7 +5479,7 @@ function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
 
 /* ===== iPhone v2: 20-level 14x9 campaign + progressive Free Play tool unlocks ===== */
-var CAMP_SPEC = [["N", "T1", "Level 1"], ["N", "T2", "Level 2"], ["N", "T3", "Level 3"], ["N", "T4", "Level 4"], ["N", "T5", "Level 5"], ["N", "T6", "Level 6"], ["N", "P1", "Level 7"], ["N", "N2", "Level 8"], ["N", "N4", "Level 9"], ["N", "H3", "Level 10"], ["N", "P2", "Level 11"], ["N", "N6", "Level 12"], ["N", "N5", "Level 13"], ["N", "P3", "Level 14"], ["N", "P4", "Level 15"], ["N", "H2", "Level 16"], ["N", "H1", "Level 17"], ["N", "N3", "Level 18"], ["N", "N1", "Level 19"], ["N", "R", "Level 20"], ["lab", "S21", "Level 21"], ["lab", "S22", "Level 22"], ["lab", "S23", "Level 23"], ["lab", "S24", "Level 24"], ["lab", "S25", "Level 25"], ["lab", "S26", "Level 26"], ["lab", "S27", "Level 27"], ["lab", "S28", "Level 28"], ["lab", "S29", "Level 29"]];
+var CAMP_SPEC = [["N", "T1", "Level 1"], ["N", "T2", "Level 2"], ["N", "T3", "Level 3"], ["N", "T4", "Level 4"], ["N", "T5", "Level 5"], ["N", "T6", "Level 6"], ["N", "P1", "Level 7"], ["N", "N2", "Level 8"], ["N", "N4", "Level 9"], ["N", "H3", "Level 10"], ["N", "P2", "Level 11"], ["N", "N6", "Level 12"], ["N", "N5", "Level 13"], ["N", "P3", "Level 14"], ["N", "P4", "Level 15"], ["N", "H2", "Level 16"], ["N", "H1", "Level 17"], ["N", "N3", "Level 18"], ["N", "N1", "Level 19"], ["N", "R", "Level 20"], ["lab", "S21", "Level 21"], ["lab", "S22", "Level 22"], ["lab", "S23", "Level 23"], ["lab", "S24", "Level 24"], ["lab", "S25", "Level 25"], ["lab", "S26", "Level 26"], ["lab", "S27", "Level 27"], ["lab", "S28", "Level 28"], ["lab", "S29", "Level 29"], ["lab", "S30", "Level 30"]];
 var activePack = 1;
 var CAMP = null;
 function campInit() {
@@ -6191,31 +6437,88 @@ function emberBurst(ev) {   // a rope burning through: a few glowing embers drif
   for (var i = 0; i < 7; i++) particles.push({ ember: true, x: ev.x + (R() - 0.5) * 5, y: ev.y + (R() - 0.5) * 3, vx: (R() - 0.5) * 70, vy: -25 - R() * 95, g: 110 + R() * 90, drag: 0.8, life: 0.45 + R() * 0.65, sz: 0.7 + R() * 1.3, ph: R() * 6.28 });
   for (var j = 0; j < 3; j++) { var lf = 0.8 + R() * 0.6; particles.push({ puff: true, smoke: true, x: ev.x + (R() - 0.5) * 6, y: ev.y - 3, vx: (R() - 0.5) * 14, vy: -22 - R() * 22, g: -8, r0: 2.5, r1: 10 + R() * 7, life: lf, life0: lf, a0: 0.3 }); }
 }
-/* Water balloon prototype: clean splash burst. A translucent blue fan that spreads down and to both sides to the splash range, plus droplets. */
+
+/* Water balloon: splash burst to both sides at the pop, then the water falls down, lands on the first shelf / plank below,
+   runs along it to the ends, drips off each end and falls on to the next surface or the floor. */
 function drawWaterSplashes(ctx, s) {
   if (!s || !s.splashes || !s.splashes.length) return;
-  var W = RG.WB || { SPLASH_X: 56, SPLASH_UP: 26, SPLASH_DOWN: 44 };
+  var floor = (RG.FLOOR_TOP != null ? RG.FLOOR_TOP : RG.H);
+  function fallDist(t) { if (t <= 0) return 0; return 150 * t + 450 * t * t; }
+  function surfY(u, x) { if (u.x2 - u.x1 < 0.01) return u.y1; var t = (x - u.x1) / (u.x2 - u.x1); return u.y1 + (u.y2 - u.y1) * t; }
   s.splashes.forEach(function (sp) {
-    var age = (s.t - sp.t0) / 60; if (age > 0.9) return;
-    var k = Math.min(1, age / 0.22), fade = age < 0.5 ? 1 : Math.max(0, 1 - (age - 0.5) / 0.4);
-    var rx = W.SPLASH_X * k, up = W.SPLASH_UP * k, dn = W.SPLASH_DOWN * k;
+    var age = (s.t - sp.t0) / 60; if (age > 3.6) return;
+    var fade = age < 2.7 ? 1 : Math.max(0, 1 - (age - 2.7) / 0.9);
+    var R = function () { rndS = (rndS * 16807) % 2147483647; return rndS / 2147483647; };
+    var rndS = Math.round(sp.x * 7 + sp.y * 13) % 2147483646 + 1;
     ctx.save();
-    // fan: from the centre, spreading sideways and down
-    var g = ctx.createRadialGradient(sp.x, sp.y, 2, sp.x, sp.y, Math.max(rx, dn));
-    g.addColorStop(0, 'rgba(150,215,255,' + (0.55 * fade).toFixed(3) + ')'); g.addColorStop(1, 'rgba(70,160,235,' + (0.12 * fade).toFixed(3) + ')');
-    ctx.fillStyle = g; ctx.beginPath();
-    ctx.moveTo(sp.x - rx, sp.y + dn * 0.55); ctx.quadraticCurveTo(sp.x - rx, sp.y - up, sp.x, sp.y - up); ctx.quadraticCurveTo(sp.x + rx, sp.y - up, sp.x + rx, sp.y + dn * 0.55);
-    ctx.quadraticCurveTo(sp.x + rx * 0.5, sp.y + dn, sp.x, sp.y + dn); ctx.quadraticCurveTo(sp.x - rx * 0.5, sp.y + dn, sp.x - rx, sp.y + dn * 0.55);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(40,130,210,' + (0.6 * fade).toFixed(3) + ')'; ctx.lineWidth = 1.2; ctx.stroke();
-    // droplets flying out sideways and down
-    var R = prand(Math.round(sp.x * 7 + sp.y * 13) + 5);
-    for (var i = 0; i < 16; i++) {
-      var sd = i % 2 ? 1 : -1, fx = R(), fy = R(), sz = 1.4 + R() * 1.8;
-      var dx = sd * (8 + fx * (W.SPLASH_X - 10)) * k, dy = (-W.SPLASH_UP * 0.6 + fy * (W.SPLASH_DOWN + W.SPLASH_UP * 0.6)) * k + 30 * age * age;
-      ctx.fillStyle = 'rgba(120,200,250,' + (0.9 * fade).toFixed(3) + ')';
-      ctx.beginPath(); ctx.ellipse(sp.x + dx, sp.y + dy, sz * 0.8, sz, 0, 0, 6.2832); ctx.fill();
+    // 1. burst at the pop: water thrown out to both sides and a little up, then dropping onto the shelf
+    var bk = Math.min(1, age / 0.25), bf = Math.max(0, 1 - age / 0.6);
+    if (bf > 0) {
+      for (var i = 0; i < 14; i++) {
+        var sd = i % 2 ? 1 : -1, fx = R(), fy = R(), sz = 1.6 + R() * 1.8;
+        var dx = sd * (6 + fx * 50) * bk;
+        var dy = -26 * fy * bk + 140 * age * age;
+        ctx.fillStyle = 'rgba(90,175,240,' + (0.85 * bf * fade).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(sp.x + dx, sp.y + dy, sz * 0.8, sz * 1.2, 0, 0, 6.2832); ctx.fill();
+      }
     }
+    // 2. falling water: short streams from the burst down to the surface under the pop, and drips from shelf ends
+    var falls = sp.falls || [];
+    falls.forEach(function (fl, fi) {
+      if (age < fl.t0) return;
+      var fa = age - fl.t0, front = Math.min(fl.y1, fl.y0 + fallDist(fa));
+      var landed = fl.y0 + fallDist(fa) >= fl.y1;
+      var ff = fade * (landed ? Math.max(0.35, 1 - Math.max(0, fa - (fl.t1 - fl.t0) - 0.9) / 1.0) : 1);
+      var wdt = fi === 0 ? 9 : 3.2;
+      if (fi === 0) wdt = 9;
+      // stream body
+      var g = ctx.createLinearGradient(fl.x - wdt, 0, fl.x + wdt, 0);
+      g.addColorStop(0, 'rgba(70,160,235,' + (0.25 * ff).toFixed(3) + ')');
+      g.addColorStop(0.5, 'rgba(120,200,250,' + (0.7 * ff).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(70,160,235,' + (0.25 * ff).toFixed(3) + ')');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(fl.x - wdt * 0.8, fl.y0); ctx.lineTo(fl.x + wdt * 0.8, fl.y0);
+      ctx.lineTo(fl.x + wdt * 0.55, front); ctx.lineTo(fl.x - wdt * 0.55, front);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(55,145,225,' + (0.55 * ff).toFixed(3) + ')'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(fl.x - wdt * 0.3, fl.y0); ctx.lineTo(fl.x - wdt * 0.25 + Math.sin(age * 12) * 0.6, front); ctx.stroke();
+      // drops
+      for (var d = 0; d < (fi === 0 ? 6 : 4); d++) {
+        var lag = R() * 0.3, dy2 = fl.y0 + fallDist(Math.max(0, fa - lag)) + R() * 4;
+        if (dy2 > fl.y1) dy2 = fl.y1 - R() * 3;
+        if (dy2 < fl.y0) continue;
+        ctx.fillStyle = 'rgba(80,170,240,' + (0.85 * ff).toFixed(3) + ')';
+        ctx.beginPath(); ctx.ellipse(fl.x + (R() * 2 - 1) * wdt * 0.7, dy2, 1.4, 2.6, 0, 0, 6.2832); ctx.fill();
+      }
+      // small splash where it lands
+      if (landed) {
+        var la = fa - (fl.t1 - fl.t0), lf = Math.max(0, 1 - la / 0.5);
+        for (var q = 0; q < 5 && lf > 0; q++) {
+          var qs = q % 2 ? 1 : -1;
+          ctx.fillStyle = 'rgba(90,175,240,' + (0.8 * lf * fade).toFixed(3) + ')';
+          ctx.beginPath(); ctx.ellipse(fl.x + qs * (3 + R() * 9) * Math.min(1, la / 0.25), fl.y1 - 2 - Math.sin(Math.min(1, la / 0.3) * Math.PI) * (3 + R() * 5), 1.5, 2, 0, 0, 6.2832); ctx.fill();
+        }
+      }
+    });
+    // 3. water on the surfaces: a thin sheet running from where it landed toward the ends
+    (sp.flows || []).forEach(function (f) {
+      if (age < f.t0) return;
+      var fr = (age >= f.t1 || f.t1 <= f.t0) ? f.x1 : f.x0 + (f.x1 - f.x0) * (age - f.t0) / (f.t1 - f.t0);
+      var a = Math.min(f.x0, fr), b = Math.max(f.x0, fr);
+      var done = age - f.t1, rf = fade * (done > 1.2 ? Math.max(0.3, 1 - (done - 1.2) / 1.0) : 1);
+      var N = Math.max(2, Math.ceil((b - a) / 4));
+      ctx.beginPath();
+      for (var j = 0; j <= N; j++) { var xx = a + (b - a) * j / N; var yy = surfY(f.u, xx) - 1.2; if (j) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
+      for (var j2 = N; j2 >= 0; j2--) { var xx2 = a + (b - a) * j2 / N; ctx.lineTo(xx2, surfY(f.u, xx2) - 4.2 - Math.sin(j2 * 1.7 + age * 10) * 0.4); }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(95,180,245,' + (0.62 * rf).toFixed(3) + ')'; ctx.fill();
+      ctx.strokeStyle = 'rgba(170,225,255,' + (0.7 * rf).toFixed(3) + ')'; ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      for (var j3 = 0; j3 <= N; j3++) { var xx3 = a + (b - a) * j3 / N; var yy3 = surfY(f.u, xx3) - 3.8; if (j3) ctx.lineTo(xx3, yy3); else ctx.moveTo(xx3, yy3); }
+      ctx.stroke();
+    });
+    // 4. drips forming at the ends before they pour off
     ctx.restore();
   });
 }
