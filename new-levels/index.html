@@ -2476,6 +2476,7 @@ function wbFallTime(d) { if (d <= 0) return 0; return (-150 + Math.sqrt(150 * 15
 function wbFallDist(t) { if (t <= 0) return 0; return 150 * t + 0.5 * WB.FALL_G * t * t; }
 function wbBuildFlow(s, sp) {
   var surfs = wbSurfaces(s), flows = [], falls = [], TOL = 3, SPREAD = 120, POUR_LAG = 0.35;
+  var seams = {}, seamDrips = [], seamDepth = 0, spillSeen = {};   // seam drips are queued and poured after the run, each seam only once
   function under(x, y) {   // first surface top strictly below y at x
     var best = null, by = 1e9;
     surfs.forEach(function (u) {
@@ -2485,7 +2486,21 @@ function wbBuildFlow(s, sp) {
     });
     return best ? { u: best, y: by } : null;
   }
-  function runTo(u, x, dir, t0) {   // water running from x toward one side; returns the end it pours from (or null)
+  function spillOver(u, xa, xb, xOrg, tOrg, depth) {   // Rony: water splashes over the plank and pours down from its bottom edge along the whole wet stretch
+    if (depth > 14 || u.kind === 'floor' || u.kind === 'post') return;
+    var key = surfs.indexOf(u);
+    if (spillSeen[key]) return;   // each surface spills once per splash
+    spillSeen[key] = 1;
+    var lo = Math.max(u.x1, Math.min(xa, xb)), hi = Math.min(u.x2, Math.max(xa, xb)), span = hi - lo; if (span < 2) return;
+    var n = Math.max(1, Math.round(span / 14));
+    for (var k = 0; k <= n; k++) {
+      var fx = lo + 3 + (span - 6) * k / n; if (span < 8) fx = (lo + hi) / 2;
+      var tt = tOrg + Math.abs(fx - xOrg) / SPREAD;
+      var yb = wbSurfY(u, fx) + (u.th || 0) + 1;   // starts just under the plank's bottom edge
+      land(fx, yb, tt + 0.12, depth + 1);
+    }
+  }
+  function runTo(u, x, dir, t0, track) {   // water running from x toward one side; returns the end it pours from (or null)
     var dLow = u.slope ? (u.y2 > u.y1 ? 1 : -1) : 0;
     if (dLow && dir !== dLow) return null;   // on a slope water runs downhill only
     var ex = dir < 0 ? u.x1 : u.x2;
@@ -2500,7 +2515,12 @@ function wbBuildFlow(s, sp) {
     });
     var ey = wbSurfY(u, ex), dist = Math.abs(ex - x), t1 = t0 + dist / SPREAD;
     flows.push({ u: u, x0: x, x1: ex, y0: wbSurfY(u, x), y1: ey, t0: t0, t1: t1 });
-    if (cont) { var cx0 = dir < 0 ? cont.x2 : cont.x1; return runTo(cont, cx0, dir, t1); }
+    if (cont) {   // seam between two flush planks: water keeps running onto the next plank AND some drips down through the seam
+      var cx0 = dir < 0 ? cont.x2 : cont.x1, res = runTo(cont, cx0, dir, t1, track);
+      var sk = Math.round(ex) + ':' + Math.round(ey);
+      if (!seams[sk]) { seams[sk] = 1; seamDrips.push({ x: ex, y: ey + (u.th || 0) + 1, t: t1 + POUR_LAG, depth: seamDepth }); }
+      return res;
+    }
     if (dist < 1.5) return null;   // water that landed right at this end (dripped from the shelf above) runs inward, it does not pour straight back off
     return { x: ex - dir * 0.5, y: ey + (u.th || 0) + 1, t: t1 + POUR_LAG, dir: dir };   // pours off the end and drops just inside it, onto the end of a shelf below if one is there
   }
@@ -2512,10 +2532,40 @@ function wbBuildFlow(s, sp) {
     var tl = t + wbFallTime(ly - y), lx = Math.max(u.x1, Math.min(u.x2, x));
     if (u.kind === 'floor') { flows.push({ u: u, x0: lx, x1: lx - 30, y0: ly, y1: ly, t0: tl, t1: tl + 0.3, puddle: true }); flows.push({ u: u, x0: lx, x1: lx + 30, y0: ly, y1: ly, t0: tl, t1: tl + 0.3, puddle: true }); return; }
     if (u.kind === 'post') return;
+    var seamDepth_prev = seamDepth; seamDepth = depth;
     [-1, 1].forEach(function (dir) {
       var e = runTo(u, lx, dir, tl);
       if (e) pour(e, depth + 1);
     });
+    seamDepth = seamDepth_prev;
+    // water on this surface (and on flush-joined planks) spills over the bottom edge along the wet stretch
+    var reach = wetReach(u, lx, tl);
+    spillOver(u, reach.xa, reach.xb, lx, tl, depth);
+    // connected flush planks spill too
+    reach.more.forEach(function (v) { spillOver(v.u, v.xa, v.xb, v.xOrg, v.tOrg, depth); });
+  }
+  function wetReach(u, lx, tl) {   // how far the water on u (starting at lx, time tl) spreads, following flush-joined planks
+    var res = { xa: lx, xb: lx, ta: tl, tb: tl, more: [] };
+    function walk(v, x, dir, t0, acc) {
+      var dLow = v.slope ? (v.y2 > v.y1 ? 1 : -1) : 0;
+      if (dLow && dir !== dLow) return { x: x, t: t0 };
+      var ex = dir < 0 ? v.x1 : v.x2, t1 = t0 + Math.abs(ex - x) / SPREAD;
+      var cont = null;
+      if (!v.slope) surfs.forEach(function (w) {
+        if (w === v || w.slope || w.kind === 'floor') return;
+        var near = dir < 0 ? w.x2 : w.x1;
+        if (Math.abs(near - ex) > 2.5) return;
+        if (Math.abs(wbSurfY(w, near) - wbSurfY(v, ex)) > 3) return;
+        if (dir < 0 ? w.x1 < v.x1 - 1 : w.x2 > v.x2 + 1) cont = w;
+      });
+      if (cont && acc.length < 8) { var cx0 = dir < 0 ? cont.x2 : cont.x1; var r2 = walk(cont, cx0, dir, t1, acc); acc.push({ u: cont, dir: dir, x0: cx0, t0: t1, end: r2 }); return r2; }
+      return { x: ex, t: t1 };
+    }
+    var aL = [], aR = [];
+    var rl = walk(u, lx, -1, tl, aL), rr = walk(u, lx, 1, tl, aR);
+    res.xa = rl.x; res.ta = rl.t; res.xb = rr.x; res.tb = rr.t;
+    aL.concat(aR).forEach(function (c) { res.more.push({ u: c.u, xa: c.x0, xb: c.end.x, xOrg: c.x0, tOrg: c.t0 }); });
+    return res;
   }
   function pour(e, depth) {
     // the end may continue onto a lower surface right beside it (a step down): handled by falling onto it
@@ -2523,6 +2573,8 @@ function wbBuildFlow(s, sp) {
   }
   // the pop: water drops from the burst onto whatever is right below the balloon
   land(sp.x, sp.y + WB.RY * 0.5, 0.12, 0);
+  var guard = 0;
+  while (seamDrips.length && guard++ < 40) { var sd = seamDrips.shift(); land(sd.x, sd.y, sd.t, sd.depth + 1); }
   sp.flows = flows; sp.falls = falls;
 }
 function wbInSplash(x, y, fx, fy) { return Math.abs(fx - x) <= WB.SPLASH_X && fy >= y - WB.SPLASH_UP && fy <= y + WB.BURST_DOWN; }
@@ -2552,7 +2604,10 @@ function wbWetCandles(s, sp) {
     if (wet) { extinguish(s, cd); sp.wet++; }
   });
 }
-function stepWaterSplashes(s) { if (s.splashes) s.splashes.forEach(function (sp) { if (s.t - sp.t0 < 720) wbWetCandles(s, sp); }); }
+function stepWaterSplashes(s) {
+  if (s.splashes) s.splashes.forEach(function (sp) { if (s.t - sp.t0 < 720) wbWetCandles(s, sp); });
+  if (s.goal && s.goal.kind === 'douse' && !s.won && s.candles.length && s.candles.every(function (cd) { return !cd.lit; })) { s.won = true; s.winStep = s.t; s.events.push({ type: 'win' }); }   // L30: goal 'douse' = the candle is put out
+}
 function popWaterBalloon(s, b, why) {
   if (!b.alive) return;
   b.alive = false; b.popped = true; b.poppedAt = s.t; b.vx = 0; b.vy = 0;
@@ -2562,7 +2617,7 @@ function popWaterBalloon(s, b, why) {
   s.splashes.push(sp);
   wbWetCandles(s, sp);
   s.events.push({ type: 'wbsplash', x: b.x, y: b.y, why: why, wet: sp.wet });
-  if (s.goal && s.goal.kind === 'pop' && s.goal.who === 'waterballoon' && !s.won) { s.won = true; s.winStep = s.t; s.events.push({ type: 'win' }); }   // L30: goal 'pop the water balloon'
+
 }
 function wbCheckScissors(s) {
   for (var i = 0; i < s.scissors.length; i++) {
@@ -4445,11 +4500,11 @@ RG.LAB = RG.LAB.concat([
       "lab": "S30",
       "name": "Level 30",
       "goal": {
-        "kind": "pop",
-        "who": "waterballoon"
+        "kind": "douse",
+        "who": "candle"
       },
-      "objective": "Pop the water balloon.",
-      "hint": "Pop the water balloon.",
+      "objective": "Pop the water balloon to put out the candle.",
+      "hint": "Pop the water balloon to put out the candle.",
       "pack": 2,
       "tray": {
         "curve": 1,
