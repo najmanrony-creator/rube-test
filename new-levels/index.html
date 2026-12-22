@@ -620,7 +620,7 @@ var PARTS = {
   drivebelt:{ label: 'Drive Belt',   rots: 1, info: 'A stretchy rubber belt: tap a motor, gear or conveyor wheel, then a second wheel up to 4 cells away. Both wheels turn the same way.', link: true, dbelt: true },
   conveyor: { label: 'Conveyor',     rots: 2, info: 'A 3-cell conveyor belt bolted to the wall. Hit the small lever on its back end to switch it on; the arrow shows which way it carries balls. The rotate button mirrors it. A gear or motor meshed with its big drive wheel can also drive it.' },
   scissors: { label: 'Scissors',     rots: 8, info: 'Snip! Cuts a rope when a ball hits the handles. Rotate them in 45° steps.' },
-  catapult: { label: 'Catapult',     rots: 2, info: 'Wooden workshop catapult. Flip left/right and set tension 1–4. Hit its rear lever to lob the ball in its cup.' },
+  catapult: { label: 'Catapult',     rots: 2, info: 'Compact counterweight catapult. A ball sits in its basket (or drops into it) and waits. It fires only when something hits the spoked trigger on the basket side. Flip left/right and set power 1–3 with the P button.' },
   crossbow: { label: 'Crossbow',     rots: 8, info: 'Wooden crossbow. Rotate in 45° steps to aim. Hit its rear trigger to fire a fast straight dart.' },
   launcher: { label: 'Spring Launcher', rots: 8, info: 'A loaded spring, cocked and latched. When a ball hits its yellow trigger plate it fires ONCE, adding its own stored energy: it throws the ball along its own axis (a bowling ball clears a 2-3 cell wall; a rubber ball flies much farther). After that it is spent and acts like a plain spring. It must rest on a plank or the floor; rotate it in 45 degree steps to aim.' },
   spring:   { label: 'Spring',       rots: 8, info: 'A coil with a top plate. Whatever hits the plate is launched along the spring\'s own axis. It rests, leans, slides and tumbles like a real part; rotate it in 45° steps.' },
@@ -1367,19 +1367,20 @@ function markTargetStar(level, s) {
   s.bodies.forEach(function (b) { if (!tgt && b.fixed && b.kind === g.who && (g.num == null || b.num === g.num)) tgt = b; });
   if (tgt) tgt.star = true;
 }
-// catfix: a ball that starts in / just above the catapult's bowl is seated in the bowl (shown there before Play)
+// catapult-v2: a ball placed in / just above the catapult's basket is seated in the basket (shown there before Play)
 function seatCatapultCups(s) {
   if (!s.catapults || !s.catapults.length) return;
   for (var i = 0; i < s.catapults.length; i++) {
-    var cat = s.catapults[i], cup = catapultCup(cat), best = null, bd = 1e9;
+    var cat = s.catapults[i], cup = catapultCup(cat, 0), best = null, bd = 1e9;
     if (cat.cupBall) { best = cat.cupBall; }
     else for (var j = 0; j < s.bodies.length; j++) {
       var b = s.bodies[j];
       if (!b.alive || b.kind === 'balloon') continue;
       var owned = (s.catapults || []).some(function (c2) { return c2 !== cat && c2.cupBall === b; });
       if (owned) continue;
+      if (!catInCatchZone(cat, b, cup, 6)) continue;
       var d = Math.hypot(b.x - cup.x, b.y - cup.y);
-      if (d < b.r + 26 && b.y <= cup.y + b.r + 4 && d < bd) { bd = d; best = b; }
+      if (d < bd) { bd = d; best = b; }
     }
     if (best) { best.x = cup.x; best.y = cup.y; best.vx = 0; best.vy = 0; cat.cupBall = best; best._cupHeld = true; }
   }
@@ -1468,11 +1469,12 @@ function build(level, placed) {
         break;
       }
       case 'catapult': {
-        var cf = (it.rot || 0) % 2 ? -1 : 1, ct = Math.max(1, Math.min(4, Math.round(it.tension || 2)));
+        var cf = (it.rot || 0) % 2 ? -1 : 1, ct = Math.max(1, Math.min(3, Math.round(it.tension || 2)));   // catapult-v2: 3 power levels
         var catObj = { ref: it.ref, c: it.c, r: it.r, x: x, y: y, rot: (it.rot || 0) % 2, face: cf, tension: ct, fired: false, fireAt: -9999, th: 0, cupBall: null, fixed: it.fixed, fallD: 0, _it: it };
         s.catapults.push(catObj);
         // Solid timber chassis base + wheels so balls never clip/phase through catapult
-        addBox(s, x - 25, y + 3, 50, 15, 'catapult');
+        addBox(s, x - 35, y + 10, 70, 8, 'catapult');   // catapult-v2: compact timber base plate
+        addBox(s, cf > 0 ? x - 46 : x + 37, y + 3, 9, 13, 'catapult');   // catapult-v2: spoked trigger wheel on the basket side
         if (it.payload && BODY[it.payload]) {
           var pp = BODY[it.payload], cup0 = catapultCup(catObj);
           var pb = { kind: it.payload, x: cup0.x, y: cup0.y, vx: 0, vy: 0, r: pp.r, mass: pp.mass, e: pp.e, grav: pp.grav, drag: pp.drag, ang: 0, alive: true, fixed: it.fixed, num: it.payloadNum, _id: it.payloadId };
@@ -1873,7 +1875,7 @@ function shapesOf(it) {
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
-    case 'catapult': c2(-24, 12, 24, 12, 5.5); c2(-14, 4, 14, 4, 8); break;
+    case 'catapult': { var cfS = (it.rot || 0) % 2 ? -1 : 1; c2(-33, 14, 33, 14, 4); c2(-cfS * 41, 9.5, -cfS * 41, 9.5, 6.5); break; }   // catapult-v2: base plate + trigger wheel (basket stays open for a ball)
     case 'crossbow': c2(-16, 11, 16, 11, 4.5); c2(-14, -2, 14, -2, 7.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); c2(-9, 14, 9, 14, 3); c2(-9, -11, 9, -11, 3); break;   // dome + the corners of its rigid box
     case 'dominoes': c2(0, -6 - DOM.H + DOM.T / 2, 0, -6 - DOM.T / 2, DOM.T / 2); break;   // proto8: the domino's own 8 x 28 box (was a 39 px wide blob: dominoes could not stand close enough to topple each other)
@@ -2804,41 +2806,58 @@ FREE_ORDER.forEach(function (k) { FREE.tray[k] = Infinity; });
 /* ===== V4 ENGINE: Wooden Siege Catapult & Wooden Crossbow (Anchored, Mass-Accurate, Zero Teleport) ===== */
 var CAT_TENS = [
   null,
-  { vx: 165, vy: -265 }, // Notch 1: short lob
-  { vx: 215, vy: -340 }, // Notch 2: medium lob
-  { vx: 260, vy: -405 }, // Notch 3: long lob
-  { vx: 300, vy: -460 }  // Notch 4: max lob
+  { vx: 150, vy: -290 }, // Power 1 (Low): short, high lob
+  { vx: 200, vy: -380 }, // Power 2 (Medium)
+  { vx: 250, vy: -470 }  // Power 3 (High): long, high lob
 ];
-var CAT_TRIG = { VMIN: 40, IMP: 45, VMINR: 35, IMPR: 20, RAD: 16 };
+var CAT_TRIG = { VMIN: 40, IMP: 45, VMINR: 35, IMPR: 20, RAD: 9 };
 var XBOW_SPEED = 820;
+
+// catapult-v2 geometry (local, unflipped: launches to the RIGHT, basket on the LEFT, counterweight on the RIGHT)
+var CAT2 = { PX: 10, PY: -8, L: 33, LS: 13, A0: Math.atan2(-14, -30), SWEEP: 1.98, SWING_T: 0.24, REL: 0.8,
+             BASE_HW: 35, BASE_TOP: 10, BASE_BOT: 18, TRIG_X: -41.5, TRIG_Y: 9.5, TRIG_R: 6.5 };
 
 // Real mass-scaled launch velocity: lighter bouncy ball launches noticeably farther than steel or heavy bowling ball
 function catapultVel(tension, face, ballKind) {
-  var t = Math.max(1, Math.min(4, Math.round(tension || 2)));
+  var t = Math.max(1, Math.min(3, Math.round(tension || 2)));
   var base = CAT_TENS[t];
-  var k = ballKind === 'bouncy' ? 1.13 : 1.0;   // stage3: v3 launch scaling
+  var k = ballKind === 'bouncy' ? 1.13 : 1.0;
   return { vx: (face || 1) * base.vx * k, vy: base.vy * k };
 }
 
-function catapultCup(cat) {
-  var f = cat.face || 1, th = cat.th || 0, cs = Math.cos(th), sn = Math.sin(th);
-  var lx = -f * 30, ly = -19;   // catfix: the bowl at the cocked-back end of the arm on the sprite
+// arm swing progress 0 (cocked) .. 1 (fired, up) at simulation time t
+function catSwingU(cat, t) {
+  if (!cat.fired) return 0;
+  var u = ((t == null ? cat.fireAt : t) - cat.fireAt) / CAT2.SWING_T;
+  u = u < 0 ? 0 : u > 1 ? 1 : u;
+  return u * u * (3 - 2 * u);
+}
+// world position of the basket's ball seat for swing progress u
+function catapultCup(cat, u) {
+  var f = cat.face || 1, th = cat.th || 0;
+  if (u == null) u = cat.fired ? 1 : 0;
+  var a = CAT2.A0 + CAT2.SWEEP * u;
+  var lx = f * (CAT2.PX + CAT2.L * Math.cos(a)), ly = CAT2.PY + CAT2.L * Math.sin(a);
+  var cs = Math.cos(th), sn = Math.sin(th);
   return { x: cat.x + lx * cs - ly * sn, y: cat.y + lx * sn + ly * cs };
 }
-
-// catfix: v3's release point (face*4, -24): the carried ball is launched from here
-function catapultLaunchOrigin(cat) {
-  var f = cat.face || 1, th = cat.th || 0, cs = Math.cos(th), sn = Math.sin(th);
-  var lx = f * 4, ly = -24;
-  return { x: cat.x + lx * cs - ly * sn, y: cat.y + lx * sn + ly * cs };
-}
-
+// release point: where the basket is when the ball leaves the arm
+function catapultLaunchOrigin(cat) { return catapultCup(cat, CAT2.REL); }
+// the side trigger: spoked wheel on the basket side, just outside the base
 function catapultLever(cat) {
   var f = cat.face || 1, th = cat.th || 0, cs = Math.cos(th), sn = Math.sin(th);
-  var lx = -f * 28, ly = 4;
+  var lx = f * CAT2.TRIG_X, ly = CAT2.TRIG_Y;
   return { x: cat.x + lx * cs - ly * sn, y: cat.y + lx * sn + ly * cs };
 }
-
+// forgiving "basket bullseye": a ball near / above the basket is caught
+function catInCatchZone(cat, b, cup, extra) {
+  var dx = Math.abs(b.x - cup.x), dy = b.y - cup.y;
+  extra = extra || 0;
+  if (dx > b.r + 24 + extra) return false;
+  if (dy > 12 + extra) return false;                 // not from below (the trigger / base side)
+  if (dy < -(b.r + 44 + extra)) return false;
+  return true;
+}
 function xbowDir(rot) {
   var a = (((rot || 0) % 8) + 8) % 8 * Math.PI / 4;
   return { ang: a, dx: Math.cos(a), dy: Math.sin(a) };
@@ -2858,8 +2877,8 @@ function checkTriggerHit(s, tx, ty, ownObj, ignoreBall, catFace) {
   for (i = 0; i < s.bodies.length; i++) {
     var b = s.bodies[i];
     if (!b.alive || b.kind === 'balloon' || b === ignoreBall) continue;
-    // Ignore balls dropping into the catapult cup from above/front
-    if (catFace && ownObj && (b.x - ownObj.x) * catFace > -22 && b.y < ownObj.y - 2) continue;
+    // catapult-v2: a ball dropping into / resting near the basket never trips the side trigger
+    if (catFace && ownObj && b.y < ownObj.y - 6) continue;
     if (Math.hypot(b.x - tx, b.y - ty) > b.r + CAT_TRIG.RAD) continue;
     var sp = Math.hypot(b.vx, b.vy);
     if (sp >= CAT_TRIG.VMIN && sp * b.mass >= CAT_TRIG.IMP) return true;
@@ -2885,28 +2904,17 @@ function fireCatapult(s, cat) {
   cat.fireAt = s.t;
   s.events.push({ type: 'catapult', x: cat.x, y: cat.y });
   var b = cat.cupBall;
-  var cup = catapultCup(cat);
-  if (!b || !b.alive || Math.hypot(b.x - cup.x, b.y - cup.y) > b.r + 18) {
-    // Only grab a ball genuinely seated right inside the cup (never teleport distant balls)
-    var best = null, bd = 24;
-    for (var i = 0; i < s.bodies.length; i++) {
-      var q = s.bodies[i];
-      if (!q.alive || q.kind === 'balloon') continue;
-      var d = Math.hypot(q.x - cup.x, q.y - cup.y);
-      if (d < bd) { bd = d; best = q; }
-    }
-    b = best;
-  }
+  var cup = catapultCup(cat, 0);
+  if (b && (!b.alive || Math.hypot(b.x - cup.x, b.y - cup.y) > b.r + 18)) b = null;
   cat.cupBall = null;
   if (b && b.alive) {
-    // catfix: carry the ball smoothly from the bowl to v3's release point, then launch (see stepCatapultCarry)
-    cat.carry = { b: b, x0: b.x, y0: b.y, n: 0 };
+    cat.carry = { b: b };
     b._cupHeld = true;
     b.vx = 0; b.vy = 0;
   }
 }
 
-var CAT_CARRY_N = 20;   // substeps (5 frames) to swing the ball from the bowl to the release point
+// catapult-v2: the ball rides the basket as the arm swings up, and leaves at the release point
 function stepCatapultCarry(s) {
   if (!s.catapults || !s.catapults.length) return;
   for (var i = 0; i < s.catapults.length; i++) {
@@ -2914,12 +2922,12 @@ function stepCatapultCarry(s) {
     if (!c) continue;
     var b = c.b;
     if (!b.alive) { cat.carry = null; b._cupHeld = false; continue; }
-    c.n++;
-    var o = catapultLaunchOrigin(cat), u = Math.min(1, c.n / CAT_CARRY_N), e = u * u * (3 - 2 * u);
-    b.x = c.x0 + (o.x - c.x0) * e;
-    b.y = c.y0 + (o.y - c.y0) * e;
-    b.vx = 0; b.vy = 0;
-    if (u >= 1) {
+    var tNext = s.t + DT;
+    var u = catSwingU(cat, tNext);
+    var raw = (tNext - cat.fireAt) / CAT2.SWING_T;
+    if (raw >= CAT2.REL) {
+      var o = catapultLaunchOrigin(cat);
+      b.x = o.x; b.y = o.y;
       var vel = catapultVel(cat.tension, cat.face, b.kind);
       b.vx = vel.vx; b.vy = vel.vy;
       b.w = cat.face * 5;
@@ -2927,10 +2935,12 @@ function stepCatapultCarry(s) {
       b._catapultId = null;
       b._cupHeld = false;
       cat.carry = null;
+    } else {
+      var p = catapultCup(cat, u);
+      b.x = p.x; b.y = p.y; b.vx = 0; b.vy = 0;
     }
   }
 }
-
 
 // crossbow-fix: world y of the drawn top of the surface the crossbow stands on (shelf, flat plank, floor)
 function xbowSupportY(s, xb) {
@@ -2984,28 +2994,33 @@ function updateCatapults(s) {
   for (var i = 0; i < s.catapults.length; i++) {
     var cat = s.catapults[i];
     if (cat.fired) continue;
-    var cup = catapultCup(cat);
-    if (cat.cupBall && (!cat.cupBall.alive || Math.hypot(cat.cupBall.x - cup.x, cat.cupBall.y - cup.y) > 36)) {
+    var cup = catapultCup(cat, 0);
+    if (cat.cupBall && (!cat.cupBall.alive || Math.hypot(cat.cupBall.x - cup.x, cat.cupBall.y - cup.y) > 30)) {
       cat.cupBall._cupHeld = false; cat.cupBall = null;
     }
     if (!cat.cupBall) {
+      var best = null, bd = 1e9;
       for (var j = 0; j < s.bodies.length; j++) {
         var b = s.bodies[j];
-        if (!b.alive || b.kind === 'balloon') continue;   // V4 repair: 'fixed' only marks scenery, and scenery balls move too, so they are cradled as well
-        var dCup = Math.hypot(b.x - cup.x, b.y - cup.y);
-        if (dCup < b.r + 14 && Math.abs(b.vx) < 90 && b.y <= cup.y + 8) {
-          cat.cupBall = b;
-          break;
-        }
+        if (!b.alive || b.kind === 'balloon' || b._cupHeld) continue;
+        if (!catInCatchZone(cat, b, cup, 0)) continue;
+        // a ball still flying upward fast past the basket is not caught
+        if (b.vy < -260) continue;
+        var d = Math.hypot(b.x - cup.x, b.y - cup.y);
+        if (d < bd) { bd = d; best = b; }
+      }
+      if (best) {
+        cat.cupBall = best; best._cupHeld = true;
+        if (!cat.caught) { cat.caught = true; s.events.push({ type: 'catch', x: cup.x, y: cup.y }); }
       }
     }
     if (cat.cupBall && cat.cupBall.alive) {
       var cb = cat.cupBall;
-      cb.x += (cup.x - cb.x) * 0.45;
-      cb.y += (cup.y - cb.y) * 0.45;
+      cb.x += (cup.x - cb.x) * 0.35;
+      cb.y += (cup.y - cb.y) * 0.35;
       cb.vx *= 0.2;
       cb.vy *= 0.2;
-      cb._cupHeld = true;   // catfix: held in the bowl -> passes through other balls / rigid pieces until launch
+      cb._cupHeld = true;   // held in the basket -> waits there; landing never fires the catapult
     }
     var lev = catapultLever(cat);
     if (checkTriggerHit(s, lev.x, lev.y, cat, cat.cupBall, cat.face)) {
@@ -3115,7 +3130,9 @@ function stepDarts(s) {
         var cat = s.catapults[ci];
         if (cat.fired) continue;
         var lev = catapultLever(cat);
-        if (Math.hypot(tipX - lev.x, tipY - lev.y) < 18) {
+        // catapult-v2: only a dart arriving from the side (from the basket side, moving mostly horizontally) trips the side trigger; a dart from above does not
+        var sideHit = Math.abs(dt.vx) > Math.abs(dt.vy) && dt.vx * (cat.face || 1) > 0;
+        if (sideHit && Math.hypot(tipX - lev.x, tipY - lev.y) < 18) {
           fireCatapult(s, cat);
           dt.stuck = true; dt.vx = 0; dt.vy = 0;
           break;
@@ -3219,7 +3236,7 @@ function stepBucketTip(s) {
   }
 }
 
-root.RG = { WB: WB, catapultVel: catapultVel, catapultCup: catapultCup, catapultLever: catapultLever, xbowDir: xbowDir, crossbowTrig: crossbowTrig, xbowSupportY: xbowSupportY, xbowRaise: xbowRaise, SW: SW, swGeom: swGeom, swLean: swLean, swTip: swTip, candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); if (SKYMIN) TOP = Math.min(TOP, -SKYMIN);   // lv.sky: show at least this much sky (landscape too, scaled to fit)
+root.RG = { WB: WB, CAT2: CAT2, catSwingU: catSwingU, catapultVel: catapultVel, catapultCup: catapultCup, catapultLever: catapultLever, xbowDir: xbowDir, crossbowTrig: crossbowTrig, xbowSupportY: xbowSupportY, xbowRaise: xbowRaise, SW: SW, swGeom: swGeom, swLean: swLean, swTip: swTip, candleSnap: candleSnap, BUCKET_RIM: BUCKET_RIM, SIDE_HW: SIDE_HW, isWireTether: isWireTether, seeTh: seeTh, CONV: CONV, convGeom: convGeom, fanR8: fanR8, ROPE_LEN: ROPE_LEN, fanAng: fanAng, magAng: magAng, scisTilt: scisTilt, scisDir: scisDir, EDGE_IN: EDGE_IN, REST_D: REST_D, SPRING_TIP: SPRING_TIP, SPRING_EDGE: SPRING_EDGE, MINVH: MINVH, setBoard: setBoard, MAXSKY: MAXSKY, LAND: false, FLOOR_TOP: FLOOR_TOP, setVH: function (vh) { TOP = H - Math.min(H + MAXSKY, Math.max(MINVH, Math.round(vh))); if (SKYMIN) TOP = Math.min(TOP, -SKYMIN);   // lv.sky: show at least this much sky (landscape too, scaled to fit)
     root.RG.TOP = TOP; root.RG.VH = H - TOP; return TOP; }, TOP: TOP, VH: H - TOP, DOM: DOM, isBall: isBall, restSnap: restSnap, footprint: footprint, clampToBoard: clampToBoard, SNAP: SNAP, snapV: snapV, shapesOf: shapesOf, shapesOverlap: shapesOverlap, capDist: capDist, placeProblem: placeProblem, SHELF_HW: SHELF_HW, OVERLAP_TOL: OVERLAP_TOL, CURVE: CURVE, curveGeom: curveGeom, FREE: FREE, FREE_ORDER: FREE_ORDER, SPRING_ANG: SPRING_ANG, SEE: SEE, PUL: PUL, DOM: DOM, MAG_R: MAG_R, CANDLE_T: CANDLE_T, CANDLE_BLOW: CANDLE_BLOW, BELL_R: BELL_R, HANG_L: HANG_L, bGeom: bGeom, BASKET: BASKET, SCIS: SCIS, SCISH: SCISH, snapCell: snapCell, snapAll: snapAll, CELL: CELL, COLS: COLS, ROWS: ROWS, W: W, H: H, PARTS: PARTS, BODY: BODY, FAN_DIRS: FAN_DIRS, MAG_DIRS: MAG_DIRS, FAN_RANGE: FAN_RANGE,
   GEAR: GEAR, DBELT: DBELT, PLANK: PLANK, magnetSnap: magnetSnap, wheels: wheels, wheelAt: wheelAt, hintNext: hintNext, gearMesh: gearMesh, ESCAPE_M: ESCAPE_M,
   build: build, step: step, SQ: SQ, BENCH: BENCH, isBench: isBench, benchSnap: benchSnap, benchGap: benchGap, benchB: benchB, WEDGE_W: WEDGE_W, simulate: simulate, stateHash: stateHash, blockedCells: blockedCells, validPlacement: validPlacement,
@@ -5724,7 +5741,7 @@ function iconSpecial(c, k) {
     var img = _v4Spr(k);
     function paint() {
       c.clearRect(0, 0, 48, 48);
-      if (k === 'catapult') c.drawImage(img, 3, 10, 42, 27);
+      if (k === 'catapult') { c.save(); c.translate(25, 31); c.scale(0.5, 0.5); drawCatapult(c, { x: 0, y: 0, face: 1, tension: 2, fired: false }, 0); c.restore(); }
       else c.drawImage(img, 4, 9, 40, 27);
     }
     if (img && img.complete && img.naturalWidth) paint();
@@ -5788,6 +5805,19 @@ function snapFor(part, c, r, rot) {   // grid point (RG.SNAP steps) -> snap zone
       });
     });
     if (bestD) { out.c = bestD.c; if (bestD.dy != null) out.dy = bestD.dy; }
+  }
+  if (RG.isBall && RG.isBall(part) && part !== 'balloon') {   // catapult-v2: a ball dropped near a catapult basket clicks into the basket
+    var bx0 = RG.cx(out.c), by0 = RG.cy(out.r) + (out.dy || 0), bestC = null, bdC = 1e9;
+    placed.forEach(function (q) {
+      if (q.part !== 'catapult') return;
+      var f = (q.rot || 0) % 2 ? -1 : 1, G = RG.CAT2;
+      var qx = RG.cx(q.c) + (q.dx || 0) + f * (G.PX + G.L * Math.cos(G.A0)), qy = RG.cy(q.r) + (q.dy || 0) + G.PY + G.L * Math.sin(G.A0);
+      var taken = placed.some(function (o) { return o !== q && RG.isBall(o.part) && Math.hypot(RG.cx(o.c) - qx, RG.cy(o.r) + (o.dy || 0) - qy) < 6; });
+      if (taken) return;
+      var d = Math.hypot(bx0 - qx, by0 - qy);
+      if (d < 36 && d < bdC) { bdC = d; bestC = { x: qx, y: qy }; }
+    });
+    if (bestC) { out.c = (bestC.x - RG.CELL / 2) / RG.CELL; out.r = (bestC.y - RG.CELL / 2) / RG.CELL; out.dy = 0; out.air = true; }
   }
   out.ac = out.c; out.ar = out.r;   // where the player aimed, before the edge clamp (rotating re-clamps from here)
   var cb = RG.clampToBoard({ part: part, c: out.c, r: out.r, rot: rot || 0, dy: out.dy }); out.c = cb.c; out.r = cb.r;
@@ -5900,9 +5930,9 @@ function layoutSelButtons() {
   lb.style.display = rots && !two ? 'flex' : 'none'; rb.style.display = rots ? 'flex' : 'none'; tb.style.display = 'flex';
   if (tnb) {
     if (isCat) {
-      var tv = Math.max(1, Math.min(4, p.tension || 2));
-      var pips = ''; for (var pi = 1; pi <= 4; pi++) pips += '<span class="tpip' + (pi <= tv ? ' on' : '') + '"></span>';
-      tnb.innerHTML = '<span>T' + tv + '</span><span class="tpips">' + pips + '</span>';
+      var tv = Math.max(1, Math.min(3, p.tension || 2));
+      var pips = ''; for (var pi = 1; pi <= 3; pi++) pips += '<span class="tpip' + (pi <= tv ? ' on' : '') + '"></span>';
+      tnb.innerHTML = '<span>P' + tv + '</span><span class="tpips">' + pips + '</span>';
       tnb.style.display = 'flex';
     } else tnb.style.display = 'none';
   }
@@ -7102,52 +7132,162 @@ function _v4Spr(key) {
   return img;
 }
 
+// catapult-v2: compact counterweight catapult, drawn in the game's walnut + dark-metal style (no wheels)
+function _cat2Bolt(c, x, y, r) {
+  var g = c.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, '#eef1f5'); g.addColorStop(0.55, '#9aa1aa'); g.addColorStop(1, '#3a3e45');
+  c.fillStyle = g; c.strokeStyle = '#15171a'; c.lineWidth = 0.6;
+  c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); c.stroke();
+}
+function _cat2Wood(c, x, y, w, h, horiz) {
+  var g = horiz ? c.createLinearGradient(0, y, 0, y + h) : c.createLinearGradient(x, 0, x + w, 0);
+  g.addColorStop(0, '#c08a52'); g.addColorStop(0.25, '#a86c3c'); g.addColorStop(0.6, '#8a5329'); g.addColorStop(1, '#5a3216');
+  c.fillStyle = g;
+}
 function drawCatapult(c, cat, simT) {
-  var f = cat.face || 1, tens = Math.max(1, Math.min(4, cat.tension || 2));
+  var G = RG.CAT2, f = cat.face || 1, tens = Math.max(1, Math.min(3, cat.tension || 2));
   var fired = !!cat.fired;
-  var elapsed = fired ? Math.max(0, (simT || 0) - (cat.fireAt || 0)) : 0;
-  // Crisp recoil kickback + brief forward hop when triggered
-  var kick = fired ? Math.exp(-elapsed * 0.22) * Math.sin(elapsed * 0.85) : 0;
-  var recoilX = fired ? -kick * 3.5 : 0;
-  var recoilY = fired ? -Math.abs(kick) * 2.6 : 0;
-  var recoilTilt = fired ? kick * 0.08 : 0;
+  var u = fired ? RG.catSwingU(cat, simT == null ? cat.fireAt : simT) : 0;
+  var a = G.A0 + G.SWEEP * u;
+  var elapsed = fired ? Math.max(0, (simT || 0) - (cat.fireAt || 0) - G.SWING_T) : 0;
+  var kick = fired && elapsed >= 0 ? Math.exp(-elapsed * 14) * Math.sin(elapsed * 40) : 0;
 
   c.save();
-  c.translate(cat.x, cat.y);
+  c.translate(cat.x, cat.y + kick * 1.2);
   if (cat.th) c.rotate(cat.th);
-  c.scale(f, 1);
+  c.lineJoin = 'round'; c.lineCap = 'round';
 
-  // Grounded contact shadow under wheels
-  c.save();
+  // contact shadow on the surface
   c.fillStyle = 'rgba(28, 20, 12, 0.22)';
-  c.beginPath(); c.ellipse(0, 17.5, 29, 3.2, 0, 0, 6.2832); c.fill();
+  c.beginPath(); c.ellipse(0, 18.2, 40, 2.4, 0, 0, 6.2832); c.fill();
+
+  c.save(); c.scale(f, 1);   // unflipped local frame: basket / trigger on the left
+
+  // ---- base plate (solid timber foot, seated on the surface at y = 18)
+  _cat2Wood(c, -G.BASE_HW, G.BASE_TOP, G.BASE_HW * 2, G.BASE_BOT - G.BASE_TOP, true);
+  c.strokeStyle = '#3a1f0d'; c.lineWidth = 1.1;
+  rr(c, -G.BASE_HW, G.BASE_TOP, G.BASE_HW * 2, G.BASE_BOT - G.BASE_TOP, 2.2); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,226,190,0.30)'; c.fillRect(-G.BASE_HW + 2.5, G.BASE_TOP + 1.0, G.BASE_HW * 2 - 5, 0.9);
+  c.fillStyle = 'rgba(30,14,5,0.30)'; c.fillRect(-G.BASE_HW + 2, G.BASE_BOT - 1.8, G.BASE_HW * 2 - 4, 1.0);
+  _cat2Bolt(c, -G.BASE_HW + 4.5, 14, 1.7); _cat2Bolt(c, G.BASE_HW - 4.5, 14, 1.7);
+
+  // power pips (1..3) on the base under the pivot post
+  for (var pi = 1; pi <= 3; pi++) {
+    c.fillStyle = pi <= tens ? '#f5c04a' : '#4a3a2a';
+    c.strokeStyle = 'rgba(20,12,6,0.8)'; c.lineWidth = 0.5;
+    c.beginPath(); c.arc(4 + (pi - 1) * 5.2, 14, pi === tens ? 1.7 : 1.35, 0, 6.2832); c.fill(); c.stroke();
+  }
+
+  // ---- pivot post near the back + diagonal brace toward the basket side
+  c.save();
+  _cat2Wood(c, -6, 0, 0, 0, false);
+  c.strokeStyle = '#3a1f0d'; c.lineWidth = 1.0;
+  c.beginPath(); c.moveTo(-12, G.BASE_TOP + 0.5); c.lineTo(2, -3.5); c.lineTo(6.5, -1.5); c.lineTo(-6, G.BASE_TOP + 0.5); c.closePath();
+  c.fill(); c.stroke();
+  c.restore();
+  _cat2Wood(c, G.PX - 4, 0, 8, 0, false);
+  c.strokeStyle = '#3a1f0d'; c.lineWidth = 1.0;
+  c.beginPath(); c.moveTo(G.PX - 4.2, G.BASE_TOP + 0.5); c.lineTo(G.PX - 3.2, G.PY - 1); c.lineTo(G.PX + 3.2, G.PY - 1); c.lineTo(G.PX + 4.2, G.BASE_TOP + 0.5); c.closePath();
+  c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,226,190,0.25)'; c.fillRect(G.PX - 2.6, G.PY + 1, 0.9, G.BASE_TOP - G.PY - 2);
+
+  // ---- throwing arm (drawn along its direction), counterweight on the short back end
+  var ca = Math.cos(a), sa = Math.sin(a);
+  var bx = G.PX + G.L * ca, by = G.PY + G.L * sa;              // basket end
+  var sx = G.PX - G.LS * ca, sy = G.PY - G.LS * sa;            // short end
+  c.save();
+  c.strokeStyle = '#3a1f0d'; c.lineWidth = 6.2;
+  c.beginPath(); c.moveTo(sx, sy); c.lineTo(bx, by); c.stroke();
+  var ag = c.createLinearGradient(0, Math.min(sy, by) - 3, 0, Math.max(sy, by) + 3);
+  ag.addColorStop(0, '#c9925a'); ag.addColorStop(0.5, '#9a5e30'); ag.addColorStop(1, '#643a1a');
+  c.strokeStyle = ag; c.lineWidth = 4.4;
+  c.beginPath(); c.moveTo(sx, sy); c.lineTo(bx, by); c.stroke();
   c.restore();
 
+  // counterweight: dark iron block fixed on the short end of the arm (catapult-v2 fix: sits clear above the base when cocked,
+  // and its underside stays above the base through the whole swing; the old hanging block sank into the base plate)
+  var cwx = sx + ca * 1.5, cwy = sy + sa * 1.5;          // just past the short end, along the arm
+  var cwH = 10, cwW = 10;
+  var cbx = cwx - sa * 3.2, cby = cwy + ca * 3.2;        // block centre, offset to the upper side of the arm
+  if (cby > cwy) { cbx = cwx + sa * 3.2; cby = cwy - ca * 3.2; }
   c.save();
-  c.translate(recoilX, recoilY);
-  c.rotate(recoilTilt);
+  c.translate(cbx, cby); c.rotate(a);
+  var ig = c.createLinearGradient(-cwW / 2, 0, cwW / 2, 0);
+  ig.addColorStop(0, '#6b7079'); ig.addColorStop(0.4, '#4a4e56'); ig.addColorStop(1, '#23262b');
+  c.fillStyle = ig; c.strokeStyle = '#121316'; c.lineWidth = 0.9;
+  rr(c, -cwW / 2, -cwH / 2, cwW, cwH, 1.8); c.fill(); c.stroke();
+  c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(-cwW / 2 + 1.5, -cwH / 2 + 1.2, 1.2, cwH - 2.4);
+  c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 0.6;
+  c.beginPath(); c.moveTo(-cwW / 2 + 1, 0); c.lineTo(cwW / 2 - 1, 0); c.stroke();
+  c.restore();
+  _cat2Bolt(c, cwx, cwy, 1.6);
 
-  var img = _v4Spr('catapult');
-  if (img && img.complete && img.naturalWidth) {
-    // 300x192 sprite drawn at 68x43.5 so wheels rest flush at y = +18
-    c.drawImage(img, -34, -25.5, 68, 43.5);
+  // ---- basket / cup at the long end: wooden bowl with a dark metal rim, kept upright
+  var cupx = bx, cupy = by;
+  c.save();
+  // back wall of the cup
+  var cg = c.createLinearGradient(cupx, cupy - 4, cupx, cupy + 9);
+  cg.addColorStop(0, '#b5793f'); cg.addColorStop(1, '#6a3d1b');
+  c.fillStyle = cg; c.strokeStyle = '#3a1f0d'; c.lineWidth = 1.0;
+  c.beginPath(); c.moveTo(cupx - 12.5, cupy - 3); c.quadraticCurveTo(cupx - 12, cupy + 9.5, cupx, cupy + 9.5);
+  c.quadraticCurveTo(cupx + 12, cupy + 9.5, cupx + 12.5, cupy - 3); c.closePath(); c.fill(); c.stroke();
+  // inner hollow
+  c.fillStyle = '#4a2a12';
+  c.beginPath(); c.ellipse(cupx, cupy - 3, 12.2, 3.4, 0, 0, 6.2832); c.fill();
+  // rim
+  c.strokeStyle = '#2b2e33'; c.lineWidth = 1.8;
+  c.beginPath(); c.ellipse(cupx, cupy - 3, 12.4, 3.5, 0, 0, 6.2832); c.stroke();
+  c.strokeStyle = 'rgba(200,208,218,0.55)'; c.lineWidth = 0.6;
+  c.beginPath(); c.ellipse(cupx, cupy - 3.4, 11.6, 3.0, 0, Math.PI * 1.05, Math.PI * 1.9); c.stroke();
+  c.restore();
+
+  // pivot bolt
+  _cat2Bolt(c, G.PX, G.PY, 3.2);
+
+  // ---- side trigger: spoked wheel on the basket side, just outside the base, with a small latch arm
+  var tx = G.TRIG_X, ty = G.TRIG_Y, tr = G.TRIG_R;
+  var spin = fired ? Math.min(1, Math.max(0, ((simT || 0) - (cat.fireAt || 0)) / 0.3)) * 0.9 : 0;
+  c.strokeStyle = '#3a1f0d'; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(-G.BASE_HW + 1, 12.5); c.lineTo(tx + 3, ty + 1.5); c.stroke();   // bracket
+  c.fillStyle = fired ? '#5a4a3a' : '#7a4a24';
+  c.strokeStyle = '#1a1c20'; c.lineWidth = 1.4;
+  c.beginPath(); c.arc(tx, ty, tr, 0, 6.2832); c.fillStyle = '#2a2d32'; c.fill(); c.stroke();
+  c.strokeStyle = fired ? '#9a8a70' : '#d2ac6e'; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(tx, ty, tr - 1.2, 0, 6.2832); c.stroke();
+  c.strokeStyle = fired ? '#9a8a70' : '#d2ac6e'; c.lineWidth = 1.1;
+  for (var k = 0; k < 6; k++) {
+    var an = spin + k * Math.PI / 3;
+    c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx + Math.cos(an) * (tr - 1.4), ty + Math.sin(an) * (tr - 1.4)); c.stroke();
+  }
+  _cat2Bolt(c, tx, ty, 1.8);
+  // latch pin from the trigger up toward the arm's basket end (cocked only)
+  if (!fired) {
+    c.strokeStyle = '#b8bec7'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(tx + 2.5, ty - tr + 0.5); c.lineTo(tx + 8, ty - tr - 4.5); c.stroke();
   }
   c.restore();
-
-  // Compact tension notch indicator (4 small brass pips on the timber rail)
-  c.save();
-  c.translate(-12, 8.5);
-  c.fillStyle = 'rgba(24, 20, 16, 0.72)';
-  rr(c, -11, -3.2, 22, 6.4, 3); c.fill();
-  for (var ni = 1; ni <= 4; ni++) {
-    c.fillStyle = ni <= tens ? '#f5c04a' : '#585d66';
-    c.beginPath(); c.arc(-7.5 + (ni - 1) * 5, 0, ni === tens ? 1.8 : 1.3, 0, 6.2832); c.fill();
-  }
-  c.restore();
-
   c.restore();
 }
-
+// front lip of the basket, drawn over the ball so it looks cradled
+function drawCatapultFront(c, cat, simT) {
+  if (cat.carry == null && cat.fired) return;
+  var u = cat.fired ? RG.catSwingU(cat, simT == null ? cat.fireAt : simT) : 0;
+  var raw = cat.fired ? ((simT || 0) - cat.fireAt) / RG.CAT2.SWING_T : 0;
+  if (cat.fired && raw >= RG.CAT2.REL) return;
+  var hasBall = cat.carry ? true : !!(cat.cupBall && cat.cupBall.alive);
+  if (!hasBall) return;
+  var p = RG.catapultCup(cat, u);
+  c.save();
+  var g = c.createLinearGradient(p.x, p.y + 1, p.x, p.y + 9.5);
+  g.addColorStop(0, '#a86c3c'); g.addColorStop(1, '#5e3517');
+  c.fillStyle = g; c.strokeStyle = '#3a1f0d'; c.lineWidth = 1.0;
+  c.beginPath(); c.moveTo(p.x - 12.5, p.y + 0.5); c.quadraticCurveTo(p.x - 12, p.y + 9.5, p.x, p.y + 9.5);
+  c.quadraticCurveTo(p.x + 12, p.y + 9.5, p.x + 12.5, p.y + 0.5); c.quadraticCurveTo(p.x, p.y + 4.2, p.x - 12.5, p.y + 0.5); c.closePath();
+  c.fill(); c.stroke();
+  c.strokeStyle = '#2b2e33'; c.lineWidth = 1.4;
+  c.beginPath(); c.moveTo(p.x - 12.3, p.y + 0.6); c.quadraticCurveTo(p.x, p.y + 4.4, p.x + 12.3, p.y + 0.6); c.stroke();
+  c.restore();
+}
 function xbowViewState() {
   return (typeof mode !== 'undefined' && mode === 'run' && sim) ? sim : ((typeof preview !== 'undefined') ? preview : null);
 }
@@ -7345,7 +7485,7 @@ function drawCrossbowPreview() {}
 function cycleTensionSelected() {
   if (sel == null || !placed[sel] || placed[sel].part !== 'catapult') return;
   var p = placed[sel];
-  p.tension = ((p.tension || 2) % 4) + 1;
+  p.tension = ((p.tension || 2) % 3) + 1;
   SFX.tick();
   refresh();
 }
@@ -7842,6 +7982,7 @@ function render0() {
     if (mball) ballFxOver(ctx, b);
     if (b.star && mode !== 'run') drawBallStar(ctx, b);   // Dec 14 (Rony): a small star marks the target ball only when identical balls of its type can be on screen
   });
+  (s.catapults || []).forEach(function (cat) { drawCatapultFront(ctx, cat, s.t); });   // catapult-v2: basket front lip over the cradled ball
   s.baskets.forEach(function (bk) { if (s.bodies.some(function (b) { return b.alive && Math.abs(b.x - bk.x) < bk.g.O / 2 + 20 && bk.y - b.y > -4 && bk.y - b.y < bk.g.yTop + 30; })) tilt(ctx, bk, function (bk1) { drawBucketFront(ctx, s, bk1); }); });
   s.baskets.forEach(function (bk0) { tilt(ctx, bk0, function (bk) { bucketFx(ctx, s, bk); }); });
   particles.forEach(function (p) { drawParticle(ctx, p); });
