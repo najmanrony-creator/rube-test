@@ -1412,7 +1412,7 @@ function build(level, placed) {
     motors: [], belts: [], planks: [], curves: [], baskets: [], stars: [], events: [], won: false, winStep: -1,
     springs: [], pulleys: [], magnets: [], dominoes: [], rigid: [], seesaws: [], candles: [], bells: [], kins: [],
     goal: level.goal, jam: false, level: level, placed: placed || [], dbelts: [], gearLinks: [], catapults: [], crossbows: [], darts: [] };
-  setBoard(level.cols, level.rows);
+  setBoard(level);   // polish-batch-2: keep lv.sky (L30 extra headroom) instead of dropping it
   addSeg(s, 0, H, W, H, { hw: 4, e: 0.5, kind: 'bound' });
   /* landscape (Rony, Dec 13): the p15 side walls are gone again. A ball that leaves the left or right edge falls off the board and is
      lost ('Ball lost!' when it was a goal ball), like a real table edge. The floor is solid, the top stays open for balloons.
@@ -1497,7 +1497,9 @@ function build(level, placed) {
         // Solid timber chassis base + trigger wheel (flush at y + BENCH.catapult = y + 22)
         addBox(s, x - CAT2.BASE_HW, y + CAT2.BASE_TOP, CAT2.BASE_HW * 2, BENCH.catapult - CAT2.BASE_TOP, 'catapult');
         var twR = CAT2.TRIG_R - 2, twX = cf > 0 ? (x + CAT2.TRIG_X - twR) : (x - CAT2.TRIG_X - twR);
+        var nSegT0 = s.segs.length;
         addBox(s, twX, y + CAT2.TRIG_Y - twR, twR * 2, BENCH.catapult - 2 - (CAT2.TRIG_Y - twR), 'catapult');
+        catObj.trigSegs = s.segs.slice(nSegT0);   // polish-batch-2: old trigger-wheel box; lowered after firing so a fallen domino settles onto the depressed pedal
         // catapult-v5: solid pivot post, diagonal brace, and cocked arm/basket walls (top opening stays open)
         addSeg(s, x + cf * CAT2.PX, y + CAT2.PY, x + cf * CAT2.PX, y + CAT2.BASE_TOP, { hw: 5, kind: 'catapult', e: 0.55 });
         addSeg(s, x + cf * (-12), y + CAT2.BASE_TOP, x + cf * 7, y - 4, { hw: 3.5, kind: 'catapult', e: 0.55 });
@@ -2717,6 +2719,20 @@ function wbCheckScissors(s) {
     }
   }
 }
+// polish-batch-2: pre-trigger box stays untouched until catapult fires; 6 steps after firing it sinks to the depressed pedal top (~y+16.5) so a fallen domino settles cleanly
+var TRIG_SINK = 10.2;
+function settleFiredTriggers(s) {
+  for (var i = 0; i < s.catapults.length; i++) {
+    var cat = s.catapults[i];
+    if (!cat.fired || !cat.trigSegs || cat.trigSunk) continue;
+    if (s.t - cat.fireAt < 6) continue;
+    cat.trigSunk = true;
+    cat.trigSegs.forEach(function (g) { g.ay += TRIG_SINK; g.by += TRIG_SINK; });
+    var br = cat.trigSegs[0] && cat.trigSegs[0].boxRef; if (br) br.y += TRIG_SINK;
+    (s.rigid || []).forEach(function (q) { if (q.alive && !q.fixed) { q.asleep = false; q.still = 0; } });
+    (s.dominoes || []).forEach(function (q) { if (q.alive) { q.asleep = false; q.still = 0; } });
+  }
+}
 function step(s) {
   stepFallers(s);
   for (var i = 0; i < SUBSTEPS; i++) {
@@ -2726,6 +2742,7 @@ function step(s) {
     if (vm > 810000) { var DT0 = DT; DT = DT0 / 2; substep(s); substep(s); DT = DT0; } else substep(s);
   }
   s.t++;
+  if (s.catapults && s.catapults.length) settleFiredTriggers(s);
   if (s.scissors.length) wbCheckScissors(s);
   stepWaterSplashes(s);
   if (s.gropes && s.gropes.length) gropeChain(s);
@@ -10173,6 +10190,21 @@ var hitCool = 0;
 /* ---------- layout ---------- */
 var lastLand = null;
 function isLand() { return window.innerWidth > window.innerHeight; }
+function skyContentTop(lv, pl) {   // highest drawn point of the level's scenery (pl = []), world y
+  var pv;
+  try { pv = RG.build(lv, pl || [], true); } catch (e) { return 0; }
+  if (!pv) return 0;
+  var top = 0;
+  function chk(y, ext) { if (y == null || !isFinite(y)) return; var t = y - (ext || 0); if (t < top) top = t; }
+  (pv.bodies || []).forEach(function (b) { if (b.alive !== false) chk(b.y, b.r || Math.max(b.hw || 0, b.hh || 0)); });
+  (pv.rigid || []).forEach(function (b) { chk(b.y, Math.hypot(b.hw || 0, b.hh || 0)); });
+  (pv.planks || []).forEach(function (b) { chk(b.y, 9); });
+  (pv.curves || []).forEach(function (b) { chk(b.y, 34); });
+  (pv.segs || []).forEach(function (g) { if (g.kind === 'bound' || g.kind === 'block') return; chk(Math.min(g.ay, g.by), g.hw || 0); });
+  (pv.blocks || []).forEach(function (b) { if (b.y > 0) chk(b.y, 0); });
+  (pv.candles || []).forEach(function (c) { chk(c.y, 18); });
+  return top;
+}
 function resize() {
   // Fill the width. If the play area is shorter than the board would be, scale to the height instead (nothing is cropped);
   // the board sits at the bottom of the stage, so any leftover band is only at the top.
@@ -10187,7 +10219,14 @@ function resize() {
   w = st.clientWidth; h = st.clientHeight;
   var wantVH = Math.ceil(h / w * RG.W);   // world height that fills the width
   RG.setVH(wantVH);
-  scale = (wantVH >= RG.MINVH && RG.VH >= wantVH) ? w / RG.W : Math.min(w / RG.W, h / RG.VH);   // landscape boards cap the sky (RG.MAXSKY), then fit both ways   // width-fit (any overhang under 1 world unit is clipped at the very top) or, on short screens, height-fit
+  var fitW = w / RG.W;
+  // polish-batch-2: width-fit only while the whole view height (incl. lv.sky headroom, e.g. L30) still fits the stage;
+  // otherwise fit both ways so nothing is cropped at the top or bottom (paper continues to the sides via ox).
+  if (level && RG.LAND) {   // polish-batch-2 audit: levels whose scenery / placed parts reach above the current view top (L28 curve, L24/L25 high plank) get just enough extra sky
+    var needTop = skyContentTop(level, []);   // polish-batch-2: scenery only, never shifted by placed / stored-solution parts
+    if (needTop < -0.5 && needTop < RG.TOP + 3) { RG.setVH(RG.H - (needTop - 8)); }
+  }
+  scale = (wantVH >= RG.MINVH && RG.VH >= wantVH && RG.VH * fitW <= h + 0.5) ? fitW : Math.min(fitW, h / RG.VH);   // landscape boards cap the sky (RG.MAXSKY), then fit both ways   // width-fit (any overhang under 1 world unit is clipped at the very top) or, on short screens, height-fit
   if (preview && level && mode !== 'run') preview = RG.build(level, placed, true);   // TOP changed: rebuild the preview with the new bounds
   ox = Math.max(0, (w - RG.W * scale) / 2);   // on short screens the paper continues to both screen edges instead of showing wood strips
   var cw = RG.W * scale + 2 * ox;
@@ -11272,9 +11311,12 @@ function phillipsHead(c, x, y, r, spin) {
 
 /* ---------- proto10: particles (no neat rings of squares anywhere) ---------- */
 function prand(seed) { var s = Math.abs(Math.floor(seed)) % 2147483646 + 1; return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
-function balloonShreds(ev) {   // torn, curled latex strips flung unevenly, plus a soft puff of air
+function balloonShreds(ev, blue) {   // torn, curled latex strips flung unevenly, plus a soft puff of air (blue=true for water balloons)
   var R = prand(ev.x * 31 + ev.y * 17 + Math.round(nowT * 1000)), n = 10 + Math.floor(R() * 4);
-  particles.push({ puff: true, x: ev.x, y: ev.y, r0: 7, r1: 34, life: 0.3, life0: 0.3, vx: 0, vy: 0, g: 0, a0: 0.42 });
+  particles.push({ puff: true, x: ev.x, y: ev.y, r0: 7, r1: 34, life: 0.3, life0: 0.3, vx: 0, vy: 0, g: 0, a0: blue ? 0.34 : 0.42 });
+  var pal = blue ? ['#1e88e5', '#1565c0', '#2998f2', '#0d47a1', '#2196f3'] : ['#d42a20', '#c01d15', '#e2392c', '#b3170f', '#cf2419'];
+  var strk = blue ? 'rgba(10,48,104,0.6)' : 'rgba(90,8,4,0.55)';
+  var shn = blue ? 'rgba(205,238,255,0.72)' : 'rgba(255,196,186,0.6)';
   for (var i = 0; i < n; i++) {
     var a = R() * 6.2832, sp = (60 + R() * 220) * (R() < 0.25 ? 1.4 : 1), len = 5 + R() * 10, wd = 1.5 + R() * 2.6, curl = (R() - 0.5) * 3.2, m = 7, cen = [];
     for (var k = 0; k <= m; k++) { var t = k / m, an = curl * t * t; cen.push([Math.cos(an) * t * len - len / 2, Math.sin(an) * t * len * 0.9]); }
@@ -11284,8 +11326,8 @@ function balloonShreds(ev) {   // torn, curled latex strips flung unevenly, plus
       var hw = wd * (0.3 + 0.7 * Math.sin(Math.PI * (0.12 + 0.76 * k / m))) * (0.7 + R() * 0.6) / 2;
       Lp.push([cen[k][0] + nx * hw, cen[k][1] + ny * hw]); Rp.push([cen[k][0] - nx * hw * (0.6 + R() * 0.8), cen[k][1] - ny * hw * (0.6 + R() * 0.8)]);   // ragged torn edge on one side
     }
-    var col = ['#d42a20', '#c01d15', '#e2392c', '#b3170f', '#cf2419'][Math.floor(R() * 5)];
-    particles.push({ shred: true, poly: Lp.concat(Rp.reverse()), edge: Lp.length, col: col, x: ev.x + Math.cos(a) * (4 + R() * 6), y: ev.y + Math.sin(a) * (4 + R() * 6),
+    var col = pal[Math.floor(R() * 5)];
+    particles.push({ shred: true, poly: Lp.concat(Rp.reverse()), edge: Lp.length, col: col, stroke: strk, sheen: shn, x: ev.x + Math.cos(a) * (4 + R() * 6), y: ev.y + Math.sin(a) * (4 + R() * 6),
       vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 50 - R() * 40, g: 420, drag: 2.0 + R() * 1.2, rot: R() * 6.28, w: (R() - 0.5) * 16, life: 1.0 + R() * 0.8 });
   }
 }
@@ -11387,7 +11429,7 @@ function drawWaterSplashes(ctx, s, pass) {
         if (vp.x >= b - 4 && vp.x < b) b = vp.x; }
       return [a, b];
     }
-    function inPost(x, y) { for (var i = 0; i < vPosts.length; i++) { var b = vPosts[i]; if (x >= b.x - 0.5 && x <= b.x + b.w + 0.5 && y >= b.y - 1 && y <= b.y + b.h + 1) return true; } return false; }
+    function inPost(x, y, pad) { var p = pad == null ? 2.5 : pad; for (var i = 0; i < vPosts.length; i++) { var b = vPosts[i]; if (x >= b.x - p && x <= b.x + b.w + p && y >= b.y - 1 && y <= b.y + b.h + 1) return true; } return false; }
     function rndOf(di, k) { var v = Math.sin(seed0 * 0.37 + di * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); }
     var dripsBack = [], seenB = {};
     falls.forEach(function (fl, idx) {
@@ -11408,11 +11450,16 @@ function drawWaterSplashes(ctx, s, pass) {
       o.landT = fl.t0 + (o.src ? o.slideT : 0) + (span <= 0 ? 0 : (-150 + Math.sqrt(150 * 150 + 1800 * span)) / 900);
       dripsBack.push(o);
     });
-    // thin out: keep drips on the same source board at least ~11px apart (by start time), so late frames settle instead of piling up
+    // polish-batch-2: drop any drip hugging a vertical post, thin drips to >=18px apart, and cap at 3 per source board so tall levels (L30) stay calm and natural
     dripsBack.sort(function (a, b) { return a.t0 - b.t0; });
-    var keptD = [];
+    var keptD = [], perSrc = {};
     dripsBack.forEach(function (o) {
-      for (var i = 0; i < keptD.length; i++) { var k = keptD[i]; if (Math.abs(k.y0 - o.y0) < 4 && Math.abs(k.x - o.x) < 11) return; }
+      if (inPost(o.x, o.src ? o.src.y + 4 : o.y0 + 4, 4.0)) return;
+      if (o.dst && inPost(o.x, o.dst.y - 2, 4.0)) return;
+      var sk = Math.round(o.y0 / 6);
+      if ((perSrc[sk] || 0) >= 3) return;
+      for (var i = 0; i < keptD.length; i++) { var k = keptD[i]; if (Math.abs(k.y0 - o.y0) < 6 && Math.abs(k.x - o.x) < 18) return; }
+      perSrc[sk] = (perSrc[sk] || 0) + 1;
       keptD.push(o);
     });
     dripsBack = keptD;
@@ -11484,35 +11531,14 @@ function drawWaterSplashes(ctx, s, pass) {
       ctx.restore(); return;
     }
 
-    // ---------- BEAT 2: rubber shreds + jiggly blob holding the balloon shape (0 .. ~0.2s) ----------
-    if (age < 0.24) {
-      var bp = age / 0.24;
-      var ba = (age < 0.17 ? 1 : Math.max(0, 1 - (age - 0.17) / 0.07));
+    // ---------- BEAT 2: jiggly water blob (real blue balloonShreds() latex strips fly out via particles) ----------
+    if (age < 0.22) {
+      var bp = age / 0.22;
+      var ba = (age < 0.15 ? 1 : Math.max(0, 1 - (age - 0.15) / 0.07));
       var jig = 1 + 0.07 * Math.sin(age * 70);
-      blobPath(sp.x, sp.y + bp * 1.5, 18.5 * jig, 12.8 / jig + bp * 1.0, age, 1.3, 26, 0.05 + 0.05 * bp);
-      ctx.fillStyle = waterFill(sp.x, sp.y, 18.5, 13, ba); ctx.fill();
-      ctx.fillStyle = 'rgba(240,252,255,' + (0.55 * ba).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sp.x - 6, sp.y - 5, 4.2, 2.2, -0.5, 0, 6.2832); ctx.fill();
-      // 4 curled blue rubber shreds peeling outward
-      var shreds = [[-1, -0.75, -2.4], [1, -0.85, 2.2], [-1.15, 0.15, 1.6], [1.2, 0.05, -1.8]];
-      shreds.forEach(function (sh, i) {
-        var d = 7 + bp * (17 + i * 2);
-        var sx = sp.x + sh[0] * (13 + d * 0.62), sy = sp.y + sh[1] * (9 + d * 0.62) + 50 * age * age;
-        var rot = sh[2] * bp * 1.3 + i;
-        var sa = age < 0.18 ? 1 : Math.max(0, 1 - (age - 0.18) / 0.06);
-        if (sa <= 0) return;
-        ctx.save(); ctx.translate(sx, sy); ctx.rotate(rot);
-        var L = 15 - bp * 2, W = 5.8;
-        ctx.beginPath();
-        ctx.moveTo(-L / 2, 0);
-        ctx.quadraticCurveTo(-L * 0.1, -W * (1.1 + bp * 0.8), L / 2, -W * 0.2);
-        ctx.quadraticCurveTo(L * 0.55, W * 0.1, L * 0.3, W * 0.55);
-        ctx.quadraticCurveTo(-L * 0.05, W * 0.2, -L / 2, W * 0.45);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(40,132,220,' + (1.0 * sa).toFixed(3) + ')'; ctx.fill();
-        ctx.strokeStyle = 'rgba(18,84,160,' + (0.55 * sa).toFixed(3) + ')'; ctx.lineWidth = 0.7; ctx.stroke();
-        ctx.strokeStyle = 'rgba(190,232,255,' + (0.85 * sa).toFixed(3) + ')'; ctx.lineWidth = 1.0; ctx.beginPath(); ctx.moveTo(-L * 0.38, -W * 0.05); ctx.quadraticCurveTo(-L * 0.05, -W * (0.75 + bp * 0.5), L * 0.36, -W * 0.12); ctx.stroke();
-        ctx.restore();
-      });
+      blobPath(sp.x, sp.y + bp * 1.5, 17.5 * jig, 12.2 / jig + bp * 1.0, age, 1.3, 26, 0.05 + 0.05 * bp);
+      ctx.fillStyle = waterFill(sp.x, sp.y, 17.5, 12.5, ba); ctx.fill();
+      ctx.fillStyle = 'rgba(240,252,255,' + (0.55 * ba).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(sp.x - 5.5, sp.y - 4.5, 4.0, 2.0, -0.5, 0, 6.2832); ctx.fill();
     }
 
     // ---------- BEAT 3: blob slumps & splats over the FRONT face of the plank (0.17 .. ~0.6s) + radial droplets ----------
@@ -11531,7 +11557,7 @@ function drawWaterSplashes(ctx, s, pass) {
         var a3 = i3 / N3 * 6.2832;
         var lump = 1 + 0.09 * Math.sin(a3 * 4 + 0.7) + 0.06 * Math.sin(a3 * 7 - age * 10) + (Math.sin(a3) > 0 ? 0.08 * qe : 0);
         var px3 = cx3 + Math.cos(a3) * rx * lump, py3 = cy + Math.sin(a3) * ry * lump;
-        if (baseU && qe > 0.5) { px3 = Math.max(baseU.x1 - 3, Math.min(baseU.x2 + 4, px3)); }
+        // polish-batch-2: no flat plank-end clamp; keep splash organic and rounded
         if (i3) ctx.lineTo(px3, py3); else ctx.moveTo(px3, py3);
       }
       ctx.closePath(); ctx.fillStyle = waterFill(cx3, cy, rx, ry, sa3 * 0.95); ctx.fill();
@@ -11564,7 +11590,7 @@ function drawWaterSplashes(ctx, s, pass) {
 
       if (!isEdge || src) {
         // teardrop sliding down across the FRONT face, starting right at the top-front lip
-        var reps = 2;
+        var reps = di < 2 ? 2 : 1;
         for (var rp = 0; rp < reps; rp++) {
           var ts = tSlide - rp * 0.34; if (ts <= 0) continue;
           var p = Math.min(1, ts / slideT);
@@ -11581,16 +11607,17 @@ function drawWaterSplashes(ctx, s, pass) {
           if (p < 0.6) { ctx.fillStyle = 'rgba(60,160,232,' + (0.55 * repA).toFixed(3) + ')'; ctx.beginPath(); ctx.ellipse(x + wob, srcTop + 0.4, 3.6, 1.5, 0, 0, 6.2832); ctx.fill(); }
         }
       }
-      // falling as separate teardrops from the bottom lip down to the next surface
+      // falling as separate teardrops from the bottom lip down to the next surface (calm: 1 drop per drip, 2 only on primary short falls)
       var fallStart = fl.t0 + (src ? slideT : 0);
       var span = Math.max(0, landY - (srcBot + 1));
-      for (var fd = 0; fd < 2; fd++) {
-        var tf = age - fallStart - fd * 0.42; if (tf <= 0) continue;
+      var nFall = (di === 0 && span < 120) ? 2 : 1;
+      for (var fd = 0; fd < nFall; fd++) {
+        var tf = age - fallStart - fd * 0.36; if (tf <= 0) continue;
         var fy = srcBot + 1 + fallDist(tf);
         if (fy > landY + 1) continue;
-        var fA = dropA * (fd === 0 ? 1 : 0.85);
-        var fxo = (rnd(3 + fd) - 0.5) * 2.2 + (isEdge ? (fl.dir || 0) * Math.min(6, (fy - srcBot) * 0.12) : 0);
-        if (!inPost(x + fxo, fy)) teardrop(x + fxo, fy, 3.8, 7.6, 0, fd % 2 ? 'rgba(80,180,246,' + (0.82 * fA).toFixed(3) + ')' : 'rgba(52,150,232,' + (0.84 * fA).toFixed(3) + ')', 'rgba(215,245,255,' + (0.7 * fA).toFixed(3) + ')');
+        var fA = dropA * (fd === 0 ? 1 : 0.82);
+        var fxo = (rnd(3 + fd) - 0.5) * 2.0 + (isEdge ? (fl.dir || 0) * Math.min(5, (fy - srcBot) * 0.1) : 0);
+        if (!inPost(x + fxo, fy, 3.5)) teardrop(x + fxo, fy, 3.6, 7.2, 0, fd % 2 ? 'rgba(80,180,246,' + (0.82 * fA).toFixed(3) + ')' : 'rgba(52,150,232,' + (0.84 * fA).toFixed(3) + ')', 'rgba(215,245,255,' + (0.7 * fA).toFixed(3) + ')');
       }
       var tLand = fl.landT;
       if (age >= tLand) {
@@ -11642,8 +11669,8 @@ function drawParticle(c, p) {
   if (p.shred) {
     var al = Math.max(0, Math.min(1, p.life * 2)); c.save(); c.translate(p.x, p.y); c.rotate(p.rot); c.globalAlpha = al;
     c.beginPath(); p.poly.forEach(function (q, k) { if (k) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath();
-    c.fillStyle = p.col; c.fill(); c.strokeStyle = 'rgba(90,8,4,0.55)'; c.lineWidth = 0.45; c.stroke();
-    c.strokeStyle = 'rgba(255,196,186,0.6)'; c.lineWidth = 0.55; c.beginPath();   // latex sheen along the smooth edge
+    c.fillStyle = p.col; c.fill(); c.strokeStyle = p.stroke || 'rgba(90,8,4,0.55)'; c.lineWidth = 0.45; c.stroke();
+    c.strokeStyle = p.sheen || 'rgba(255,196,186,0.6)'; c.lineWidth = 0.55; c.beginPath();   // latex sheen along the smooth edge
     for (var k = 1; k < p.edge - 1; k++) { var q = p.poly[k]; if (k === 1) c.moveTo(q[0], q[1] + 0.35); else c.lineTo(q[0], q[1] + 0.35); }
     c.stroke(); c.restore(); return;
   }
@@ -12008,7 +12035,7 @@ function handleEvents(s) {
     else if (ev.type === 'bucketTip') { SFX.clack(320); }
     else if (ev.type === 'bell') SFX.bell();
     else if (ev.type === 'burn') { SFX.burn(); emberBurst(ev); }
-    else if (ev.type === 'wbsplash') { SFX.pop(); }
+    else if (ev.type === 'wbsplash') { SFX.pop(); balloonShreds(ev, true); }
     else if (ev.type === 'pop') { SFX.pop(); balloonShreds(ev); if (ev.goal && !s.won && !winShown && level.goal.kind !== 'free') { $('lostNote').textContent = 'Balloon popped!  Tap \u21ba Reset to try again.'; $('lostNote').classList.add('show'); $('reset').classList.add('nudge'); } }
     else if (ev.type === 'escape') { if ((ev.need || 1) > 1 && !s.won) tip('Balloon ' + ev.n + ' of ' + ev.need + ' is free!', 1600); }
     else if (ev.type === 'beltSlip') { SFX.snip(); }
@@ -13261,12 +13288,23 @@ function render0() {
   // layers: bucket (back) -> ball -> bucket front wall + front rim + side rims over the ball
   s.bodies.forEach(function (b) {
     if (!b.alive) return;
-    var inB = s.baskets.some(function (bk) { var h = bk.y - b.y; return Math.abs(b.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 14 && h > 0; });
+    var db = b;
+    if (b._cupHeld && s.catapults) {   // polish-batch-2: drawing-only carry sync (stepCatapultCarry runs before s.t++ so payload lagged the arm by 1 step)
+      for (var ci = 0; ci < s.catapults.length; ci++) {
+        var cc = s.catapults[ci];
+        if (cc.carry && cc.carry.b === b && cc.fired && (s.t - cc.fireAt) / RG.CAT2.SWING_T <= RG.CAT2.REL) {
+          var cp = RG.catapultCup(cc, RG.catSwingU(cc, s.t));
+          db = { x: cp.x, y: cp.y + RG.catCupYOff(b.kind), r: b.r, kind: b.kind, ang: b.ang, star: b.star, contact: false };
+          break;
+        }
+      }
+    }
+    var inB = s.baskets.some(function (bk) { var h = bk.y - db.y; return Math.abs(db.x - bk.x) < bk.g.O / 2 + 8 && h < bk.g.yTop + 14 && h > 0; });
     var mball = SKIN === 'modern' && !inB && (b.kind === 'bouncy' || b.kind === 'bowling' || b.kind === 'steel');
-    if (mball) ballFxUnder(ctx, b, mode === 'build' || b.contact);
-    drawArt(ctx, kindKey(b.kind), b.x, b.y, { ang: b.kind === 'balloon' || (SKIN === 'modern' && (b.kind === 'bouncy' || b.kind === 'steel')) ? 0 : b.ang, noShadow: inB, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
-    if (mball) ballFxOver(ctx, b);
-    if (b.star && mode !== 'run') drawBallStar(ctx, b);   // Dec 14 (Rony): a small star marks the target ball only when identical balls of its type can be on screen
+    if (mball) ballFxUnder(ctx, db, (mode === 'build' || b.contact) && db === b);
+    drawArt(ctx, kindKey(b.kind), db.x, db.y, { ang: b.kind === 'balloon' || (SKIN === 'modern' && (b.kind === 'bouncy' || b.kind === 'steel')) ? 0 : b.ang, noShadow: inB || db !== b, scale: b.kind === 'bouncy' ? 13 / 15.1 : b.kind === 'bowling' ? 16 / 18.1 : 1 });
+    if (mball) ballFxOver(ctx, db);
+    if (b.star && mode !== 'run') drawBallStar(ctx, db);   // Dec 14 (Rony): a small star marks the target ball only when identical balls of its type can be on screen
   });
   (s.dominoes || []).forEach(function (d) { if (d.alive && d._cupHeld) drawArt(ctx, 'domino', d.x, d.y, { ang: d.th }); });
   (s.candles || []).forEach(function (cd) { if (cd.rb && cd.rb._cupHeld && window._drawOneCandle) window._drawOneCandle(cd); });
