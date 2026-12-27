@@ -404,6 +404,65 @@ html.skin-modern #stage{background:#eef0f3}
 #freeToast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 @media (orientation:landscape){#freeToast{bottom:calc(env(safe-area-inset-bottom) + 16px)}}
 
+
+/* ===== Portrait off-grid light polished gray cement bands (matches portrait-mockup.png, ~RGB 214) ===== */
+@media (orientation:portrait){
+  html.skin-modern #stage{
+    background-color:#dedede;
+    background-image:url(data:image/webp;base64,UklGRhoEAABXRUJQVlA4IA4EAACwTQCdASoAAgACPj0ejkWiIaEQBAAgA8S0t34+Pds7lhxNaKa/fPe51aiN+fzX+t9gCe0W4LJdrxcnIe+2TkYPrNgu0qBY9Xeed/5Zsz5RBnSl0tKgoKgX7zych+0csCKbhHD14wu0u14wu0u1muPmEtQFwp+9M0RS5B0IoJk4mE+CKIh9vGLGUpMMDVLC7HYShRjGJpjSoIBJ6sJHGQiYPKCk7B3YC8x8BTwv3YH9PbHE5K7BpyzidDeXKBzmlRfCa0N/aUTfgKAYsN0oiGU9dR/7DNRNFi9Ioj6e6iJbImx5nrpks8mJMJB/OrQUzYVpFulCiJh5OuFwiFKon1g0G8CSKRpRneySi6YR+oCJZ6ZHZccJEIicJPTMu4EtrO0NNkaVB+psF2ZROWEQlphDaEZlVOpsOQZRKzkUniKUt7VL5YdHdW+/d6iRUzBQTmbvP1WqU71Av90p0CKUt4iKdYqpP7Vc+QrRxyq8IEJ/XkSImIBI57pPIonkogPInGQ50sYFhOoxRFuB5PVcxALzRonBgYONENmUCVsMx2rbzSBNoJzL0iq7Iih4McrRSffttcJpET/jZmSIV8whsiErPIvLho/U6SL8Tmnc4iEIiifFmm9WaDQTyZ8bMp7YSH3U8AwQj2NcN9IwRFEIgMsIREUGUUQ5KUEGllk5f3/4K8KD9m7EUDSGbpFEZSfkCFlSKCZEETtLtdx6KTRDIpc+E1Q42RsXfB7M7qSvJEREROFwAoHgaP0U9p0+qHuykQiKB0u6VGhREuO3SxlljtQL/WJQ/gKSwg8Fr0UcYlRNQkRTwYDm2t2VNdM9n0k8SqHOcGUQgAAA/u+t0AcZkDMAUYGXRKfrZKaeT+JObNv41YVsPHzPLIrbOPtYMhhYJiW9oMqkgb41Oa0sV3e/csVAQD5LBoTbIP2ZQFwYRSNK9O069VyTcxYO+YSs7YXE2zpeHn752VctWMaWMs6W7BphGfN9YrpSfxOBFqeKBjS9keSJN72xIli8hbJ0iPnUpC7EItpCUa9yEY34cvWNDUi9UeIKbU+WF3IIZm9KwVe/OHHFYJcEMZ+1ARuTF+TNABIvEmyzQ7sy8Iih9r1FkPk2fQtigpD3vetjvLOKU9tRs17vOsB2R7SUrsKTgOomJpgWlLieZrGf5oJzeDPxUrJiMKYbgnAk6+N3AITwPfaF1WFi8IFie/S3na+HSWRExf/ctG7gE08SQU1JiTNGSm5aqRKqNDmHiwSwOxHqwkYOAdHB2EkM3iBxdIQuyfUjFEPLEtgW/d1pwoz788rs/9xO4PPdhFhQnuIuLGoG/JbZQGbkZODBQm/jFmCMGWuoUySBQW+DknuKdSC8A+kjlXx/jmyUPX9rUftIc8iPgAA=);
+    background-size:512px 512px;
+    background-repeat:repeat;
+  }
+}
+
+/* ===== Levels screen: approved gear buttons + zigzag connecting rods ===== */
+#map.gear-map{position:relative;margin:0 auto;padding:0!important;display:block!important;width:100%!important;max-width:none!important}
+#map.gear-map .gear-rods{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+#map.gear-map .gear-btn{
+  position:absolute;border:none;background:transparent;padding:0;margin:0;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;z-index:2;
+  -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+  transition:transform .12s ease;
+}
+#map.gear-map .gear-btn:active{transform:scale(.93)}
+#map.gear-map .gear-img{
+  width:100%;height:100%;display:block;pointer-events:none;
+  filter:drop-shadow(0 3px 3px rgba(32,35,40,.28));
+  transform-origin:50% 50%;
+}
+#map.gear-map .gear-btn.cur .gear-img{
+  filter:drop-shadow(0 0 6px rgba(255,204,52,.55)) drop-shadow(0 3px 3px rgba(70,44,8,.30));
+}
+#map.gear-map .gear-img.spin{
+  animation:gearHalfSpin .56s cubic-bezier(.22,.86,.32,1) both;
+}
+@keyframes gearHalfSpin{
+  0%{transform:rotate(0deg)}
+  100%{transform:rotate(180deg)}
+}
+#map.gear-map .gear-num{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:"Nunito",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+  font-weight:800;line-height:1;letter-spacing:-.02em;pointer-events:none;
+  color:#2d3138;text-shadow:0 1px 0 rgba(255,255,255,.45);
+}
+#map.gear-map .gear-btn.done .gear-num{
+  color:#3c260b;text-shadow:0 1px 0 rgba(255,236,184,.55);
+}
+#map.gear-map .gear-btn.cur .gear-num{
+  color:#3a2204;text-shadow:0 1px 0 rgba(255,248,200,.7);
+}
+#map.gear-map .gear-play{
+  position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+  padding:2px 11px 2.5px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(#f0be46,#d99a24);
+  border:1.5px solid #945f14;
+  box-shadow:0 2px 5px rgba(72,44,6,.36),inset 0 1px 0 rgba(255,244,200,.6);
+  color:#fff;font-family:"Nunito",-apple-system,system-ui,sans-serif;
+  font-weight:900;font-size:10px;line-height:1.15;letter-spacing:.7px;
+  text-shadow:0 1px 1px rgba(120,76,12,.55);white-space:nowrap;
+}
+
 /* ===== RDN Studios Splash Screen (~1.5s, skippable on tap) ===== */
 #splash{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   background:#fefdf9;
@@ -647,8 +706,8 @@ var PARTS = {
   bell:     { label: 'Bell',         rots: 1, info: 'A level goal: ring it (once or N times). Levels stand it on a shelf or bolt it to the wall.', prop: true },
   bucket:   { label: 'Bucket',       rots: 1, info: 'Catches balls. Free Play only.', free: true },
   motor:    { label: 'Motor',        rots: 2, info: 'Hit the small lever on its back to switch it on; it spins the pulley on its shaft (the arrow shows which way; the rotate button mirrors it). Link its pulley to a gear or conveyor with a Drive Belt.' },
-  pplate:   { label: 'Pressure Plate', rots: 1, info: 'Floor or shelf pad wired to a Trapdoor (or powered part). When any ball or domino presses the pad, the linked Trapdoor swings open.' },
-  trapdoor: { label: 'Trapdoor',     rots: 2, info: 'Hinged wooden-and-steel platform. Holds balls solidly while closed, then swings open when its linked Pressure Plate is pressed. Rotate to move the hinge left or right.' },
+  pplate:   { label: 'Pressure Plate', rots: 1, info: 'Flat pad wired to a Trapdoor or powered part. Stays active only while a ball or domino rests on it; when the weight leaves, powered parts switch off and the Trapdoor closes slowly.' },
+  trapdoor: { label: 'Trapdoor',     rots: 2, info: 'Hinged wooden-and-steel platform. Holds balls solidly while closed, swings open while its linked Pressure Plate is held down, and closes back slowly when released. Rotate to move the hinge to the other end.' },
   rope:     { label: 'Rope',         rots: 1, info: 'Drop the rope on a part (or the top edge) to tie its first end there. Then drag the glowing loose end onto another part to tie it. The rope is 4 cells long; tap an end to untie it.', rope: true },
   hang:     { label: 'Rope + Ball',  rots: 1, info: 'A bowling ball on a rope from the top of its cell. The rope end ties itself to a pulley plate, a ball or the wall. Free Play only.', free: true },
   rballoon: { label: 'Balloon + Rope', rots: 1, info: 'A balloon on a rope. The rope end ties itself to a pulley plate, a ball or the wall where you drop it. Free Play only.', free: true }
@@ -675,7 +734,7 @@ var GEAR = { R: 18, D: 36, TOL: 1.5, TIP: 19.5, N: 12, SNAP: 13 };
    It stretches up to DBELT.MAX px (4 cells) centre to centre; it runs on a small grooved pulley (radius PR) on each wheel's shaft. */
 var DBELT = { MAX: 160, MIN: 30, PR: 7, SLIP: 8 };
 var PPLATE = { HW: 22, H: 12, PAD_HW: 17, PAD_H: 6 };
-var TRAPDOOR = { HALF: 40, HW: 5, OPEN_ANG: Math.PI * 0.5, SPEED: 9.5 };
+var TRAPDOOR = { HALF: 40, HW: 5, OPEN_ANG: Math.PI * 0.5, SPEED: 9.5, CLOSE_SPEED: 1.6 };
 var PP_COLS = { a: '#38bdf8', b: '#f59e0b', c: '#f472b6', 0: '#38bdf8', 1: '#f59e0b', 2: '#f472b6' };
 function ppColor(ch) { return PP_COLS[ch != null ? ch : 'a'] || '#38bdf8'; }
 function tdGeom(td) {
@@ -1391,12 +1450,9 @@ function seatStartBalls(s) {
 // Dec 14 (Rony): numbers on balls are gone. When identical balls of the target type can be on screen (another scenery ball of that
 // type, or spares of that type in the tray), the target (starting) ball gets a small star; otherwise the goal names it by type.
 function markTargetStar(level, s) {
-  var g = level.goal; if (!g || !g.who || g.who === 'any') return;
-  var same = 0; (level.scenery || []).forEach(function (o) { if (o.part === g.who) same++; });
-  same += (level.tray && level.tray[g.who]) || 0;
-  if (same < 2) return;
+  var g = level.goal; if (!g || !g.who || g.who === 'any' || g.num == null) return;
   var tgt = null;
-  s.bodies.forEach(function (b) { if (!tgt && b.fixed && b.kind === g.who && (g.num == null || b.num === g.num)) tgt = b; });
+  s.bodies.forEach(function (b) { if (!tgt && b.fixed && b.kind === g.who && b.num === g.num) tgt = b; });
   if (tgt) tgt.star = true;
 }
 // catapult-v3: any movable payload (balls, water balloons, dominoes, candles, rigid parts) placed in / just above the basket is seated in it
@@ -2260,53 +2316,69 @@ function updateSwitches(s) {
 function updatePPlates(s) {
   var pps = s.pplates || [], tds = s.trapdoors || [], powerChanged = false, i, j;
   for (i = 0; i < pps.length; i++) {
-    var pp = pps[i];
-    if (!pp.pressed) {
-      var hit = false;
-      for (j = 0; j < s.bodies.length && !hit; j++) {
-        var b = s.bodies[j]; if (!b.alive || b.grav < 0) continue;
-        if (Math.abs(b.x - pp.x) <= PPLATE.PAD_HW + b.r * 0.65 && b.y + b.r >= pp.y - 3 && b.y - b.r <= pp.y + 10) hit = true;
-      }
-      var rg = s.rigid || [];
-      for (j = 0; j < rg.length && !hit; j++) {
-        var q = rg[j]; if (!q.alive) continue;
-        if (Math.abs(q.x - pp.x) <= PPLATE.PAD_HW + q.hw + 4 && q.y + q.hh >= pp.y - 3 && q.y - q.hh <= pp.y + 10) hit = true;
-      }
-      if (hit) {
-        pp.pressed = true; pp.pressAt = s.t;
-        s.events.push({ type: 'pplate', x: pp.x, y: pp.y });
-        for (j = 0; j < tds.length; j++) {
-          var td = tds[j];
-          if ((pp.target && td.ref === pp.target) || (!pp.target && td.ch === pp.ch)) {
-            if (!td.open) { td.open = true; td.openAt = s.t; td.seg.e = 0.05; s.events.push({ type: 'trapdoor', x: td.x, y: td.y }); }
-          }
-        }
-        var pGroups = [s.fans, s.motors, s.belts];
-        for (var pg = 0; pg < pGroups.length; pg++) {
-          var arr = pGroups[pg] || [];
-          for (j = 0; j < arr.length; j++) {
-            var po = arr[j];
-            if (po.on || po.gone) continue;
-            if ((pp.target && po.ref === pp.target) || (po.ppCh && po.ppCh === pp.ch)) {
-              po.on = true; po.powered = true; po.swAt = s.t; powerChanged = true;
-              s.events.push({ type: 'switch', x: po.x || 0, y: po.y || 0 });
-            }
-          }
-        }
-      }
+    var pp = pps[i], hit = false;
+    for (j = 0; j < s.bodies.length && !hit; j++) {
+      var b = s.bodies[j]; if (!b.alive || b.grav < 0) continue;
+      if (Math.abs(b.x - pp.x) <= PPLATE.PAD_HW + b.r * 0.65 && b.y + b.r >= pp.y - 3 && b.y - b.r <= pp.y + 10) hit = true;
+    }
+    var rg = s.rigid || [];
+    for (j = 0; j < rg.length && !hit; j++) {
+      var q = rg[j]; if (!q.alive) continue;
+      if (Math.abs(q.x - pp.x) <= PPLATE.PAD_HW + q.hw + 4 && q.y + q.hh >= pp.y - 3 && q.y - q.hh <= pp.y + 10) hit = true;
+    }
+    if (hit && !pp.pressed) {
+      pp.pressed = true; pp.pressAt = s.t;
+      s.events.push({ type: 'pplate', x: pp.x, y: pp.y });
+    } else if (!hit && pp.pressed) {
+      pp.pressed = false;
     }
     if (pp.pressed && pp.depress < 1) pp.depress = Math.min(1, pp.depress + DT * 14);
+    else if (!pp.pressed && pp.depress > 0) pp.depress = Math.max(0, pp.depress - DT * 10);
   }
   for (i = 0; i < tds.length; i++) {
-    var td2 = tds[i];
-    if (td2.open) {
-      var targetAng = td2.swingDir * TRAPDOOR.OPEN_ANG;
-      if (td2.ang !== targetAng) {
-        var stepA = TRAPDOOR.SPEED * DT;
-        if (Math.abs(targetAng - td2.ang) <= stepA) td2.ang = targetAng;
-        else td2.ang += (targetAng > td2.ang ? 1 : -1) * stepA;
-        var g2 = tdGeom(td2);
-        td2.seg.ax = g2.ax; td2.seg.ay = g2.ay; td2.seg.bx = g2.bx; td2.seg.by = g2.by;
+    var td = tds[i], wantOpen = false;
+    for (j = 0; j < pps.length; j++) {
+      var pp2 = pps[j];
+      if ((pp2.target && td.ref === pp2.target) || (!pp2.target && td.ch === pp2.ch)) {
+        if (pp2.pressed) { wantOpen = true; break; }
+      }
+    }
+    if (wantOpen && !td.open) {
+      td.open = true; td.openAt = s.t; td.seg.e = 0.05;
+      s.events.push({ type: 'trapdoor', x: td.x, y: td.y });
+    } else if (!wantOpen && td.open) {
+      td.open = false; td.seg.e = 0.25;
+    }
+    var targetAng = td.open ? td.swingDir * TRAPDOOR.OPEN_ANG : 0;
+    if (td.ang !== targetAng) {
+      var stepA = (td.open ? TRAPDOOR.SPEED : TRAPDOOR.CLOSE_SPEED) * DT;
+      if (Math.abs(targetAng - td.ang) <= stepA) td.ang = targetAng;
+      else td.ang += (targetAng > td.ang ? 1 : -1) * stepA;
+      var g2 = tdGeom(td);
+      td.seg.ax = g2.ax; td.seg.ay = g2.ay; td.seg.bx = g2.bx; td.seg.by = g2.by;
+    }
+  }
+  var pGroups = [s.fans, s.motors, s.belts];
+  for (var pg = 0; pg < pGroups.length; pg++) {
+    var arr = pGroups[pg] || [];
+    for (i = 0; i < arr.length; i++) {
+      var po = arr[i];
+      if (po.gone) continue;
+      var linked = false, wantOn = false;
+      for (j = 0; j < pps.length; j++) {
+        var pp3 = pps[j];
+        if ((pp3.target && po.ref === pp3.target) || (po.ppCh && po.ppCh === pp3.ch)) {
+          linked = true;
+          if (pp3.pressed) wantOn = true;
+        }
+      }
+      if (linked) {
+        if (wantOn && !po.on) {
+          po.on = true; po.powered = true; po.swAt = s.t; powerChanged = true;
+          s.events.push({ type: 'switch', x: po.x || 0, y: po.y || 0 });
+        } else if (!wantOn && po.on) {
+          po.on = false; po.powered = false; powerChanged = true;
+        }
       }
     }
   }
@@ -9424,277 +9496,16 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 61",
       "pack": 3,
       "goal": {
-        "kind": "basket",
-        "who": "bowling"
-      },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Bounce the steel ball off the divider wall and guide it back left onto the cyan Pressure Plate to open the Trapdoor, then bridge the bowling ball into the bucket.",
-      "tray": {
-        "plank": 3,
-        "spring": 1,
-        "dominoes": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            62
-          ],
-          "b": [
-            72,
-            78
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 0.725
-        },
-        {
-          "t": "block",
-          "x": 130,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.8,
-          "r": 5.9,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 280,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 320,
-          "y": 96,
-          "w": 40,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 9.5,
-          "r": 2.05,
-          "rot": 0,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 440,
-          "y": 96,
-          "w": 110,
-          "h": 12
-        },
-        {
-          "part": "bowling",
-          "c": 9.5,
-          "r": 1.525
-        },
-        {
-          "t": "seg",
-          "a": [
-            340,
-            210
-          ],
-          "b": [
-            410,
-            232
-          ]
-        },
-        {
-          "t": "block",
-          "x": 440,
-          "y": 275,
-          "w": 12,
-          "h": 85
-        },
-        {
-          "t": "basket",
-          "c": 12.5,
-          "r": 8,
-          "ball": "bowling"
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 2.8,
-          "r": 2.8,
-          "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 5.5,
-          "r": 5.3,
-          "rot": 7
-        },
-        {
-          "part": "plank",
-          "c": 11.2,
-          "r": 6.1,
-          "rot": 1
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S62",
-      "name": "Level 62",
-      "pack": 3,
-      "goal": {
-        "kind": "basket",
-        "who": "bowling"
-      },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Roll the steel ball onto the pulley's left plate to send the bowling ball right, then bridge it over both walls into the bucket.",
-      "tray": {
-        "plank": 3,
-        "spring": 1,
-        "square": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            118
-          ],
-          "b": [
-            75,
-            138
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 2.35
-        },
-        {
-          "part": "pulley",
-          "c": 4.8,
-          "r": 2.2,
-          "id": "pul62"
-        },
-        {
-          "part": "bowling",
-          "c": 5.25,
-          "r": 3.775
-        },
-        {
-          "t": "seg",
-          "a": [
-            220,
-            118
-          ],
-          "b": [
-            236,
-            128
-          ]
-        },
-        {
-          "t": "seg",
-          "a": [
-            248,
-            156
-          ],
-          "b": [
-            305,
-            172
-          ]
-        },
-        {
-          "t": "block",
-          "x": 350,
-          "y": 300,
-          "w": 12,
-          "h": 60
-        },
-        {
-          "t": "block",
-          "x": 420,
-          "y": 334,
-          "w": 12,
-          "h": 26
-        },
-        {
-          "t": "basket",
-          "c": 12.1,
-          "r": 8,
-          "ball": "bowling"
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 2,
-          "r": 3.8,
-          "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 7,
-          "r": 6.2,
-          "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 9.4,
-          "r": 6.8,
-          "rot": 0
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S63",
-      "name": "Level 63",
-      "pack": 3,
-      "goal": {
         "kind": "bell"
       },
       "objective": "Ring the bell.",
-      "hint": "Bounce the right steel ball onto the cyan Pressure Plate to open the left Trapdoor. Guide the falling steel ball onto the pulley's left plate to launch the bouncy ball, then bounce it up into the bell.",
+      "hint": "Bridge the bowling ball with the Plank to topple the Dominoes up the step into the steel ball so it parks on the Pressure Plate and powers the Fan, then bounce the bouncy ball off the Spring into the bell.",
       "tray": {
-        "plank": 3,
+        "plank": 1,
+        "dominoes": 1,
+        "pplate": 1,
         "spring": 1,
-        "square": 1
+        "magnet": 1
       },
       "scenery": [
         {
@@ -9715,107 +9526,359 @@ RG.LAB = RG.LAB.concat([
           "t": "seg",
           "a": [
             550,
-            62
+            75
           ],
           "b": [
-            488,
-            78
+            495,
+            95
           ]
         },
         {
+          "part": "bowling",
+          "c": 12.75,
+          "r": 1.1668
+        },
+        {
+          "t": "block",
+          "x": 392,
+          "y": 198,
+          "w": 68,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 318,
+          "y": 188,
+          "w": 76,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 318,
+          "y": 138,
+          "w": 10,
+          "h": 50
+        },
+        {
           "part": "steel",
-          "c": 12.45,
-          "r": 0.725
+          "c": 9,
+          "r": 3.95
         },
         {
           "t": "block",
-          "x": 345,
-          "y": 268,
-          "w": 85,
-          "h": 12
+          "x": 30,
+          "y": 215,
+          "w": 175,
+          "h": 10
         },
         {
-          "part": "pplate",
-          "c": 9.2,
-          "r": 5.9,
-          "ch": "a"
+          "t": "seg",
+          "a": [
+            205,
+            215
+          ],
+          "b": [
+            240,
+            226
+          ]
         },
         {
-          "t": "block",
-          "x": 268,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 10,
-          "y": 84,
-          "w": 18,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 1.2,
-          "r": 1.75,
+          "part": "fan",
+          "c": 1.5,
+          "r": 4.35,
           "rot": 0,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 108,
-          "y": 84,
-          "w": 36,
-          "h": 12
-        },
-        {
-          "part": "steel",
-          "c": 1.2,
-          "r": 1.375
-        },
-        {
-          "part": "pulley",
-          "c": 3.6,
-          "r": 3,
-          "id": "pul63"
+          "ppCh": "a",
+          "fixed": true
         },
         {
           "part": "bouncy",
-          "c": 4.05,
-          "r": 4.65
+          "c": 3.6,
+          "r": 4.55
         },
         {
           "part": "bell",
-          "c": 2.7,
-          "r": 8,
-          "wall": true,
-          "fixed": true
+          "c": 7.55,
+          "r": 5.1
+        },
+        {
+          "t": "block",
+          "x": 334,
+          "y": 198,
+          "w": 8,
+          "h": 30
+        },
+        {
+          "t": "block",
+          "x": 318,
+          "y": 204,
+          "w": 16,
+          "h": 7
         }
       ],
       "solution": [
         {
           "part": "plank",
-          "c": 10.2,
-          "r": 2.8,
+          "c": 11.5,
+          "r": 3.5,
           "rot": 7
         },
         {
-          "part": "plank",
-          "c": 7.5,
-          "r": 5.3,
-          "rot": 1
+          "part": "dominoes",
+          "c": 10.25,
+          "r": 4.25,
+          "rot": 0,
+          "dy": 12
         },
         {
-          "part": "plank",
-          "c": 1.6,
-          "r": 3.8,
-          "rot": 1
+          "part": "pplate",
+          "c": 8.25,
+          "r": 4,
+          "rot": 0
         },
         {
           "part": "spring",
-          "c": 5.05,
-          "r": 7.95,
+          "c": 7,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S62",
+      "name": "Level 62",
+      "pack": 3,
+      "goal": {
+        "kind": "bell"
+      },
+      "objective": "Ring the bell.",
+      "hint": "Guide the steel ball onto the Fan switch to blow the bouncy ball onto the upright Launcher, then bank it off the Curved Plank into the bell.",
+      "tray": {
+        "plank": 1,
+        "fan": 1,
+        "launcher": 1,
+        "curve": 1,
+        "seesaw": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "seg",
+          "a": [
+            10,
+            88
+          ],
+          "b": [
+            75,
+            110
+          ]
+        },
+        {
+          "part": "steel",
+          "c": 0.55,
+          "r": 1.725
+        },
+        {
+          "t": "block",
+          "x": 105,
+          "y": 240,
+          "w": 95,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 215,
+          "y": 240,
+          "w": 75,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 5.6,
+          "r": 5.225
+        },
+        {
+          "part": "bell",
+          "c": 12,
+          "r": 1.75
+        },
+        {
+          "t": "block",
+          "x": 482,
+          "y": 107,
+          "w": 36,
+          "h": 8
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 2,
+          "r": 4.5,
+          "rot": 1
+        },
+        {
+          "part": "fan",
+          "c": 3.75,
+          "r": 4.75,
+          "rot": 0,
+          "dy": -7
+        },
+        {
+          "part": "launcher",
+          "c": 9.25,
+          "r": 8.5,
+          "rot": 0,
+          "dy": -20
+        },
+        {
+          "part": "curve",
+          "c": 9.75,
+          "r": 1.5,
+          "rot": 3
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S63",
+      "name": "Level 63",
+      "pack": 3,
+      "goal": {
+        "kind": "top",
+        "who": "balloon"
+      },
+      "objective": "Float the balloon to the top.",
+      "hint": "Bounce the bouncy ball off the Spring over the wall to topple the Dominoes up the step into the second bouncy ball, bridge the gap with the Plank, and close the Scissors to free the balloon.",
+      "tray": {
+        "spring": 1,
+        "dominoes": 1,
+        "plank": 1,
+        "scissors": 1,
+        "curve": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "seg",
+          "a": [
+            10,
+            100
+          ],
+          "b": [
+            130,
+            170
+          ]
+        },
+        {
+          "part": "bouncy",
+          "c": 0.55,
+          "r": 1.925
+        },
+        {
+          "t": "block",
+          "x": 266,
+          "y": 257,
+          "w": 12,
+          "h": 103
+        },
+        {
+          "t": "block",
+          "x": 278,
+          "y": 257,
+          "w": 97,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 373,
+          "y": 248,
+          "w": 26,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 9.15,
+          "r": 5.325
+        },
+        {
+          "t": "block",
+          "x": 456,
+          "y": 262,
+          "w": 84,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 12,
+          "r": 2,
+          "id": "bl63"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            500,
+            262
+          ],
+          "to": "bl63"
+        }
+      ],
+      "solution": [
+        {
+          "part": "spring",
+          "c": 5.25,
+          "r": 8,
+          "rot": 0,
+          "dy": 0
+        },
+        {
+          "part": "dominoes",
+          "c": 7.25,
+          "r": 6,
+          "rot": 0,
+          "dy": 1
+        },
+        {
+          "part": "plank",
+          "c": 10.25,
+          "r": 6.5,
           "rot": 0
+        },
+        {
+          "part": "scissors",
+          "c": 12,
+          "r": 5.75,
+          "rot": 0,
+          "dy": 0.30000000000001137
         }
       ]
     },
@@ -9826,17 +9889,17 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 64",
       "pack": 3,
       "goal": {
-        "kind": "basket",
-        "who": "steel"
+        "kind": "douse"
       },
-      "objective": "Get the steel ball into the bucket.",
-      "hint": "Set the Motor against the stop block so the bowling ball flips its switch, link the Motor to the Conveyor with the Drive Belt, and bridge the steel ball into the bucket.",
+      "objective": "Put out the candle.",
+      "hint": "Topple the Dominoes up the step with the steel ball to knock the bowling ball onto the Seesaw, launch the bouncy ball off the Launcher, bank it off the Curved Plank into the Crossbow, and pop the water balloon.",
       "tray": {
-        "motor": 1,
-        "drivebelt": 1,
-        "plank": 1,
-        "gear": 1,
-        "spring": 1
+        "dominoes": 1,
+        "seesaw": 1,
+        "launcher": 1,
+        "curve": 1,
+        "crossbow": 1,
+        "fan": 1
       },
       "scenery": [
         {
@@ -9856,85 +9919,116 @@ RG.LAB = RG.LAB.concat([
         {
           "t": "seg",
           "a": [
-            10,
-            210
+            550,
+            56
           ],
           "b": [
-            145,
-            246
+            516,
+            70
           ]
         },
         {
-          "part": "bowling",
-          "c": 0.75,
-          "r": 4.275
-        },
-        {
-          "t": "block",
-          "x": 145,
-          "y": 264,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "t": "block",
-          "x": 218,
-          "y": 232,
-          "w": 12,
-          "h": 32
-        },
-        {
-          "part": "conveyor",
-          "c": 5.5,
-          "r": 3.5,
-          "rot": 0,
-          "id": "cv64",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 272,
-          "y": 168,
-          "w": 12,
-          "h": 190
-        },
-        {
           "part": "steel",
-          "c": 5,
-          "r": 3.05
+          "c": 13.05,
+          "r": 0.9
         },
         {
           "t": "block",
-          "x": 375,
-          "y": 245,
-          "w": 12,
-          "h": 115
+          "x": 458,
+          "y": 94,
+          "w": 68,
+          "h": 10
         },
         {
-          "t": "basket",
-          "c": 11.25,
-          "r": 8,
-          "ball": "steel"
+          "t": "block",
+          "x": 432,
+          "y": 80,
+          "w": 28,
+          "h": 14
+        },
+        {
+          "part": "bowling",
+          "c": 10.65,
+          "r": 1.1
+        },
+        {
+          "t": "block",
+          "x": 346,
+          "y": 258,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 8.45,
+          "r": 5.625
+        },
+        {
+          "t": "block",
+          "x": 120,
+          "y": 175,
+          "w": 115,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 30,
+          "y": 165,
+          "w": 65,
+          "h": 10
+        },
+        {
+          "part": "waterballoon",
+          "c": 1.1,
+          "r": 3.3
+        },
+        {
+          "t": "block",
+          "x": 30,
+          "y": 275,
+          "w": 65,
+          "h": 10
+        },
+        {
+          "part": "candle",
+          "c": 1.1,
+          "r": 6.1,
+          "dy": -6
         }
       ],
       "solution": [
         {
-          "part": "motor",
-          "c": 4.5,
-          "r": 5.775,
+          "part": "dominoes",
+          "c": 11.75,
+          "r": 1.5,
           "rot": 0,
-          "id": "m64"
+          "dy": 18
         },
         {
-          "part": "drivebelt",
-          "from": "m64",
-          "to": "cv64"
+          "part": "seesaw",
+          "c": 9.75,
+          "r": 5,
+          "rot": 0
         },
         {
-          "part": "plank",
-          "c": 8.1,
-          "r": 4.2,
-          "rot": 1
+          "part": "launcher",
+          "c": 7,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
+        },
+        {
+          "part": "curve",
+          "c": 6.75,
+          "r": 1,
+          "rot": 6
+        },
+        {
+          "part": "crossbow",
+          "c": 4,
+          "r": 3,
+          "rot": 4,
+          "dy": 19
         }
       ]
     },
@@ -9945,16 +10039,17 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 65",
       "pack": 3,
       "goal": {
-        "kind": "top",
-        "who": "balloon"
+        "kind": "basket",
+        "who": "steel"
       },
-      "objective": "Let the balloon reach the sky.",
-      "hint": "Guide the steel ball onto the cyan Pressure Plate to open the first Trapdoor, knock the domino over the curb onto the amber Pressure Plate to open the second Trapdoor, and place scissors to snip the balloon's rope.",
+      "objective": "Get the steel ball into the bucket.",
+      "hint": "Burn the rope with the Candle so the bowling ball fires the Catapult onto the Launcher, bank the steel ball off the angled Plank over the first wall, and pull it over the second wall with the Magnet into the bucket.",
       "tray": {
-        "plank": 2,
-        "dominoes": 1,
-        "scissors": 1,
-        "curve": 1,
+        "candle": 1,
+        "catapult": 1,
+        "launcher": 1,
+        "plank": 1,
+        "magnet": 1,
         "spring": 1
       },
       "scenery": [
@@ -9973,143 +10068,96 @@ RG.LAB = RG.LAB.concat([
           "h": 360
         },
         {
-          "t": "seg",
-          "a": [
-            10,
-            62
-          ],
-          "b": [
-            80,
-            82
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 0.725
-        },
-        {
-          "t": "block",
-          "x": 160,
-          "y": 174,
-          "w": 70,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 4.4,
-          "r": 3.55,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 205,
-          "y": 74,
-          "w": 30,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 6.4,
-          "r": 1.5,
-          "rot": 0,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 316,
-          "y": 74,
-          "w": 30,
-          "h": 12
-        },
-        {
           "part": "bowling",
-          "c": 6.4,
-          "r": 0.975
-        },
-        {
-          "t": "block",
-          "x": 235,
-          "y": 274,
-          "w": 165,
-          "h": 12
-        },
-        {
-          "t": "block",
-          "x": 326,
-          "y": 254,
-          "w": 10,
-          "h": 20
-        },
-        {
-          "part": "pplate",
-          "c": 8.9,
-          "r": 6.05,
-          "ch": "b"
-        },
-        {
-          "t": "block",
-          "x": 390,
-          "y": 74,
-          "w": 30,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 11,
-          "r": 1.5,
-          "rot": 1,
-          "ch": "b"
-        },
-        {
-          "t": "block",
-          "x": 444,
-          "y": 254,
-          "w": 68,
-          "h": 10
-        },
-        {
-          "part": "steel",
-          "c": 11,
-          "r": 1.125
-        },
-        {
-          "part": "balloon",
-          "c": 12.15,
-          "r": 3.2,
-          "id": "bal65"
+          "c": 1.35,
+          "r": 2.8,
+          "id": "bw65"
         },
         {
           "t": "rope",
           "anchor": [
-            506,
-            356
+            74,
+            0
           ],
-          "to": "bal65"
+          "to": "bw65"
+        },
+        {
+          "t": "block",
+          "x": 50,
+          "y": 82,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "t": "seg",
+          "a": [
+            165,
+            295
+          ],
+          "b": [
+            130,
+            306
+          ]
+        },
+        {
+          "part": "steel",
+          "c": 3.3,
+          "r": 6.675
+        },
+        {
+          "t": "block",
+          "x": 405,
+          "y": 235,
+          "w": 12,
+          "h": 125
+        },
+        {
+          "t": "block",
+          "x": 461,
+          "y": 286,
+          "w": 12,
+          "h": 74
+        },
+        {
+          "t": "basket",
+          "c": 12.45,
+          "r": 8,
+          "ball": "steel"
         }
       ],
       "solution": [
         {
-          "part": "plank",
-          "c": 2.8,
-          "r": 2.6,
-          "rot": 1
+          "part": "candle",
+          "c": 1.35,
+          "r": 0.75,
+          "rot": 0,
+          "dy": 16
+        },
+        {
+          "part": "catapult",
+          "c": 3,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 16,
+          "tension": 2
+        },
+        {
+          "part": "launcher",
+          "c": 8.75,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
         },
         {
           "part": "plank",
-          "c": 5.25,
-          "r": 5.25,
-          "rot": 1
+          "c": 9,
+          "r": 1.5,
+          "rot": 6
         },
         {
-          "part": "dominoes",
-          "c": 7.55,
-          "r": 6.5
-        },
-        {
-          "part": "scissors",
+          "part": "magnet",
           "c": 12.25,
-          "r": 5.5575,
+          "r": 5.5,
           "rot": 0
         }
       ]
@@ -10122,16 +10170,18 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "steel"
+        "who": "bowling"
       },
-      "objective": "Get the steel ball into the bucket.",
-      "hint": "Bounce the bowling ball off the Square Block onto the ramp, bridge the gap with the Seesaw to knock the steel ball right, and guide it over the wall into the bucket.",
+      "objective": "Get the bowling ball into the bucket.",
+      "hint": "Guide the steel ball from the top-right ramp with the Plank onto the Motor switch, link the Motor to the Gear with a Drive Belt, and mesh the Gear with the Conveyor's drive wheel to carry the bowling ball left into the bucket.",
       "tray": {
-        "square": 1,
-        "seesaw": 1,
-        "plank": 2,
+        "plank": 1,
+        "motor": 1,
+        "drivebelt": 1,
+        "gear": 1,
+        "conveyor": 1,
         "spring": 1,
-        "dominoes": 1
+        "curve": 1
       },
       "scenery": [
         {
@@ -10151,73 +10201,96 @@ RG.LAB = RG.LAB.concat([
         {
           "t": "seg",
           "a": [
-            10,
-            62
+            550,
+            110
           ],
           "b": [
-            62,
-            76
+            514,
+            126
           ]
         },
         {
-          "part": "bowling",
-          "c": 0.65,
-          "r": 0.575
+          "part": "steel",
+          "c": 13.1,
+          "r": 2.2
+        },
+        {
+          "t": "block",
+          "x": 360,
+          "y": 245,
+          "w": 84,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 350,
+          "y": 205,
+          "w": 10,
+          "h": 50
         },
         {
           "t": "seg",
           "a": [
-            135,
-            215
+            142,
+            174
           ],
           "b": [
-            215,
-            250
+            176,
+            180
           ]
         },
         {
-          "t": "block",
-          "x": 295,
-          "y": 268,
-          "w": 100,
-          "h": 12
-        },
-        {
-          "part": "steel",
-          "c": 7.5,
-          "r": 5.95
+          "part": "bowling",
+          "c": 3.6,
+          "r": 3.43
         },
         {
           "t": "block",
-          "x": 435,
-          "y": 315,
+          "x": 108,
+          "y": 255,
           "w": 12,
-          "h": 45
+          "h": 105
         },
         {
           "t": "basket",
-          "c": 12.2,
+          "c": 1.4,
           "r": 8,
-          "ball": "steel"
+          "ball": "bowling"
         }
       ],
       "solution": [
         {
-          "part": "square",
-          "c": 2,
-          "r": 3.2
-        },
-        {
-          "part": "seesaw",
-          "c": 6.2,
-          "r": 6.2,
-          "rot": 1
-        },
-        {
           "part": "plank",
-          "c": 10.4,
-          "r": 6.8,
-          "rot": 0
+          "c": 11.5,
+          "r": 4.5,
+          "rot": 7
+        },
+        {
+          "part": "motor",
+          "c": 9.75,
+          "r": 5.25,
+          "rot": 0,
+          "dy": 2,
+          "id": "m66"
+        },
+        {
+          "part": "conveyor",
+          "c": 4.5,
+          "r": 5.5,
+          "rot": 1,
+          "id": "cv66"
+        },
+        {
+          "part": "gear",
+          "c": 6.4,
+          "r": 5.5,
+          "rot": 0,
+          "id": "g66"
+        },
+        {
+          "part": "drivebelt",
+          "from": "m66",
+          "to": "g66"
         }
       ]
     },
@@ -10231,12 +10304,14 @@ RG.LAB = RG.LAB.concat([
         "kind": "bell"
       },
       "objective": "Ring the bell.",
-      "hint": "Mesh two Gears between the spinning gear and the Conveyor's drive wheel so the conveyor carries the steel ball right, then place the Magnet to pull it up into the bell.",
+      "hint": "Launch the steel ball upward, pull it onto the upper ramp with the Magnet to tip the Seesaw, and bounce the bouncy ball off the Spring into the bell.",
       "tray": {
-        "gear": 2,
+        "launcher": 1,
         "magnet": 1,
-        "plank": 1,
-        "square": 1
+        "seesaw": 1,
+        "spring": 1,
+        "curve": 1,
+        "plank": 1
       },
       "scenery": [
         {
@@ -10254,84 +10329,83 @@ RG.LAB = RG.LAB.concat([
           "h": 360
         },
         {
-          "t": "block",
-          "x": 30,
-          "y": 318,
-          "w": 60,
-          "h": 12
-        },
-        {
-          "part": "motor",
-          "c": 1,
-          "r": 7.125,
-          "rot": 1,
-          "on": true,
-          "id": "m67",
-          "fixed": true
-        },
-        {
-          "part": "gear",
-          "c": 2.8,
-          "r": 6,
-          "id": "g67_0",
-          "fixed": true
-        },
-        {
-          "part": "drivebelt",
-          "from": "m67",
-          "to": "g67_0"
-        },
-        {
-          "part": "conveyor",
-          "c": 6.5,
-          "r": 6,
-          "rot": 0,
-          "id": "cv67",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 312,
-          "y": 268,
-          "w": 12,
-          "h": 90
+          "t": "seg",
+          "a": [
+            10,
+            275
+          ],
+          "b": [
+            75,
+            298
+          ]
         },
         {
           "part": "steel",
-          "c": 6.5,
-          "r": 5.55
+          "c": 0.55,
+          "r": 6.225
+        },
+        {
+          "t": "seg",
+          "a": [
+            150,
+            145
+          ],
+          "b": [
+            255,
+            175
+          ]
         },
         {
           "t": "block",
-          "x": 390,
-          "y": 264,
-          "w": 12,
-          "h": 96
+          "x": 358,
+          "y": 184,
+          "w": 20,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 8.7,
+          "r": 3.775
         },
         {
           "part": "bell",
-          "c": 9.8,
-          "r": 5.4,
-          "wall": true,
-          "fixed": true
+          "c": 11.95,
+          "r": 5.95
+        },
+        {
+          "t": "block",
+          "x": 486,
+          "y": 275,
+          "w": 24,
+          "h": 8
         }
       ],
       "solution": [
         {
-          "part": "gear",
-          "c": 3.7,
-          "r": 6
-        },
-        {
-          "part": "gear",
-          "c": 4.6,
-          "r": 6
+          "part": "launcher",
+          "c": 2.5,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
         },
         {
           "part": "magnet",
-          "c": 10.1,
-          "r": 4.8,
-          "rot": 5
+          "c": 3.75,
+          "r": 4.5,
+          "rot": 0
+        },
+        {
+          "part": "seesaw",
+          "c": 7.5,
+          "r": 4.5,
+          "rot": 0
+        },
+        {
+          "part": "spring",
+          "c": 10.25,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
         }
       ]
     },
@@ -10343,260 +10417,17 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "bowling"
+        "who": "bouncy"
       },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Bounce the steel ball off the divider wall onto the cyan Pressure Plate to switch on the Motor, connect the Motor to the Conveyor with the Drive Belt, and bridge the bowling ball into the bucket.",
+      "objective": "Get the bouncy ball into the bucket.",
+      "hint": "Bridge the steel ball with the Plank onto the Pressure Plate to open the Trapdoor and start the Motor, link the Motor to the Conveyor with a Drive Belt, and bounce the bouncy ball off the angled Square Block under the baffle into the bucket.",
       "tray": {
-        "plank": 3,
+        "plank": 1,
+        "pplate": 1,
+        "conveyor": 1,
         "drivebelt": 1,
-        "spring": 1,
-        "square": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            62
-          ],
-          "b": [
-            72,
-            78
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 0.725
-        },
-        {
-          "t": "block",
-          "x": 130,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.8,
-          "r": 5.9,
-          "ch": "a",
-          "target": "m68"
-        },
-        {
-          "t": "block",
-          "x": 280,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 298,
-          "y": 294,
-          "w": 70,
-          "h": 12
-        },
-        {
-          "part": "motor",
-          "c": 7.8,
-          "r": 6.525,
-          "rot": 0,
-          "id": "m68",
-          "ppCh": "a",
-          "fixed": true
-        },
-        {
-          "part": "conveyor",
-          "c": 8.2,
-          "r": 4,
-          "rot": 0,
-          "id": "cv68",
-          "fixed": true
-        },
-        {
-          "part": "bowling",
-          "c": 8,
-          "r": 3.4
-        },
-        {
-          "t": "block",
-          "x": 450,
-          "y": 240,
-          "w": 12,
-          "h": 120
-        },
-        {
-          "t": "basket",
-          "c": 12.6,
-          "r": 8,
-          "ball": "bowling"
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 2.8,
-          "r": 2.8,
-          "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 5.5,
-          "r": 5.3,
-          "rot": 7
-        },
-        {
-          "part": "drivebelt",
-          "from": "m68",
-          "to": "cv68"
-        },
-        {
-          "part": "plank",
-          "c": 10.7,
-          "r": 4.8,
-          "rot": 1
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S69",
-      "name": "Level 69",
-      "pack": 3,
-      "goal": {
-        "kind": "basket",
-        "who": "bowling"
-      },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Guide the steel ball over the floor curb and off a Square Block onto the catapult's trigger wheel, then guide the launched bowling ball over the barriers into the bucket.",
-      "tray": {
-        "plank": 3,
         "square": 1,
-        "spring": 1,
-        "dominoes": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            128
-          ],
-          "b": [
-            56,
-            140
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 2.375
-        },
-        {
-          "t": "block",
-          "x": 130,
-          "y": 330,
-          "w": 12,
-          "h": 30
-        },
-        {
-          "part": "catapult",
-          "c": 5.5,
-          "r": 7.85,
-          "rot": 0,
-          "tension": 2,
-          "payload": "bowling",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 350,
-          "y": 245,
-          "w": 14,
-          "h": 115
-        },
-        {
-          "t": "block",
-          "x": 425,
-          "y": 205,
-          "w": 12,
-          "h": 155
-        },
-        {
-          "t": "basket",
-          "c": 12.25,
-          "r": 8,
-          "ball": "bowling"
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 1.6,
-          "r": 3.8,
-          "rot": 1
-        },
-        {
-          "part": "square",
-          "c": 4,
-          "r": 5
-        },
-        {
-          "part": "plank",
-          "c": 8.7,
-          "r": 4.8,
-          "rot": 0
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S70",
-      "name": "Level 70",
-      "pack": 3,
-      "goal": {
-        "kind": "basket",
-        "who": "steel",
-        "also": "bell"
-      },
-      "objective": "Ring the bell and get the steel ball into the bucket.",
-      "hint": "Bounce the left steel ball onto the cyan Pressure Plate to open the Trapdoor. Guide the falling steel ball right, pull it up with the Magnet to ring the bell, and bridge it over the wall into the bucket.",
-      "tray": {
-        "plank": 3,
-        "magnet": 1,
-        "square": 1,
+        "gear": 1,
         "spring": 1
       },
       "scenery": [
@@ -10618,109 +10449,426 @@ RG.LAB = RG.LAB.concat([
           "t": "seg",
           "a": [
             10,
-            62
+            42
           ],
           "b": [
-            72,
-            78
+            48,
+            56
           ]
         },
         {
           "part": "steel",
-          "c": 0.55,
-          "r": 0.725
+          "c": 0.45,
+          "r": 0.58
         },
         {
           "t": "block",
-          "x": 130,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.8,
-          "r": 5.9,
-          "ch": "a"
+          "x": 112,
+          "y": 108,
+          "w": 88,
+          "h": 10
         },
         {
           "t": "block",
-          "x": 280,
-          "y": 80,
-          "w": 12,
-          "h": 280
+          "x": 200,
+          "y": 66,
+          "w": 10,
+          "h": 52
         },
         {
           "t": "block",
-          "x": 300,
-          "y": 84,
-          "w": 26,
-          "h": 12
+          "x": 213,
+          "y": 108,
+          "w": 28,
+          "h": 10
         },
         {
-          "part": "trapdoor",
-          "c": 8.6,
-          "r": 1.75,
+          "t": "trapdoor",
+          "c": 6.1,
+          "r": 2.35,
           "rot": 0,
-          "ch": "a"
+          "ppCh": "a"
+        },
+        {
+          "part": "bowling",
+          "c": 6.25,
+          "r": 1.825
         },
         {
           "t": "block",
-          "x": 406,
-          "y": 84,
-          "w": 38,
-          "h": 12
+          "x": 254,
+          "y": 195,
+          "w": 80,
+          "h": 10
         },
         {
-          "part": "steel",
-          "c": 8.6,
-          "r": 1.375
-        },
-        {
-          "part": "bell",
-          "c": 11.4,
-          "r": 4.5,
-          "wall": true,
+          "part": "motor",
+          "c": 6.95,
+          "r": 4.15,
+          "rot": 0,
+          "id": "m68",
           "fixed": true
         },
         {
+          "t": "seg",
+          "a": [
+            332,
+            136
+          ],
+          "b": [
+            358,
+            142
+          ]
+        },
+        {
+          "part": "bouncy",
+          "c": 8.1,
+          "r": 2.6
+        },
+        {
           "t": "block",
-          "x": 455,
-          "y": 255,
+          "x": 480,
+          "y": 120,
           "w": 12,
-          "h": 105
+          "h": 90
+        },
+        {
+          "t": "block",
+          "x": 480,
+          "y": 295,
+          "w": 12,
+          "h": 65
         },
         {
           "t": "basket",
-          "c": 12.6,
+          "c": 12.75,
           "r": 8,
-          "ball": "steel"
+          "ball": "bouncy"
         }
       ],
       "solution": [
         {
           "part": "plank",
-          "c": 2.8,
-          "r": 2.8,
+          "c": 2,
+          "r": 1.5,
           "rot": 1
         },
         {
-          "part": "plank",
+          "part": "pplate",
+          "c": 3.75,
+          "r": 2,
+          "rot": 0
+        },
+        {
+          "part": "conveyor",
+          "c": 8.75,
+          "r": 3.5,
+          "rot": 0,
+          "id": "cv68"
+        },
+        {
+          "part": "drivebelt",
+          "from": "m68",
+          "to": "cv68"
+        },
+        {
+          "part": "square",
+          "c": 10.25,
+          "r": 7,
+          "rot": 0
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S69",
+      "name": "Level 69",
+      "pack": 3,
+      "goal": {
+        "kind": "top",
+        "who": "balloon",
+        "n": 2
+      },
+      "objective": "Float both balloons to the top.",
+      "hint": "Set the Bouncy Ball on the pulley's right plate and guide the bowling ball with the Plank onto the left plate. The Bouncy Ball is launched and bounces off the Curved Plank into the right Scissors, while the bowling ball rolls off the plate down the lower ramp into the left Scissors, freeing both balloons.",
+      "tray": {
+        "plank": 1,
+        "bouncy": 1,
+        "curve": 1,
+        "scissors": 2,
+        "spring": 1,
+        "magnet": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "seg",
+          "a": [
+            95,
+            65
+          ],
+          "b": [
+            155,
+            85
+          ]
+        },
+        {
+          "part": "bowling",
+          "c": 2.625,
+          "r": 0.975
+        },
+        {
+          "part": "pulley",
           "c": 5.5,
-          "r": 5.3,
+          "r": 2.25,
+          "id": "pul69"
+        },
+        {
+          "part": "balloon",
+          "c": 0.75,
+          "r": 4.5,
+          "id": "bl69a"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            50,
+            360
+          ],
+          "to": "bl69a"
+        },
+        {
+          "t": "block",
+          "x": 340,
+          "y": 260,
+          "w": 130,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 10.5,
+          "r": 3.75,
+          "id": "bl69b"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            440,
+            260
+          ],
+          "to": "bl69b"
+        },
+        {
+          "t": "seg",
+          "a": [
+            220,
+            280
+          ],
+          "b": [
+            130,
+            310
+          ]
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 3.25,
+          "r": 2.25,
+          "rot": 1
+        },
+        {
+          "part": "bouncy",
+          "c": 6,
+          "r": 4,
+          "rot": 0,
+          "dy": -4
+        },
+        {
+          "part": "curve",
+          "c": 6.75,
+          "r": 6,
+          "rot": 6
+        },
+        {
+          "part": "scissors",
+          "c": 0.75,
+          "r": 8.25,
+          "rot": 4,
+          "dy": -3.6999999999999886
+        },
+        {
+          "part": "scissors",
+          "c": 10.5,
+          "r": 5.75,
+          "rot": 0,
+          "dy": -1.6999999999999886
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S70",
+      "name": "Level 70",
+      "pack": 3,
+      "goal": {
+        "kind": "bell"
+      },
+      "objective": "Ring the bell.",
+      "hint": "Burn the rope with the Candle to drop the bowling ball onto the Plank and switch on the Fan, blow the bouncy ball off the Curved Plank over the wall onto the Crossbow, and shoot through the slot to ring the bell.",
+      "tray": {
+        "candle": 1,
+        "plank": 1,
+        "fan": 1,
+        "curve": 1,
+        "crossbow": 1,
+        "spring": 1,
+        "magnet": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "part": "bowling",
+          "c": 12.4,
+          "r": 3.4,
+          "id": "bw70"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            516,
+            0
+          ],
+          "to": "bw70"
+        },
+        {
+          "t": "block",
+          "x": 492,
+          "y": 108,
+          "w": 48,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 356,
+          "y": 247,
+          "w": 96,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 281,
+          "y": 234,
+          "w": 48,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 7.125,
+          "r": 5.025
+        },
+        {
+          "t": "block",
+          "x": 203,
+          "y": 238,
+          "w": 12,
+          "h": 122
+        },
+        {
+          "t": "block",
+          "x": 100,
+          "y": 325,
+          "w": 80,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 84,
+          "y": 195,
+          "w": 12,
+          "h": 99
+        },
+        {
+          "t": "block",
+          "x": 84,
+          "y": 318,
+          "w": 12,
+          "h": 42
+        },
+        {
+          "part": "bell",
+          "c": 0.75,
+          "r": 7.2
+        },
+        {
+          "t": "block",
+          "x": 32,
+          "y": 325,
+          "w": 36,
+          "h": 8
+        }
+      ],
+      "solution": [
+        {
+          "part": "candle",
+          "c": 12.4,
+          "r": 1.75,
+          "rot": 0,
+          "dy": 2
+        },
+        {
+          "part": "plank",
+          "c": 12,
+          "r": 5,
           "rot": 7
         },
         {
-          "part": "plank",
-          "c": 8.8,
-          "r": 5.2,
-          "rot": 1
+          "part": "fan",
+          "c": 9.5,
+          "r": 4.75,
+          "rot": 1,
+          "dy": 0
         },
         {
-          "part": "magnet",
-          "c": 10.6,
-          "r": 4,
-          "rot": 6
+          "part": "curve",
+          "c": 5.25,
+          "r": 5.25,
+          "rot": 5
+        },
+        {
+          "part": "crossbow",
+          "c": 3,
+          "r": 7.25,
+          "rot": 4,
+          "dy": -1
         }
       ]
     },
@@ -10732,15 +10880,17 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "bowling"
+        "who": "both"
       },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Bounce the right steel ball off a Square Block onto the pulley's right plate to lift the bowling ball, then bridge it left over both walls into the bucket.",
+      "objective": "Get both balls into the bucket.",
+      "hint": "Guide the steel ball down the left Plank to switch on the Fan and drop onto the Pressure Plate, open the Trapdoor so the right Plank guides the bowling ball into the bucket, and catch the blown bouncy ball with the Curved Plank so it drops into the same bucket.",
       "tray": {
-        "square": 1,
         "plank": 2,
+        "fan": 1,
+        "pplate": 1,
+        "curve": 1,
         "spring": 1,
-        "dominoes": 1
+        "magnet": 1
       },
       "scenery": [
         {
@@ -10760,90 +10910,109 @@ RG.LAB = RG.LAB.concat([
         {
           "t": "seg",
           "a": [
-            550,
-            72
+            10,
+            44
           ],
           "b": [
-            455,
-            100
+            64,
+            64
           ]
         },
         {
           "part": "steel",
-          "c": 12.45,
-          "r": 1.2
+          "c": 0.5,
+          "r": 0.68
         },
         {
-          "part": "pulley",
-          "c": 8.2,
-          "r": 2.2,
-          "id": "pul71"
+          "t": "block",
+          "x": 184,
+          "y": 205,
+          "w": 34,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 262,
+          "y": 195,
+          "w": 44,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 6.6,
+          "r": 4.05
+        },
+        {
+          "t": "block",
+          "x": 184,
+          "y": 310,
+          "w": 96,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 280,
+          "y": 268,
+          "w": 10,
+          "h": 52
+        },
+        {
+          "t": "block",
+          "x": 424,
+          "y": 104,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "t": "trapdoor",
+          "c": 11.5,
+          "r": 2.25,
+          "rot": 0,
+          "ppCh": "a"
         },
         {
           "part": "bowling",
-          "c": 7.75,
-          "r": 3.775
-        },
-        {
-          "t": "seg",
-          "a": [
-            340,
-            118
-          ],
-          "b": [
-            324,
-            128
-          ]
-        },
-        {
-          "t": "seg",
-          "a": [
-            312,
-            156
-          ],
-          "b": [
-            255,
-            172
-          ]
-        },
-        {
-          "t": "block",
-          "x": 198,
-          "y": 300,
-          "w": 12,
-          "h": 60
-        },
-        {
-          "t": "block",
-          "x": 128,
-          "y": 334,
-          "w": 12,
-          "h": 26
+          "c": 11.65,
+          "r": 1.725
         },
         {
           "t": "basket",
-          "c": 0.9,
+          "c": 8.6,
           "r": 8,
-          "ball": "bowling"
+          "ball": "both"
         }
       ],
       "solution": [
         {
-          "part": "square",
-          "c": 9.4,
-          "r": 4.2
+          "part": "plank",
+          "c": 2,
+          "r": 2.75,
+          "rot": 1
+        },
+        {
+          "part": "fan",
+          "c": 4.5,
+          "r": 3.25,
+          "rot": 0,
+          "dy": 18
+        },
+        {
+          "part": "pplate",
+          "c": 5.5,
+          "r": 7,
+          "rot": 0
         },
         {
           "part": "plank",
-          "c": 5.8,
-          "r": 6.6,
+          "c": 11,
+          "r": 5.25,
           "rot": 7
         },
         {
-          "part": "plank",
-          "c": 2.6,
-          "r": 7.4,
-          "rot": 0
+          "part": "curve",
+          "c": 9,
+          "r": 4.5,
+          "rot": 4
         }
       ]
     },
@@ -10853,19 +11022,19 @@ RG.LAB = RG.LAB.concat([
       "lab": "S72",
       "name": "Level 72",
       "pack": 3,
-      "startOn": true,
       "goal": {
-        "kind": "bell"
+        "kind": "douse"
       },
-      "objective": "Ring the bell.",
-      "hint": "Place the Motor on the left block, connect it to the first gear with a Drive Belt, bridge the gear gap with a Gear to spin the Conveyor, and guide the steel ball into the bell.",
+      "objective": "Put out the candle.",
+      "hint": "Pull the steel ball off the upper-right shelf with the Magnet into the Scissors to cut the rope. Catch the bowling ball on the Curved Plank so it knocks the bouncy ball left, bridge the gap with the Plank, and trigger the Crossbow to pop the water balloon over the candle.",
       "tray": {
-        "motor": 1,
-        "drivebelt": 1,
-        "gear": 1,
+        "magnet": 1,
+        "scissors": 1,
+        "curve": 1,
         "plank": 1,
-        "spring": 1,
-        "square": 1
+        "crossbow": 1,
+        "fan": 1,
+        "seesaw": 1
       },
       "scenery": [
         {
@@ -10884,84 +11053,114 @@ RG.LAB = RG.LAB.concat([
         },
         {
           "t": "block",
-          "x": 30,
-          "y": 318,
-          "w": 90,
-          "h": 42
-        },
-        {
-          "part": "gear",
-          "c": 2.8,
-          "r": 6,
-          "id": "g72_0",
-          "fixed": true
-        },
-        {
-          "part": "gear",
-          "c": 4.6,
-          "r": 6,
-          "id": "g72_2",
-          "fixed": true
-        },
-        {
-          "part": "conveyor",
-          "c": 6.5,
-          "r": 6,
-          "rot": 0,
-          "id": "cv72",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 312,
-          "y": 268,
-          "w": 12,
-          "h": 90
+          "x": 486,
+          "y": 92,
+          "w": 64,
+          "h": 10
         },
         {
           "part": "steel",
-          "c": 6.5,
-          "r": 5.55
+          "c": 12.15,
+          "r": 1.55
         },
         {
           "t": "block",
-          "x": 390,
-          "y": 290,
-          "w": 12,
-          "h": 70
+          "x": 410,
+          "y": 126,
+          "w": 70,
+          "h": 10
         },
         {
-          "part": "bell",
-          "c": 11.2,
-          "r": 7.2,
-          "wall": true,
-          "fixed": true
+          "part": "bowling",
+          "c": 11.15,
+          "r": 4.1,
+          "id": "bw72"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            466,
+            0
+          ],
+          "to": "bw72"
+        },
+        {
+          "t": "block",
+          "x": 320,
+          "y": 280,
+          "w": 90,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 8,
+          "r": 6.125
+        },
+        {
+          "t": "block",
+          "x": 164,
+          "y": 302,
+          "w": 72,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 30,
+          "y": 290,
+          "w": 60,
+          "h": 10
+        },
+        {
+          "part": "waterballoon",
+          "c": 1,
+          "r": 6.42
+        },
+        {
+          "part": "candle",
+          "c": 1,
+          "r": 8.2,
+          "dy": -8
+        },
+        {
+          "t": "block",
+          "x": 120,
+          "y": 300,
+          "w": 10,
+          "h": 60
         }
       ],
       "solution": [
         {
-          "part": "motor",
-          "c": 1.5,
-          "r": 7.125,
-          "rot": 1,
-          "on": true,
-          "id": "m72"
+          "part": "magnet",
+          "c": 10,
+          "r": 1,
+          "rot": 1
         },
         {
-          "part": "drivebelt",
-          "from": "m72",
-          "to": "g72_0"
+          "part": "scissors",
+          "c": 11,
+          "r": 2.25,
+          "rot": 0,
+          "dy": 4.299999999999997
         },
         {
-          "part": "gear",
-          "c": 3.7,
-          "r": 6
+          "part": "curve",
+          "c": 10.75,
+          "r": 6,
+          "rot": 10
         },
         {
           "part": "plank",
-          "c": 9,
-          "r": 6.2,
+          "c": 6.5,
+          "r": 7,
           "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 4.5,
+          "r": 6.75,
+          "rot": 4,
+          "dy": -4
         }
       ]
     },
@@ -10973,14 +11172,18 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "steel"
+        "who": "steel",
+        "num": 2,
+        "also": "bell"
       },
-      "objective": "Get the steel ball into the bucket.",
-      "hint": "Bounce the top-right steel ball onto the cyan Pressure Plate to open the left Trapdoor. Guide the falling steel ball right and use the Magnet to pull it over the wall into the bucket.",
+      "objective": "Ring the bell and get the starred steel ball into the bucket.",
+      "hint": "Guide the first steel ball down the upper Plank onto the Pressure Plate to open the Trapdoor, catch the bowling ball with the Curved Plank to close the Scissors and free the starred steel ball, and guide it down the lower Plank off the bell into the bucket.",
       "tray": {
-        "plank": 3,
+        "plank": 2,
+        "pplate": 1,
+        "curve": 1,
+        "scissors": 1,
         "magnet": 1,
-        "square": 1,
         "spring": 1
       },
       "scenery": [
@@ -11002,102 +11205,124 @@ RG.LAB = RG.LAB.concat([
           "t": "seg",
           "a": [
             550,
-            62
+            44
           ],
           "b": [
-            488,
-            78
+            486,
+            66
           ]
         },
         {
           "part": "steel",
-          "c": 12.45,
-          "r": 0.725
+          "c": 12.9,
+          "r": 0.58,
+          "num": 1
         },
         {
           "t": "block",
-          "x": 345,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 9.2,
-          "r": 5.9,
-          "ch": "a"
+          "x": 244,
+          "y": 149,
+          "w": 126,
+          "h": 10
         },
         {
           "t": "block",
-          "x": 268,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 10,
-          "y": 84,
-          "w": 18,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 1.2,
-          "r": 1.75,
-          "rot": 0,
-          "ch": "a"
+          "x": 234,
+          "y": 102,
+          "w": 10,
+          "h": 57
         },
         {
           "t": "block",
           "x": 108,
-          "y": 84,
-          "w": 36,
-          "h": 12
+          "y": 104,
+          "w": 24,
+          "h": 10
         },
         {
-          "part": "steel",
-          "c": 1.2,
-          "r": 1.375
+          "t": "trapdoor",
+          "c": 1.8,
+          "r": 2.25,
+          "rot": 0,
+          "ppCh": "a"
+        },
+        {
+          "part": "bowling",
+          "c": 1.65,
+          "r": 1.725
         },
         {
           "t": "block",
-          "x": 165,
-          "y": 265,
-          "w": 12,
-          "h": 95
+          "x": 140,
+          "y": 214,
+          "w": 171,
+          "h": 10
+        },
+        {
+          "part": "steel",
+          "c": 7.625,
+          "r": 5.475,
+          "num": 2,
+          "id": "st73"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            325,
+            0
+          ],
+          "to": "st73"
+        },
+        {
+          "part": "bell",
+          "c": 9.8,
+          "r": 6.7
         },
         {
           "t": "basket",
-          "c": 5.3,
+          "c": 9.4,
           "r": 8,
           "ball": "steel"
+        },
+        {
+          "t": "block",
+          "x": 404,
+          "y": 305,
+          "w": 36,
+          "h": 8
         }
       ],
       "solution": [
         {
           "part": "plank",
-          "c": 10.2,
-          "r": 2.8,
+          "c": 10.25,
+          "r": 2.5,
           "rot": 7
         },
         {
-          "part": "plank",
+          "part": "pplate",
+          "c": 6.25,
+          "r": 3,
+          "rot": 0
+        },
+        {
+          "part": "curve",
+          "c": 2,
+          "r": 4,
+          "rot": 0
+        },
+        {
+          "part": "scissors",
           "c": 7.5,
-          "r": 5.3,
-          "rot": 1
+          "r": 4.5,
+          "rot": 0,
+          "dy": 2.3000000000000114
         },
         {
           "part": "plank",
-          "c": 1.4,
-          "r": 4.9,
+          "c": 7.75,
+          "r": 6.5,
           "rot": 1
-        },
-        {
-          "part": "magnet",
-          "c": 4,
-          "r": 3.8,
-          "rot": 4
         }
       ]
     },
@@ -11109,16 +11334,137 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "bowling"
+        "who": "steel"
       },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Bounce the bowling ball off the Square Block onto the middle shelf, bridge the gap with the Conveyor to carry it right, and guide it over the wall into the bucket.",
+      "objective": "Get the steel ball into the bucket.",
+      "hint": "Burn the rope with the Candle and catch the bowling ball on the Curved Plank so it topples the Domino into the bouncy ball. Set the Steel Ball on the Conveyor where the bouncy ball hits its back lever, and the Conveyor carries the Steel Ball into the bucket.",
       "tray": {
-        "square": 1,
+        "candle": 1,
+        "curve": 1,
+        "dominoes": 1,
         "conveyor": 1,
-        "plank": 2,
+        "steel": 1,
         "spring": 1,
-        "dominoes": 1
+        "magnet": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "part": "bowling",
+          "c": 1.25,
+          "r": 3.25,
+          "id": "bw74"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            70,
+            0
+          ],
+          "to": "bw74"
+        },
+        {
+          "t": "block",
+          "x": 46,
+          "y": 100,
+          "w": 48,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 150,
+          "y": 250,
+          "w": 80,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 230,
+          "y": 234,
+          "w": 28,
+          "h": 26
+        },
+        {
+          "part": "bouncy",
+          "c": 5.45,
+          "r": 4.975
+        },
+        {
+          "t": "basket",
+          "c": 11,
+          "r": 8,
+          "ball": "steel"
+        }
+      ],
+      "solution": [
+        {
+          "part": "candle",
+          "c": 1.25,
+          "r": 1.5,
+          "rot": 0,
+          "dy": 4
+        },
+        {
+          "part": "curve",
+          "c": 1.5,
+          "r": 5.5,
+          "rot": 0
+        },
+        {
+          "part": "dominoes",
+          "c": 5,
+          "r": 5.75,
+          "rot": 0,
+          "dy": 4
+        },
+        {
+          "part": "conveyor",
+          "c": 9,
+          "r": 6.5,
+          "rot": 0
+        },
+        {
+          "part": "steel",
+          "c": 9.5,
+          "r": 6,
+          "rot": 0,
+          "dy": 2
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S75",
+      "name": "Level 75",
+      "pack": 3,
+      "goal": {
+        "kind": "top",
+        "who": "balloon"
+      },
+      "objective": "Float the balloon to the top.",
+      "hint": "Load the Bouncy Ball into the Catapult. Guide the steel ball with the Plank onto the Catapult's trigger, bounce the launched Bouncy Ball off the Spring over the wall, and close the Scissors to free the balloon.",
+      "tray": {
+        "plank": 1,
+        "catapult": 1,
+        "bouncy": 1,
+        "spring": 1,
+        "scissors": 1,
+        "curve": 1,
+        "magnet": 1
       },
       "scenery": [
         {
@@ -11139,86 +11485,109 @@ RG.LAB = RG.LAB.concat([
           "t": "seg",
           "a": [
             10,
-            62
+            125
           ],
           "b": [
-            62,
-            76
+            61,
+            148
           ]
         },
         {
-          "part": "bowling",
-          "c": 0.65,
-          "r": 0.575
+          "part": "steel",
+          "c": 0.1325,
+          "r": 2.3861
         },
         {
-          "t": "seg",
-          "a": [
-            135,
-            215
+          "t": "block",
+          "x": 160,
+          "y": 288,
+          "w": 190,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 456,
+          "y": 244,
+          "w": 10,
+          "h": 116
+        },
+        {
+          "t": "block",
+          "x": 424,
+          "y": 244,
+          "w": 42,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 10,
+          "r": 4.5,
+          "id": "bl75"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            420,
+            360
           ],
-          "b": [
-            215,
-            250
-          ]
-        },
-        {
-          "t": "block",
-          "x": 350,
-          "y": 270,
-          "w": 55,
-          "h": 12
-        },
-        {
-          "t": "block",
-          "x": 435,
-          "y": 315,
-          "w": 12,
-          "h": 45
-        },
-        {
-          "t": "basket",
-          "c": 12.2,
-          "r": 8,
-          "ball": "bowling"
+          "to": "bl75"
         }
       ],
       "solution": [
         {
-          "part": "square",
-          "c": 2,
-          "r": 3.2
-        },
-        {
-          "part": "conveyor",
-          "c": 6.5,
-          "r": 6,
-          "rot": 0,
-          "dir": 1,
-          "on": true
-        },
-        {
           "part": "plank",
-          "c": 10.6,
-          "r": 6.6,
-          "rot": 1
+          "c": 2.5,
+          "r": 5.5,
+          "rot": 2
+        },
+        {
+          "part": "catapult",
+          "c": 5.75,
+          "r": 6.25,
+          "rot": 0,
+          "dy": -4,
+          "tension": 2
+        },
+        {
+          "part": "bouncy",
+          "c": 5.123943661662015,
+          "r": 5.399512459228622,
+          "rot": 0
+        },
+        {
+          "part": "spring",
+          "c": 12,
+          "r": 8,
+          "rot": 0,
+          "dy": 0
+        },
+        {
+          "part": "scissors",
+          "c": 10,
+          "r": 5.25,
+          "rot": 4,
+          "dy": 2.3000000000000114
         }
       ]
     },
     {
       "cols": 14,
       "rows": 9,
-      "lab": "S75",
-      "name": "Level 75",
+      "lab": "S76",
+      "name": "Level 76",
       "pack": 3,
       "goal": {
-        "kind": "bell"
+        "kind": "pop",
+        "who": "balloon"
       },
-      "objective": "Ring the bell.",
-      "hint": "Roll the steel ball onto the pulley's left plate to lift the bowling ball, bridge it onto the right shelf to knock the second steel ball, and pull it up into the bell with the Magnet.",
+      "objective": "Pop the balloon.",
+      "hint": "Drop the steel ball down the upper-right ramp onto the Seesaw to launch the bouncy ball into the Curved Plank, roll it onto the Fan switch to blow the trapped balloon left, and pop it on the Candle.",
       "tray": {
-        "plank": 2,
-        "magnet": 1,
+        "steel": 1,
+        "seesaw": 1,
+        "curve": 1,
+        "fan": 1,
+        "candle": 1,
         "spring": 1,
         "square": 1
       },
@@ -11240,255 +11609,85 @@ RG.LAB = RG.LAB.concat([
         {
           "t": "seg",
           "a": [
-            10,
-            118
+            550,
+            74
           ],
           "b": [
-            75,
-            138
+            494,
+            92
           ]
         },
         {
-          "part": "steel",
-          "c": 0.55,
-          "r": 2.35
+          "t": "block",
+          "x": 352,
+          "y": 184,
+          "w": 20,
+          "h": 10
         },
         {
-          "part": "pulley",
-          "c": 4.8,
-          "r": 2.2,
-          "id": "pul75"
-        },
-        {
-          "part": "bowling",
-          "c": 5.25,
+          "part": "bouncy",
+          "c": 8.55,
           "r": 3.775
         },
         {
-          "t": "seg",
-          "a": [
-            220,
-            118
-          ],
-          "b": [
-            236,
-            128
-          ]
-        },
-        {
-          "t": "seg",
-          "a": [
-            248,
-            156
-          ],
-          "b": [
-            305,
-            172
-          ]
+          "t": "block",
+          "x": 184,
+          "y": 294,
+          "w": 72,
+          "h": 10
         },
         {
           "t": "block",
-          "x": 350,
-          "y": 295,
-          "w": 105,
-          "h": 12
-        },
-        {
-          "part": "steel",
-          "c": 9.2,
-          "r": 6.625
-        },
-        {
-          "part": "bell",
-          "c": 12.2,
-          "r": 5.6,
-          "wall": true,
-          "fixed": true
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 2,
-          "r": 3.8,
-          "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 7,
-          "r": 6.2,
-          "rot": 1
-        },
-        {
-          "part": "magnet",
-          "c": 11.2,
-          "r": 4.8,
-          "rot": 4
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S76",
-      "name": "Level 76",
-      "pack": 3,
-      "goal": {
-        "kind": "top",
-        "who": "balloon"
-      },
-      "objective": "Float the balloon to the top.",
-      "hint": "Bounce the bowling ball off the Square Block onto the cyan Pressure Plate to start the Motor, mesh both Gears to spin the Conveyor, and place the Scissors to cut the balloon free.",
-      "tray": {
-        "square": 1,
-        "gear": 2,
-        "scissors": 1,
-        "dominoes": 1,
-        "spring": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            62
-          ],
-          "b": [
-            62,
-            76
-          ]
-        },
-        {
-          "part": "bowling",
-          "c": 0.65,
-          "r": 0.575
-        },
-        {
-          "t": "block",
-          "x": 110,
-          "y": 205,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.3,
-          "r": 4.325,
-          "ch": "a",
-          "target": "m76"
-        },
-        {
-          "t": "block",
-          "x": 30,
-          "y": 318,
-          "w": 90,
-          "h": 42
-        },
-        {
-          "part": "motor",
-          "c": 1,
-          "r": 7.125,
-          "rot": 1,
-          "id": "m76",
-          "fixed": true,
-          "ppCh": "a"
-        },
-        {
-          "part": "gear",
-          "c": 2.8,
-          "r": 6,
-          "id": "g76_0",
-          "fixed": true
-        },
-        {
-          "part": "conveyor",
-          "c": 6.5,
-          "r": 6,
-          "rot": 0,
-          "id": "cv76",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 312,
-          "y": 268,
-          "w": 12,
-          "h": 90
-        },
-        {
-          "part": "steel",
-          "c": 6.2,
-          "r": 5.55
-        },
-        {
-          "t": "block",
-          "x": 350,
-          "y": 260,
-          "w": 185,
-          "h": 12
+          "x": 90,
+          "y": 220,
+          "w": 86,
+          "h": 10
         },
         {
           "part": "balloon",
-          "c": 10.9,
-          "r": 3.2,
-          "id": "bal76"
-        },
-        {
-          "t": "rope",
-          "anchor": [
-            456,
-            356
-          ],
-          "to": "bal76"
-        },
-        {
-          "part": "drivebelt",
-          "from": "m76",
-          "to": "g76_0"
+          "c": 3.1,
+          "r": 7.2
         },
         {
           "t": "block",
-          "x": 186,
-          "y": 175,
-          "w": 10,
-          "h": 30
+          "x": 10,
+          "y": 268,
+          "w": 70,
+          "h": 10
         }
       ],
       "solution": [
         {
-          "part": "square",
-          "c": 1.6,
-          "r": 2.6
-        },
-        {
-          "part": "gear",
-          "c": 3.7,
-          "r": 6
-        },
-        {
-          "part": "gear",
-          "c": 4.6,
-          "r": 6
-        },
-        {
-          "part": "scissors",
-          "c": 11,
-          "r": 5.7075,
+          "part": "steel",
+          "c": 13,
+          "r": 0.75,
           "rot": 0
+        },
+        {
+          "part": "seesaw",
+          "c": 10,
+          "r": 4.25,
+          "rot": 0
+        },
+        {
+          "part": "curve",
+          "c": 6.75,
+          "r": 5,
+          "rot": 4
+        },
+        {
+          "part": "fan",
+          "c": 4.75,
+          "r": 5.5,
+          "rot": 1,
+          "dy": 17
+        },
+        {
+          "part": "candle",
+          "c": 1.25,
+          "r": 5.5,
+          "rot": 0,
+          "dy": 12
         }
       ]
     },
@@ -11499,123 +11698,19 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 77",
       "pack": 3,
       "goal": {
-        "kind": "basket",
-        "who": "bowling"
+        "kind": "bell",
+        "n": 2
       },
-      "objective": "Get the bowling ball into the bucket.",
-      "hint": "Bounce the steel ball off the Square Block to fire the catapult, then bridge the gap with the Seesaw to carry the bowling ball into the bucket.",
+      "objective": "Ring both bells.",
+      "hint": "Guide the steel ball down the Plank to ring the first bell and flip the Motor switch, connect the Motor to the Conveyor with the Drive Belt, and bounce the bouncy ball off the Spring onto the right Spring Launcher to ring the second bell.",
       "tray": {
         "plank": 1,
-        "square": 1,
-        "seesaw": 1,
+        "motor": 1,
+        "drivebelt": 1,
         "spring": 1,
-        "dominoes": 1
-      },
-      "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            128
-          ],
-          "b": [
-            56,
-            140
-          ]
-        },
-        {
-          "part": "steel",
-          "c": 0.55,
-          "r": 2.375
-        },
-        {
-          "t": "block",
-          "x": 130,
-          "y": 330,
-          "w": 12,
-          "h": 30
-        },
-        {
-          "part": "catapult",
-          "c": 5.5,
-          "r": 7.85,
-          "rot": 0,
-          "tension": 2,
-          "payload": "bowling",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 350,
-          "y": 245,
-          "w": 14,
-          "h": 115
-        },
-        {
-          "t": "block",
-          "x": 425,
-          "y": 228,
-          "w": 12,
-          "h": 132
-        },
-        {
-          "t": "basket",
-          "c": 12.25,
-          "r": 8,
-          "ball": "bowling"
-        }
-      ],
-      "solution": [
-        {
-          "part": "plank",
-          "c": 1.6,
-          "r": 3.8,
-          "rot": 1
-        },
-        {
-          "part": "square",
-          "c": 4,
-          "r": 5
-        },
-        {
-          "part": "seesaw",
-          "c": 8.7,
-          "r": 4.8,
-          "rot": 0
-        }
-      ]
-    },
-    {
-      "cols": 14,
-      "rows": 9,
-      "lab": "S78",
-      "name": "Level 78",
-      "pack": 3,
-      "goal": {
-        "kind": "basket",
-        "who": "bowling",
-        "also": "bell"
-      },
-      "objective": "Ring the bell and get the bowling ball into the bucket.",
-      "hint": "Bounce the left steel ball onto the cyan Pressure Plate to open the Trapdoor. The falling steel ball lands on the pulley to lift the bowling ball—bridge it through the bell and into the bucket.",
-      "tray": {
-        "plank": 4,
-        "square": 1,
-        "spring": 1
+        "launcher": 1,
+        "curve": 1,
+        "magnet": 1
       },
       "scenery": [
         {
@@ -11639,133 +11734,221 @@ RG.LAB = RG.LAB.concat([
             62
           ],
           "b": [
-            72,
-            78
+            70,
+            86
           ]
         },
         {
           "part": "steel",
-          "c": 0.55,
-          "r": 0.725
-        },
-        {
-          "t": "block",
-          "x": 130,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.8,
-          "r": 5.9,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 268,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 280,
-          "y": 84,
-          "w": 10,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 7.4,
-          "r": 1.75,
-          "rot": 0,
-          "ch": "a"
-        },
-        {
-          "t": "block",
-          "x": 356,
-          "y": 84,
-          "w": 20,
-          "h": 12
-        },
-        {
-          "part": "steel",
-          "c": 7.4,
-          "r": 1.375
-        },
-        {
-          "part": "pulley",
-          "c": 9.8,
-          "r": 3,
-          "id": "pul78"
-        },
-        {
-          "part": "bowling",
-          "c": 10.25,
-          "r": 4.575
-        },
-        {
-          "t": "seg",
-          "a": [
-            420,
-            150
-          ],
-          "b": [
-            436,
-            160
-          ]
-        },
-        {
-          "t": "seg",
-          "a": [
-            448,
-            188
-          ],
-          "b": [
-            490,
-            202
-          ]
+          "c": 0.6,
+          "r": 1.05
         },
         {
           "part": "bell",
-          "c": 12,
-          "r": 5,
-          "wall": true,
-          "fixed": true
+          "c": 1.95,
+          "r": 2.35
         },
         {
           "t": "block",
-          "x": 472,
-          "y": 336,
-          "w": 12,
-          "h": 24
+          "x": 180,
+          "y": 294,
+          "w": 84,
+          "h": 10
         },
         {
-          "t": "basket",
-          "c": 12.6,
-          "r": 8,
-          "ball": "bowling"
+          "t": "block",
+          "x": 254,
+          "y": 250,
+          "w": 10,
+          "h": 44
+        },
+        {
+          "part": "conveyor",
+          "c": 6.8,
+          "r": 4.6,
+          "rot": 0,
+          "id": "cv77"
+        },
+        {
+          "part": "bouncy",
+          "c": 6,
+          "r": 3.975
+        },
+        {
+          "t": "block",
+          "x": 425,
+          "y": 320,
+          "w": 10,
+          "h": 40
+        },
+        {
+          "part": "bell",
+          "c": 11.625,
+          "r": 1.8
+        },
+        {
+          "t": "block",
+          "x": 435,
+          "y": 330,
+          "w": 115,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 74,
+          "y": 131,
+          "w": 36,
+          "h": 8
+        },
+        {
+          "t": "block",
+          "x": 485,
+          "y": 109,
+          "w": 20,
+          "h": 8
         }
       ],
       "solution": [
         {
           "part": "plank",
-          "c": 2.6,
-          "r": 2.8,
+          "c": 2.25,
+          "r": 4.25,
           "rot": 1
         },
         {
-          "part": "plank",
-          "c": 5.1,
-          "r": 5.3,
-          "rot": 7
+          "part": "motor",
+          "c": 5.5,
+          "r": 6.25,
+          "rot": 0,
+          "dy": 11,
+          "id": "m77"
         },
         {
+          "part": "drivebelt",
+          "from": "m77",
+          "to": "cv77"
+        },
+        {
+          "part": "spring",
+          "c": 9.25,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
+        },
+        {
+          "part": "launcher",
+          "c": 11.5,
+          "r": 7,
+          "rot": 0,
+          "dy": 12
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S78",
+      "name": "Level 78",
+      "pack": 3,
+      "goal": {
+        "kind": "douse"
+      },
+      "objective": "Put out the candle.",
+      "hint": "Guide the bowling ball with the Plank onto the Conveyor's back lever, and set the Steel Ball on the Conveyor. Place the Pressure Plate where the Steel Ball lands and block it with the Square Block so the Fan stays on and blows out the candle.",
+      "tray": {
+        "plank": 1,
+        "conveyor": 1,
+        "steel": 1,
+        "pplate": 1,
+        "square": 1,
+        "seesaw": 1,
+        "magnet": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 0,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "block",
+          "x": 550,
+          "y": 0,
+          "w": 10,
+          "h": 360
+        },
+        {
+          "t": "seg",
+          "a": [
+            20,
+            50
+          ],
+          "b": [
+            80,
+            70
+          ]
+        },
+        {
+          "part": "bowling",
+          "c": 0.375,
+          "r": 0.322
+        },
+        {
+          "t": "block",
+          "x": 390,
+          "y": 110,
+          "w": 140,
+          "h": 10
+        },
+        {
+          "part": "fan",
+          "c": 10,
+          "r": 1.325,
+          "rot": 0,
+          "ppCh": "a",
+          "fixed": true
+        },
+        {
+          "part": "candle",
+          "c": 11.5,
+          "r": 1.85,
+          "rot": 0,
+          "dy": 0
+        }
+      ],
+      "solution": [
+        {
           "part": "plank",
-          "c": 7.8,
-          "r": 3.8,
+          "c": 1.75,
+          "r": 2,
           "rot": 1
+        },
+        {
+          "part": "conveyor",
+          "c": 5.5,
+          "r": 3.5,
+          "rot": 0
+        },
+        {
+          "part": "steel",
+          "c": 6,
+          "r": 2.75,
+          "rot": 0,
+          "dy": 12
+        },
+        {
+          "part": "pplate",
+          "c": 8.75,
+          "r": 8.225,
+          "rot": 0
+        },
+        {
+          "part": "square",
+          "c": 9.5,
+          "r": 8,
+          "rot": 0
         }
       ]
     },
@@ -11777,16 +11960,18 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "steel"
+        "who": "both"
       },
-      "objective": "Get the steel ball into the bucket.",
-      "hint": "Bounce the bowling ball off the Square Block onto the cyan Pressure Plate to start the Motor, mesh both Gears to spin the Conveyor, and pull the steel ball over the wall into the bucket with the Magnet.",
+      "objective": "Get both balls into the bucket.",
+      "hint": "Pull the steel ball off its shelf with the Magnet and roll it down the Plank onto the Pressure Plate. Catch the bowling ball on the Spring Launcher and bounce the bouncy ball off the Spring into the bucket.",
       "tray": {
-        "square": 1,
-        "gear": 2,
         "magnet": 1,
         "plank": 1,
-        "spring": 1
+        "pplate": 1,
+        "launcher": 1,
+        "spring": 1,
+        "curve": 1,
+        "seesaw": 1
       },
       "scenery": [
         {
@@ -11804,125 +11989,129 @@ RG.LAB = RG.LAB.concat([
           "h": 360
         },
         {
-          "t": "seg",
-          "a": [
-            10,
-            62
-          ],
-          "b": [
-            62,
-            76
-          ]
-        },
-        {
-          "part": "bowling",
-          "c": 0.65,
-          "r": 0.575
-        },
-        {
           "t": "block",
-          "x": 110,
-          "y": 205,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.3,
-          "r": 4.325,
-          "ch": "a",
-          "target": "m79"
-        },
-        {
-          "t": "block",
-          "x": 30,
-          "y": 318,
-          "w": 90,
-          "h": 42
-        },
-        {
-          "part": "motor",
-          "c": 1,
-          "r": 7.125,
-          "rot": 1,
-          "id": "m79",
-          "fixed": true,
-          "ppCh": "a"
-        },
-        {
-          "part": "gear",
-          "c": 2.8,
-          "r": 6,
-          "id": "g79_0",
-          "fixed": true
-        },
-        {
-          "part": "conveyor",
-          "c": 6.5,
-          "r": 6,
-          "rot": 0,
-          "id": "cv79",
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 312,
-          "y": 268,
-          "w": 12,
-          "h": 90
+          "x": 20,
+          "y": 90,
+          "w": 60,
+          "h": 10
         },
         {
           "part": "steel",
-          "c": 6.2,
-          "r": 5.55
+          "c": 1.2,
+          "r": 1.5
         },
         {
           "t": "block",
-          "x": 415,
-          "y": 310,
-          "w": 12,
-          "h": 50
+          "x": 106,
+          "y": 50,
+          "w": 10,
+          "h": 60
+        },
+        {
+          "t": "block",
+          "x": 116,
+          "y": 100,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 150,
+          "y": 220,
+          "w": 70,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 220,
+          "y": 175,
+          "w": 10,
+          "h": 55
+        },
+        {
+          "t": "block",
+          "x": 216,
+          "y": 64,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "t": "trapdoor",
+          "c": 6.5,
+          "r": 1.25,
+          "rot": 0,
+          "ppCh": "a"
+        },
+        {
+          "part": "bowling",
+          "c": 6.65,
+          "r": 0.725
         },
         {
           "t": "basket",
-          "c": 12.6,
-          "r": 8,
-          "ball": "steel"
-        },
-        {
-          "part": "drivebelt",
-          "from": "m79",
-          "to": "g79_0"
+          "c": 9.5,
+          "r": 7.05,
+          "ball": "both"
         },
         {
           "t": "block",
-          "x": 186,
-          "y": 175,
-          "w": 10,
-          "h": 30
+          "x": 355,
+          "y": 320,
+          "w": 90,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 520,
+          "y": 54,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "t": "trapdoor",
+          "c": 11.5,
+          "r": 1,
+          "rot": 1,
+          "ppCh": "a"
+        },
+        {
+          "part": "bouncy",
+          "c": 11.35,
+          "r": 0.55
         }
       ],
       "solution": [
         {
-          "part": "square",
-          "c": 1.6,
-          "r": 2.6
-        },
-        {
-          "part": "gear",
-          "c": 3.7,
-          "r": 6
-        },
-        {
-          "part": "gear",
-          "c": 4.6,
-          "r": 6
-        },
-        {
           "part": "magnet",
-          "c": 10.1,
-          "r": 4.8,
-          "rot": 5
+          "c": 3.25,
+          "r": 1.75,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 2,
+          "r": 3.25,
+          "rot": 1
+        },
+        {
+          "part": "pplate",
+          "c": 4.5,
+          "r": 4.75,
+          "rot": 0
+        },
+        {
+          "part": "launcher",
+          "c": 6.5,
+          "r": 7.5,
+          "rot": 1,
+          "dy": 20
+        },
+        {
+          "part": "spring",
+          "c": 11.75,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 20
         }
       ]
     },
@@ -11934,17 +12123,20 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "steel",
+        "who": "bowling",
         "also": "bell"
       },
-      "objective": "Ring the bell and get the steel ball into the bucket.",
-      "hint": "Bounce the left steel ball onto the cyan Pressure Plate to open the middle Trapdoor. Deflect the bowling ball off the Square Block onto the amber Pressure Plate to open the right Trapdoor, then guide the second steel ball with a plank and Magnet to ring the bell and land in the bucket.",
+      "objective": "Ring the bell and get the bowling ball into the bucket.",
+      "hint": "Stand the Domino in front of the steel ball to knock the bouncy ball past the bell and onto the Pressure Plate, opening the Trapdoor. Load the Bowling Ball into the Catapult, turn it around with the Curved Plank, and roll it down the Plank into the bucket.",
       "tray": {
-        "plank": 3,
-        "square": 1,
-        "magnet": 1,
-        "spring": 1,
-        "dominoes": 1
+        "dominoes": 1,
+        "pplate": 1,
+        "catapult": 1,
+        "bowling": 1,
+        "curve": 1,
+        "plank": 1,
+        "seesaw": 1,
+        "magnet": 1
       },
       "scenery": [
         {
@@ -11964,161 +12156,137 @@ RG.LAB = RG.LAB.concat([
         {
           "t": "seg",
           "a": [
-            10,
-            62
+            550,
+            40
           ],
           "b": [
-            72,
-            78
+            500,
+            70
           ]
         },
         {
           "part": "steel",
-          "c": 0.55,
-          "r": 0.725
+          "c": 13,
+          "r": 0.213
         },
         {
           "t": "block",
-          "x": 130,
-          "y": 268,
-          "w": 85,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 3.8,
-          "r": 5.9,
-          "ch": "a"
+          "x": 430,
+          "y": 120,
+          "w": 60,
+          "h": 10
         },
         {
           "t": "block",
-          "x": 248,
-          "y": 80,
-          "w": 12,
-          "h": 280
+          "x": 400,
+          "y": 110,
+          "w": 30,
+          "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 10,
+          "r": 1.925
         },
         {
           "t": "block",
-          "x": 260,
-          "y": 84,
+          "x": 320,
+          "y": 170,
+          "w": 80,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 310,
+          "y": 130,
           "w": 10,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 7.2,
-          "r": 1.75,
-          "rot": 0,
-          "ch": "a"
+          "h": 50
         },
         {
           "t": "block",
-          "x": 342,
-          "y": 84,
-          "w": 12,
-          "h": 12
-        },
-        {
-          "part": "bowling",
-          "c": 7.2,
-          "r": 1.225
-        },
-        {
-          "t": "block",
-          "x": 262,
-          "y": 318,
-          "w": 82,
-          "h": 12
-        },
-        {
-          "part": "pplate",
-          "c": 6.5,
-          "r": 7.15,
-          "ch": "b"
-        },
-        {
-          "t": "block",
-          "x": 354,
-          "y": 80,
-          "w": 12,
-          "h": 280
-        },
-        {
-          "t": "block",
-          "x": 366,
-          "y": 84,
+          "x": 400,
+          "y": 150,
           "w": 10,
-          "h": 12
-        },
-        {
-          "part": "trapdoor",
-          "c": 9.6,
-          "r": 1.75,
-          "rot": 0,
-          "ch": "b"
+          "h": 30
         },
         {
           "t": "block",
-          "x": 444,
-          "y": 84,
-          "w": 106,
-          "h": 12
+          "x": 112,
+          "y": 194,
+          "w": 24,
+          "h": 10
+        },
+        {
+          "t": "trapdoor",
+          "c": 1.3,
+          "r": 4.5,
+          "rot": 1,
+          "ppCh": "a"
         },
         {
           "part": "steel",
-          "c": 9.6,
-          "r": 1.375
+          "c": 1.15,
+          "r": 4.125
         },
         {
           "part": "bell",
-          "c": 12.4,
-          "r": 4.5,
-          "wall": true,
-          "fixed": true
-        },
-        {
-          "t": "block",
-          "x": 475,
-          "y": 255,
-          "w": 12,
-          "h": 105
+          "c": 8.5,
+          "r": 2.125,
+          "rot": 0
         },
         {
           "t": "basket",
-          "c": 13,
+          "c": 6.5,
           "r": 8,
-          "ball": "steel"
+          "ball": "bowling"
+        },
+        {
+          "t": "block",
+          "x": 332,
+          "y": 122,
+          "w": 36,
+          "h": 8
         }
       ],
       "solution": [
         {
+          "part": "dominoes",
+          "c": 10.5,
+          "r": 2.25,
+          "rot": 0,
+          "dy": 14
+        },
+        {
+          "part": "pplate",
+          "c": 8.5,
+          "r": 3.5,
+          "rot": 0
+        },
+        {
+          "part": "catapult",
+          "c": 2.5,
+          "r": 7.5,
+          "rot": 0,
+          "dy": 16,
+          "tension": 2
+        },
+        {
+          "part": "bowling",
+          "c": 1.8739436616620146,
+          "r": 7.087012459228622,
+          "rot": 0
+        },
+        {
+          "part": "curve",
+          "c": 6.75,
+          "r": 5,
+          "rot": 10
+        },
+        {
           "part": "plank",
-          "c": 2.4,
-          "r": 2.8,
+          "c": 4.5,
+          "r": 6.5,
           "rot": 1
-        },
-        {
-          "part": "plank",
-          "c": 4.7,
-          "r": 5.3,
-          "rot": 7
-        },
-        {
-          "part": "square",
-          "c": 7.4,
-          "r": 4
-        },
-        {
-          "part": "plank",
-          "c": 9.8,
-          "r": 5.2,
-          "rot": 1
-        },
-        {
-          "part": "magnet",
-          "c": 11.6,
-          "r": 4,
-          "rot": 6
         }
       ]
     }
@@ -13023,8 +13191,8 @@ function resize() {
 }
 var rotDismissed = false; try { rotDismissed = sessionStorage.getItem('rgiphone2.rotDismissed') === '1'; } catch (e) {}
 $('rotTipBtn').onclick = function () { rotDismissed = true; try { sessionStorage.setItem('rgiphone2.rotDismissed', '1'); } catch (e) {} resize(); layoutSelButtons(); };
-window.addEventListener('resize', function () { resize(); layoutSelButtons(); resizeTitleCanvas(); });
-window.addEventListener('orientationchange', function () { setTimeout(function () { resize(); layoutSelButtons(); resizeTitleCanvas(); }, 60); setTimeout(function () { resize(); layoutSelButtons(); resizeTitleCanvas(); }, 350); });
+window.addEventListener('resize', function () { resize(); layoutSelButtons(); resizeTitleCanvas(); if (mode === 'select') buildMap(); });
+window.addEventListener('orientationchange', function () { setTimeout(function () { resize(); layoutSelButtons(); resizeTitleCanvas(); if (mode === 'select') buildMap(); }, 60); setTimeout(function () { resize(); layoutSelButtons(); resizeTitleCanvas(); if (mode === 'select') buildMap(); }, 350); });
 $('hint').onclick = function () { $('hint').classList.remove('show'); };
 /* polish pass 1: active hint text is shown in the top Goal pill (portrait #objective, landscape #goalInline) instead of a toast over the board */
 var hintGoalTxt = null, hintGoalTimer = null, hintGoalFx = null, objBase = { txt: '', free: false };
@@ -14695,48 +14863,152 @@ function buildMapOrig() {   // p13: ONE continuous numbered grid (5 per row, no 
 }
 
 
-function buildMap() {   // polish pass 1: ONE continuous scrolling grid of every level (1..N, grows as levels are added), plain numbered tiles; auto-scrolls to the player's progress
-  var sc = $('mapScroll'), host = $('map'); host.innerHTML = ''; host.className = 'grid allv';
+var GEAR_SPR = {"silver":"data:image/webp;base64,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","brass":"data:image/webp;base64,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","gold":"data:image/webp;base64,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"};
+
+function buildMap() {
+  var sc = $('mapScroll'), host = $('map');
+  host.innerHTML = '';
+  host.className = 'gear-map';
   sc.style.backgroundImage = '';
   var C = campInit();
+  var N = C.length;
   var posCur = -1;
-  for (var q0 = 0; q0 < C.length; q0++) if (!save.done[C[q0]]) { posCur = q0; break; }
-  if (posCur < 0) posCur = C.length - 1;   // all solved: go to the last level
-  var cur0 = C[posCur];
-  var sec = document.createElement('div'); sec.className = 'gsec';
-  var row = document.createElement('div'); row.className = 'grow';
-  // polish-batch-1: bottom-up numbering (Level 1 at the bottom, Level N near the top, left-to-right within each 4-tile row)
-  var COLS_M = 4, nRows = Math.ceil(C.length / COLS_M);
-  for (var rIdx = nRows - 1; rIdx >= 0; rIdx--) {
-    var startQ = rIdx * COLS_M, endQ = Math.min(C.length, startQ + COLS_M);
-    for (var q = startQ; q < endQ; q++) {
-      (function (pos, i) {
-        var done = !!save.done[i], isC = i === cur0;
-        var st = done ? 'done' : isC ? 'cur' : 'open';
-        var cell = document.createElement('div'); cell.className = 'gcell';
-        var b = document.createElement('button');
-        b.className = 'node ' + st;
-        b.id = 'node' + (pos + 1);
-        b.dataset.lv = i;
-        b.setAttribute('aria-label', 'Level ' + (pos + 1) + (st === 'done' ? ' (solved)' : ''));
-        b.innerHTML = '<span class="nn">' + (pos + 1) + '</span>' + (st === 'done' ? '<span class="dk">' + CHECK_SVG + '</span>' : '') + (st === 'cur' ? '<span class="ph">PLAY</span>' : '');
-        b.onclick = function () { audio(); SFX.pick(); loadLevel(i); };
-        cell.appendChild(b);
-        row.appendChild(cell);
-      })(q, C[q]);
+  for (var q0 = 0; q0 < N; q0++) if (!save.done[C[q0]]) { posCur = q0; break; }
+  if (posCur < 0) posCur = N - 1;   // all solved: highlight last level
+
+  var availW = sc.clientWidth || window.innerWidth || 390;
+  var landscape = window.innerWidth > window.innerHeight;
+  // 4 columns in portrait; in landscape fit as many columns as the width comfortably allows (8 on iPhone landscape)
+  var COLS_M = landscape ? Math.max(5, Math.min(10, Math.floor((availW - 24) / 96))) : 4;
+  var nRows = Math.ceil(N / COLS_M);
+
+  // Responsive gear diameter & spacing matching approved levels-gears-portrait-v2 & landscape-v2
+  var padX = landscape ? Math.max(24, Math.round(availW * 0.036)) : Math.max(22, Math.round(availW * 0.064));
+  var innerW = Math.max(240, availW - padX * 2);
+  var gearD = landscape
+    ? Math.round(Math.min(60, Math.max(46, innerW / COLS_M * 0.56)))
+    : Math.round(Math.min(62, Math.max(48, innerW / COLS_M * 0.68)));
+  var spanX = Math.max(1, innerW - gearD);
+  var stepY = Math.round(gearD * (landscape ? 1.44 : 1.39));
+  var padTop = Math.round(gearD * 0.74);
+  var padBot = Math.round(gearD * 0.98);
+  var totalH = padTop + (nRows - 1) * stepY + padBot;
+  var rodW = Math.max(3.6, +(gearD * 0.068).toFixed(1));
+
+  host.style.width = availW + 'px';
+  host.style.height = totalH + 'px';
+
+  // Compute zigzag bottom-up centers: row 0 (bottom) left-to-right, row 1 right-to-left, etc.
+  var pts = new Array(N);
+  for (var q = 0; q < N; q++) {
+    var r = Math.floor(q / COLS_M);
+    var colInRow = q % COLS_M;
+    var c = (r % 2 === 0) ? colInRow : (COLS_M - 1 - colInRow);
+    var x = COLS_M > 1 ? (padX + gearD / 2 + c * spanX / (COLS_M - 1)) : (availW / 2);
+    var y = padTop + (nRows - 1 - r) * stepY;
+    pts[q] = { x: x, y: y, r: r, c: c };
+  }
+
+  // Build SVG connecting rods along the zigzag path (lit brass/gold for completed stretch, silver for upcoming)
+  var svgNS = 'http://www.w3.org/2000/svg';
+  var svg = document.createElementNS(svgNS, 'svg');
+  svg.setAttribute('class', 'gear-rods');
+  svg.setAttribute('width', availW);
+  svg.setAttribute('height', totalH);
+  svg.setAttribute('viewBox', '0 0 ' + availW + ' ' + totalH);
+  var defs = document.createElementNS(svgNS, 'defs');
+  defs.innerHTML = '<filter id="rodSh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2.5" stdDeviation="1.6" flood-color="#24262a" flood-opacity="0.24"/></filter>';
+  svg.appendChild(defs);
+  var gRods = document.createElementNS(svgNS, 'g');
+  gRods.setAttribute('filter', 'url(#rodSh)');
+
+  function addLine(parent, x1, y1, x2, y2, stroke, width) {
+    var ln = document.createElementNS(svgNS, 'line');
+    ln.setAttribute('x1', x1.toFixed(1)); ln.setAttribute('y1', y1.toFixed(1));
+    ln.setAttribute('x2', x2.toFixed(1)); ln.setAttribute('y2', y2.toFixed(1));
+    ln.setAttribute('stroke', stroke);
+    ln.setAttribute('stroke-width', width.toFixed(1));
+    ln.setAttribute('stroke-linecap', 'round');
+    parent.appendChild(ln);
+  }
+
+  for (var k = 0; k < N - 1; k++) {
+    var p0 = pts[k], p1 = pts[k + 1];
+    // Lit for the completed stretch (between solved gears and into the current PLAY gear)
+    var lit = (k < posCur) || (!!save.done[C[k]] && !!save.done[C[k + 1]]);
+    var edge = lit ? '#704812' : '#848a92';
+    var body = lit ? '#d09634' : '#bcc2c8';
+    var hi = lit ? 'rgba(255,228,154,0.88)' : 'rgba(244,246,248,0.85)';
+    addLine(gRods, p0.x, p0.y, p1.x, p1.y, edge, rodW + 1.8);
+    addLine(gRods, p0.x, p0.y, p1.x, p1.y, body, rodW);
+    var off = rodW * 0.20;
+    var hiW = Math.max(0.9, rodW * 0.24);
+    if (Math.abs(p1.x - p0.x) >= Math.abs(p1.y - p0.y)) {
+      addLine(gRods, p0.x, p0.y - off, p1.x, p1.y - off, hi, hiW);
+    } else {
+      addLine(gRods, p0.x - off, p0.y, p1.x - off, p1.y, hi, hiW);
     }
   }
-  sec.appendChild(row); host.appendChild(sec);
-  var tile = $('node' + (posCur + 1));
-  if (tile) {
-    var maxS = Math.max(0, sc.scrollHeight - sc.clientHeight);
-    var top = tile.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-    var tileH = tile.getBoundingClientRect().height;
-    var want = top - (sc.clientHeight - tileH) * 0.55;   // frame current level cleanly with upcoming levels above it
-    if (posCur < COLS_M) want = maxS;                    // bottom row (L1..L5): anchor flush at bottom
-    else if (posCur >= C.length - COLS_M) want = 0;      // top row (L56..L60): anchor flush at top
+  svg.appendChild(gRods);
+  host.appendChild(svg);
+
+  // Trigger one quick half spin on unlocked gears when a new level just unlocked (numbers stay upright)
+  var doSpin = !!window.__justUnlocked;
+  window.__justUnlocked = false;
+  var numFs = Math.round(gearD * 0.27);
+
+  for (var q2 = 0; q2 < N; q2++) {
+    (function (pos, i) {
+      var done = !!save.done[i], isC = (pos === posCur);
+      var st = isC ? 'cur' : done ? 'done' : 'open';
+      var spr = isC ? GEAR_SPR.gold : done ? GEAR_SPR.brass : GEAR_SPR.silver;
+      var pt = pts[pos];
+      var b = document.createElement('button');
+      b.className = 'gear-btn ' + st;
+      b.id = 'node' + (pos + 1);
+      b.dataset.lv = i;
+      b.style.width = gearD + 'px';
+      b.style.height = gearD + 'px';
+      b.style.left = (pt.x - gearD / 2).toFixed(1) + 'px';
+      b.style.top = (pt.y - gearD / 2).toFixed(1) + 'px';
+      b.setAttribute('aria-label', 'Level ' + (pos + 1) + (done ? ' (completed)' : isC ? ' (current)' : ''));
+
+      var img = document.createElement('img');
+      img.className = 'gear-img' + (doSpin && (done || isC) ? ' spin' : '');
+      img.src = spr;
+      img.alt = '';
+      img.draggable = false;
+      b.appendChild(img);
+
+      var nn = document.createElement('span');
+      nn.className = 'gear-num';
+      nn.style.fontSize = numFs + 'px';
+      nn.textContent = String(pos + 1);
+      b.appendChild(nn);
+
+      if (isC) {
+        var ph = document.createElement('span');
+        ph.className = 'gear-play';
+        ph.textContent = 'PLAY';
+        b.appendChild(ph);
+      }
+
+      b.onclick = function () { audio(); SFX.pick(); loadLevel(i); };
+      host.appendChild(b);
+    })(q2, C[q2]);
+  }
+
+  // Auto-scroll to cleanly frame the current level with upcoming levels above it
+  var maxS = Math.max(0, totalH - sc.clientHeight);
+  var curPt = pts[posCur];
+  if (curPt) {
+    var want = curPt.y - sc.clientHeight * 0.62;
+    if (posCur < COLS_M) want = maxS;
+    else if (posCur >= N - COLS_M) want = 0;
     sc.scrollTop = Math.max(0, Math.min(want, maxS));
-  } else sc.scrollTop = Math.max(0, sc.scrollHeight - sc.clientHeight);
+  } else {
+    sc.scrollTop = maxS;
+  }
   window.__mapPos = posCur + 1;
 }
 
@@ -14931,7 +15203,7 @@ function drawShard(c, p) {
 function onWin() {
   var wst = null;
   if (inLevel()) { wst = getStats(cur); wst.solved = true; wst.sinceHint = 0; var tt = Math.round(sim.winStep / 60 * 100) / 100; if (wst.bestTime == null || tt < wst.bestTime) wst.bestTime = tt; var np = placed.length; if (wst.bestParts == null || np < wst.bestParts) wst.bestParts = np; }
-  runCounted = true; save.done[cur] = true; persist(); updateBulb();
+  var _wasDone = !!save.done[cur]; runCounted = true; save.done[cur] = true; if (!_wasDone) window.__justUnlocked = true; persist(); updateBulb();
   setTimeout(function () {
     SFX.win(); winShown = true;
     $('wText').textContent = 'It worked in ' + (sim.winStep / 60).toFixed(1) + ' seconds.' + (wst ? ' Try ' + wst.attempts + (wst.hintsUsed ? ' · ' + wst.hintsUsed + ' hint' + (wst.hintsUsed > 1 ? 's' : '') : '') + '.' : '');
