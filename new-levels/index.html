@@ -714,7 +714,7 @@ var PARTS = {
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'bucket', 'plank', 'dominoes',
   'spring', 'square', 'scissors', 'curve', 'balloon', 'rope', 'fan', 'gear', 'motor', 'drivebelt',
-  'launcher', 'steel', 'conveyor', 'seesaw', 'candle', 'pulley', 'magnet', 'catapult', 'crossbow', 'waterballoon', 'pplate', 'trapdoor'];   // proto10: Drive Belt added; Bell is a level goal prop only   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
+  'launcher', 'steel', 'conveyor', 'seesaw', 'candle', 'magnet', 'catapult', 'crossbow', 'waterballoon', 'pplate', 'trapdoor'];   // proto10: Drive Belt added; Bell is a level goal prop only   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
 /* proto8: 8 orientations for every rotating part, one rotate tap = 45 degrees clockwise.
    Fan: the head tilts on its stand; rot k blows at k x 45 degrees clockwise from right (0 right, 2 down, 4 left, 6 up). */
 var R2 = Math.SQRT1_2;
@@ -735,7 +735,7 @@ var GEAR = { R: 18, D: 36, TOL: 1.5, TIP: 19.5, N: 12, SNAP: 13 };
 var DBELT = { MAX: 160, MIN: 30, PR: 7, SLIP: 8 };
 var PPLATE = { HW: 22, H: 12, PAD_HW: 17, PAD_H: 6 };
 var TRAPDOOR = { HALF: 40, HW: 5, OPEN_ANG: Math.PI * 0.5, SPEED: 9.5, CLOSE_SPEED: 1.6 };
-var PP_COLS = { a: '#38bdf8', b: '#f59e0b', c: '#f472b6', 0: '#38bdf8', 1: '#f59e0b', 2: '#f472b6' };
+var PP_COLS = { a: '#38bdf8', b: '#f59e0b', c: '#f472b6', d: '#4ade80', e: '#a78bfa', f: '#2dd4bf', 0: '#38bdf8', 1: '#f59e0b', 2: '#f472b6' };
 function ppColor(ch) { return PP_COLS[ch != null ? ch : 'a'] || '#38bdf8'; }
 function tdGeom(td) {
   var sd = td.rot % 2 ? -1 : 1; // +1: hinge left (x - HALF), -1: hinge right (x + HALF)
@@ -1780,6 +1780,7 @@ function build(level, placed) {
   seatCatapultCups(s);
   markTargetStar(level, s);
   // Dec 14: build-mode preview shows balls resting ON planks / shelves / glass / belts, as the physics does once it runs
+  pairPPlates(s, level);
   computePower(s);
   return s;
 }
@@ -2120,6 +2121,36 @@ function restRuleProblem(level, placed, p, skip) {
   if (catSeatedInBasket(items, p)) return null;   // catapult-v3: payload seated in a catapult basket
   return 'must rest on a plank, conveyor, or the floor';
 }
+/* v3 (Dec 27): a Pressure Plate must rest on a flat surface (shelf, flat plank, conveyor, square, trapdoor or the floor).
+   Its base sits about 10px under its centre; the tolerance covers the 0.25-cell grid and the plates already used on L61-80. */
+function ppOnTd(pp, td) {
+  var x = cx(pp.c) + (pp.dx || 0), base = cy(pp.r) + (pp.dy || 0) + 10;
+  var tx = cx(td.c) + (td.dx || 0), top = cy(td.r) + (td.dy || 0) - TRAPDOOR.HW;
+  return Math.abs(x - tx) < TRAPDOOR.HALF + 12 && Math.abs(base - top) <= 8;
+}
+function pplateProblem(level, placed, p, skip) {
+  var x = cx(p.c) + (p.dx || 0), base = cy(p.r) + (p.dy || 0) + 10;
+  var items = sceneryCopy(level).concat(placedCopy(placed, skip));
+  for (var k = 0; k < items.length; k++) if ((items[k].part || items[k].t) === 'trapdoor' && ppOnTd(p, items[k])) return 'cannot sit on a trapdoor';
+  if (Math.abs(base - FLOOR_TOP) <= 5.01) return null;
+  var sup = supportsOf(items.filter(function (o) { return (o.part || o.t) !== 'trapdoor'; }), null);
+  for (var i = 0; i < sup.length; i++) { var q = sup[i]; if (x >= q.x1 - 1 && x <= q.x2 + 1 && Math.abs(base - q.top) <= 5.01) return null; }
+  return 'must rest on a plank, conveyor, or the floor';
+}
+/* v3 (Dec 27): pieces may not be laid over a level rope. Scissors and candles work on ropes, and planks carry them, so those three may. */
+function ropeProblem(level, p, mine) {
+  if (p.part === 'scissors' || p.part === 'candle' || p.part === 'plank') return null;
+  var sc = level.scenery || [];
+  for (var i = 0; i < sc.length; i++) {
+    var rp = sc[i]; if (rp.t !== 'rope' || !rp.anchor || rp.to == null) continue;
+    var tg = null;
+    for (var j = 0; j < sc.length; j++) if ((sc[j].id || ('s' + j)) === rp.to) { tg = sc[j]; break; }
+    if (!tg || tg.c == null || tg.r == null) continue;
+    var seg = cap(rp.anchor[0], rp.anchor[1], cx(tg.c) + (tg.dx || 0), cy(tg.r) + (tg.dy || 0), 0);
+    for (var k = 0; k < mine.length; k++) if (capDist(mine[k], seg) < mine[k].r + 1) return 'overlaps a rope';
+  }
+  return null;
+}
 function placeProblem(level, placed, p, skip) {
   if (PARTS[p.part] && (PARTS[p.part].link || PARTS[p.part].rope)) return null;
   if (p.c == null || p.r == null) return 'out of grid';
@@ -2148,6 +2179,9 @@ function placeProblem(level, placed, p, skip) {
       if (dW < GEAR.D - GEAR.TOL - 0.01) return 'gear teeth would grind into another gear';
       if (dW > GEAR.D + GEAR.TOL + 0.01 && dW < 2 * GEAR.TIP) return 'gear teeth would clash tip to tip'; }
   }
+  if (p.part === 'trapdoor') for (var pi = 0; pi < placed.length; pi++) if (pi !== skip && placed[pi].part === 'pplate' && ppOnTd(placed[pi], p)) return 'cannot go under a pressure plate';
+  if (p.part === 'pplate' && !p.pin && !level.noRest) { var pp0 = pplateProblem(level, placed, p, skip); if (pp0) return pp0; }
+  var rop0 = ropeProblem(level, p, mine); if (rop0) return rop0;
   if (restNeedsSupport(p.part) && !p.pin && !level.noRest) { var rp0 = restRuleProblem(level, placed, p, skip); if (rp0) return rp0; }   // Rony's Level only (level.restRule): unpinned non-moving tools must rest on a plank / shelf or the floor
   if (level.noBuild) for (var k = 0; k < level.noBuild.length; k++) if (Math.abs(level.noBuild[k][0] - p.c) < 0.5 && Math.abs(level.noBuild[k][1] - p.r) < 0.5) return 'no-build cell';
   return null;
@@ -2312,6 +2346,36 @@ function updateSwitches(s) {
     });
   });
   if (changed) computePower(s);
+}
+/* v3 (Dec 27): each Pressure Plate pairs with exactly one device (trapdoor, or a fan/motor/conveyor marked ppCh).
+   Pairs follow placement order and each pair gets its own channel colour, so the cable drawing matches the wiring.
+   L79 keeps its old shared channel until that level is redesigned. */
+function pairPPlates(s, level) {
+  if (level && (level.ppShared || level.lab === 'S79')) return;
+  var pps = s.pplates, devs = [], i;
+  s.trapdoors.forEach(function (td) { devs.push({ o: td, k: 'ch', ch: td.ch }); });
+  [s.fans, s.motors, s.belts].forEach(function (arr) { arr.forEach(function (po) { if (po.ppCh) devs.push({ o: po, k: 'ppCh', ch: po.ppCh }); }); });
+  var names = ['a', 'b', 'c', 'd', 'e', 'f'], n = 0;
+  function next() { var c = n < names.length ? names[n] : 'x' + n; n++; return c; }
+  var used = [];
+  function free(d) { return used.indexOf(d) < 0; }
+  var pick = pps.map(function (pp) {
+    if (!pp.target) return null;
+    for (var j = 0; j < devs.length; j++) if (free(devs[j]) && devs[j].o.ref === pp.target) { used.push(devs[j]); return devs[j]; }
+    return null;
+  });
+  pps.forEach(function (pp, j) {
+    if (pick[j] || pp.target) return;
+    var d = null;
+    for (var q = 0; q < devs.length && !d; q++) if (free(devs[q]) && devs[q].ch === pp.ch) d = devs[q];
+    for (q = 0; q < devs.length && !d; q++) if (free(devs[q])) d = devs[q];
+    if (d) { used.push(d); pick[j] = d; }
+  });
+  pps.forEach(function (pp, j) {
+    var c = next(); pp.ch = c; pp.target = null;
+    if (pick[j]) pick[j].o[pick[j].k] = c;
+  });
+  for (i = 0; i < devs.length; i++) if (free(devs[i])) devs[i].o[devs[i].k] = next();
 }
 function updatePPlates(s) {
   var pps = s.pplates || [], tds = s.trapdoors || [], powerChanged = false, i, j;
@@ -9499,148 +9563,122 @@ RG.LAB = RG.LAB.concat([
         "kind": "bell"
       },
       "objective": "Ring the bell.",
-      "hint": "Bridge the bowling ball with the Plank to topple the Dominoes up the step into the steel ball so it parks on the Pressure Plate and powers the Fan, then bounce the bouncy ball off the Spring into the bell.",
+      "hint": "Ring the bell.",
       "tray": {
         "plank": 1,
-        "dominoes": 1,
         "pplate": 1,
-        "spring": 1,
-        "magnet": 1
+        "launcher": 1,
+        "curve": 1,
+        "fan": 1
       },
       "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
         {
           "t": "seg",
           "a": [
             550,
-            75
+            40
           ],
           "b": [
-            495,
-            95
+            500,
+            58
           ]
-        },
-        {
-          "part": "bowling",
-          "c": 12.75,
-          "r": 1.1668
-        },
-        {
-          "t": "block",
-          "x": 392,
-          "y": 198,
-          "w": 68,
-          "h": 10
-        },
-        {
-          "t": "block",
-          "x": 318,
-          "y": 188,
-          "w": 76,
-          "h": 10
-        },
-        {
-          "t": "block",
-          "x": 318,
-          "y": 138,
-          "w": 10,
-          "h": 50
         },
         {
           "part": "steel",
-          "c": 9,
-          "r": 3.95
+          "c": 12.75,
+          "r": 0.2814
         },
         {
           "t": "block",
-          "x": 30,
-          "y": 215,
-          "w": 175,
+          "x": 340,
+          "y": 160,
+          "w": 80,
           "h": 10
         },
         {
-          "t": "seg",
-          "a": [
-            205,
-            215
-          ],
-          "b": [
-            240,
-            226
-          ]
+          "t": "block",
+          "x": 330,
+          "y": 125,
+          "w": 10,
+          "h": 233
+        },
+        {
+          "t": "block",
+          "x": 20,
+          "y": 230,
+          "w": 140,
+          "h": 10
         },
         {
           "part": "fan",
-          "c": 1.5,
-          "r": 4.35,
+          "c": 0.875,
+          "r": 4.325,
           "rot": 0,
           "ppCh": "a",
           "fixed": true
         },
         {
           "part": "bouncy",
-          "c": 3.6,
-          "r": 4.55
+          "c": 2.75,
+          "r": 4.925
+        },
+        {
+          "t": "seg",
+          "a": [
+            340,
+            330
+          ],
+          "b": [
+            480,
+            300
+          ]
+        },
+        {
+          "t": "block",
+          "x": 200,
+          "y": 40,
+          "w": 64,
+          "h": 8
+        },
+        {
+          "t": "block",
+          "x": 200,
+          "y": 48,
+          "w": 8,
+          "h": 55
+        },
+        {
+          "t": "block",
+          "x": 256,
+          "y": 48,
+          "w": 8,
+          "h": 55
         },
         {
           "part": "bell",
-          "c": 7.55,
-          "r": 5.1
-        },
-        {
-          "t": "block",
-          "x": 334,
-          "y": 198,
-          "w": 8,
-          "h": 30
-        },
-        {
-          "t": "block",
-          "x": 318,
-          "y": 204,
-          "w": 16,
-          "h": 7
+          "c": 5.3,
+          "r": 1.125
         }
       ],
       "solution": [
         {
           "part": "plank",
-          "c": 11.5,
-          "r": 3.5,
+          "c": 10.75,
+          "r": 2.5,
           "rot": 7
         },
         {
-          "part": "dominoes",
-          "c": 10.25,
-          "r": 4.25,
-          "rot": 0,
-          "dy": 12
-        },
-        {
           "part": "pplate",
-          "c": 8.25,
-          "r": 4,
+          "c": 8.75,
+          "r": 3.25,
           "rot": 0
         },
         {
-          "part": "spring",
-          "c": 7,
-          "r": 7.5,
+          "part": "launcher",
+          "c": 5.25,
+          "r": 8,
           "rot": 0,
-          "dy": 20
+          "dy": 0
         }
       ]
     },
@@ -9651,105 +9689,83 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 62",
       "pack": 3,
       "goal": {
-        "kind": "bell"
+        "kind": "basket",
+        "who": "bouncy"
       },
-      "objective": "Ring the bell.",
-      "hint": "Guide the steel ball onto the Fan switch to blow the bouncy ball onto the upright Launcher, then bank it off the Curved Plank into the bell.",
+      "objective": "Get the bouncy ball into the bucket.",
+      "hint": "Get the bouncy ball into the bucket.",
       "tray": {
+        "candle": 1,
         "plank": 1,
-        "fan": 1,
-        "launcher": 1,
         "curve": 1,
-        "seesaw": 1
+        "dominoes": 1,
+        "fan": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            88
+          "t": "rope",
+          "anchor": [
+            160,
+            0
           ],
-          "b": [
-            75,
-            110
-          ]
+          "to": "bb"
         },
         {
-          "part": "steel",
-          "c": 0.55,
-          "r": 1.725
+          "part": "bowling",
+          "c": 3.5,
+          "r": 2.75,
+          "id": "bb"
         },
         {
           "t": "block",
-          "x": 105,
-          "y": 240,
-          "w": 95,
+          "x": 104,
+          "y": 80,
+          "w": 50,
           "h": 10
         },
         {
           "t": "block",
-          "x": 215,
-          "y": 240,
-          "w": 75,
+          "x": 166,
+          "y": 80,
+          "w": 50,
           "h": 10
+        },
+        {
+          "part": "conveyor",
+          "c": 7.5,
+          "r": 4.5,
+          "rot": 0
         },
         {
           "part": "bouncy",
-          "c": 5.6,
-          "r": 5.225
+          "c": 7.25,
+          "r": 3.9
         },
         {
-          "part": "bell",
-          "c": 12,
-          "r": 1.75
-        },
-        {
-          "t": "block",
-          "x": 482,
-          "y": 107,
-          "w": 36,
-          "h": 8
+          "t": "basket",
+          "c": 8,
+          "r": 8,
+          "ball": "bouncy"
         }
       ],
       "solution": [
         {
+          "part": "candle",
+          "c": 3.5,
+          "r": 1,
+          "rot": 0,
+          "dy": 4.8671875
+        },
+        {
           "part": "plank",
-          "c": 2,
-          "r": 4.5,
+          "c": 4,
+          "r": 4.25,
           "rot": 1
         },
         {
-          "part": "fan",
-          "c": 3.75,
-          "r": 4.75,
-          "rot": 0,
-          "dy": -7
-        },
-        {
-          "part": "launcher",
-          "c": 9.25,
-          "r": 8.5,
-          "rot": 0,
-          "dy": -20
-        },
-        {
           "part": "curve",
-          "c": 9.75,
-          "r": 1.5,
+          "c": 10,
+          "r": 6,
           "rot": 3
         }
       ]
@@ -9765,120 +9781,140 @@ RG.LAB = RG.LAB.concat([
         "who": "balloon"
       },
       "objective": "Float the balloon to the top.",
-      "hint": "Bounce the bouncy ball off the Spring over the wall to topple the Dominoes up the step into the second bouncy ball, bridge the gap with the Plank, and close the Scissors to free the balloon.",
+      "hint": "Float the balloon to the top.",
       "tray": {
-        "spring": 1,
-        "dominoes": 1,
         "plank": 1,
+        "crossbow": 1,
         "scissors": 1,
+        "dominoes": 1,
         "curve": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "t": "seg",
+          "a": [
+            10,
+            230
+          ],
+          "b": [
+            70,
+            250
+          ]
+        },
+        {
+          "part": "steel",
+          "c": 0.25,
+          "r": 5.0214
         },
         {
           "t": "block",
-          "x": 550,
-          "y": 0,
+          "x": 170,
+          "y": 310,
+          "w": 110,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 280,
+          "y": 260,
           "w": 10,
-          "h": 360
+          "h": 60
+        },
+        {
+          "t": "block",
+          "x": 472,
+          "y": 95,
+          "w": 8,
+          "h": 40
         },
         {
           "t": "seg",
           "a": [
-            10,
-            100
+            472,
+            125
           ],
           "b": [
-            130,
-            170
+            382,
+            145
           ]
         },
         {
-          "part": "bouncy",
-          "c": 0.55,
-          "r": 1.925
+          "t": "seg",
+          "a": [
+            380,
+            95
+          ],
+          "b": [
+            380,
+            150
+          ],
+          "glass": true
+        },
+        {
+          "part": "bowling",
+          "c": 9.55,
+          "r": 2.4761
+        },
+        {
+          "t": "seg",
+          "a": [
+            320,
+            230
+          ],
+          "b": [
+            400,
+            250
+          ]
         },
         {
           "t": "block",
-          "x": 266,
-          "y": 257,
-          "w": 12,
-          "h": 103
-        },
-        {
-          "t": "block",
-          "x": 278,
-          "y": 257,
-          "w": 97,
+          "x": 400,
+          "y": 250,
+          "w": 130,
           "h": 10
         },
         {
           "t": "block",
-          "x": 373,
-          "y": 248,
-          "w": 26,
-          "h": 10
-        },
-        {
-          "part": "bouncy",
-          "c": 9.15,
-          "r": 5.325
-        },
-        {
-          "t": "block",
-          "x": 456,
-          "y": 262,
-          "w": 84,
-          "h": 10
+          "x": 530,
+          "y": 210,
+          "w": 10,
+          "h": 50
         },
         {
           "part": "balloon",
-          "c": 12,
-          "r": 2,
-          "id": "bl63"
+          "c": 12.25,
+          "r": 1,
+          "id": "bl"
         },
         {
           "t": "rope",
           "anchor": [
-            500,
-            262
+            510,
+            250
           ],
-          "to": "bl63"
+          "to": "bl"
         }
       ],
       "solution": [
         {
-          "part": "spring",
-          "c": 5.25,
-          "r": 8,
-          "rot": 0,
-          "dy": 0
-        },
-        {
-          "part": "dominoes",
-          "c": 7.25,
-          "r": 6,
-          "rot": 0,
-          "dy": 1
-        },
-        {
           "part": "plank",
-          "c": 10.25,
+          "c": 2.5,
           "r": 6.5,
-          "rot": 0
+          "rot": 1
+        },
+        {
+          "part": "crossbow",
+          "c": 5.25,
+          "r": 6.75,
+          "rot": 7,
+          "dy": 4
         },
         {
           "part": "scissors",
-          "c": 12,
-          "r": 5.75,
+          "c": 12.25,
+          "r": 5.5,
           "rot": 0,
-          "dy": 0.30000000000001137
+          "dy": -1.6999999999999886
         }
       ]
     },
@@ -9892,7 +9928,7 @@ RG.LAB = RG.LAB.concat([
         "kind": "douse"
       },
       "objective": "Put out the candle.",
-      "hint": "Topple the Dominoes up the step with the steel ball to knock the bowling ball onto the Seesaw, launch the bouncy ball off the Launcher, bank it off the Curved Plank into the Crossbow, and pop the water balloon.",
+      "hint": "Put out the candle.",
       "tray": {
         "dominoes": 1,
         "seesaw": 1,
@@ -9902,20 +9938,6 @@ RG.LAB = RG.LAB.concat([
         "fan": 1
       },
       "scenery": [
-        {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
         {
           "t": "seg",
           "a": [
@@ -9994,6 +10016,13 @@ RG.LAB = RG.LAB.concat([
           "c": 1.1,
           "r": 6.1,
           "dy": -6
+        },
+        {
+          "t": "block",
+          "x": 95,
+          "y": 225,
+          "w": 8,
+          "h": 60
         }
       ],
       "solution": [
@@ -10043,121 +10072,109 @@ RG.LAB = RG.LAB.concat([
         "who": "steel"
       },
       "objective": "Get the steel ball into the bucket.",
-      "hint": "Burn the rope with the Candle so the bowling ball fires the Catapult onto the Launcher, bank the steel ball off the angled Plank over the first wall, and pull it over the second wall with the Magnet into the bucket.",
+      "hint": "Get the steel ball into the bucket.",
       "tray": {
-        "candle": 1,
+        "plank": 1,
         "catapult": 1,
         "launcher": 1,
-        "plank": 1,
         "magnet": 1,
-        "spring": 1
+        "spring": 1,
+        "dominoes": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "t": "seg",
+          "a": [
+            20,
+            150
+          ],
+          "b": [
+            80,
+            170
+          ]
         },
         {
           "part": "bowling",
-          "c": 1.35,
-          "r": 2.8,
-          "id": "bw65"
-        },
-        {
-          "t": "rope",
-          "anchor": [
-            74,
-            0
-          ],
-          "to": "bw65"
+          "c": 0.5,
+          "r": 2.8633
         },
         {
           "t": "block",
-          "x": 50,
-          "y": 82,
-          "w": 50,
-          "h": 10
+          "x": 150,
+          "y": 250,
+          "w": 10,
+          "h": 108
+        },
+        {
+          "t": "block",
+          "x": 242,
+          "y": 218,
+          "w": 8,
+          "h": 26
         },
         {
           "t": "seg",
           "a": [
-            165,
-            295
+            250,
+            240
           ],
           "b": [
-            130,
-            306
+            290,
+            252
           ]
         },
         {
           "part": "steel",
-          "c": 3.3,
-          "r": 6.675
+          "c": 6.125,
+          "r": 5.221
         },
         {
           "t": "block",
-          "x": 405,
-          "y": 235,
-          "w": 12,
-          "h": 125
+          "x": 390,
+          "y": 100,
+          "w": 10,
+          "h": 50
         },
         {
           "t": "block",
-          "x": 461,
-          "y": 286,
-          "w": 12,
-          "h": 74
+          "x": 400,
+          "y": 140,
+          "w": 70,
+          "h": 10
         },
         {
           "t": "basket",
-          "c": 12.45,
-          "r": 8,
+          "c": 10.375,
+          "r": 2.55,
           "ball": "steel"
         }
       ],
       "solution": [
         {
-          "part": "candle",
-          "c": 1.35,
-          "r": 0.75,
-          "rot": 0,
-          "dy": 16
+          "part": "plank",
+          "c": 2.75,
+          "r": 5,
+          "rot": 1
         },
         {
           "part": "catapult",
-          "c": 3,
-          "r": 7.5,
+          "c": 8,
+          "r": 8,
           "rot": 0,
-          "dy": 16,
-          "tension": 2
+          "dy": -4,
+          "tension": 1
         },
         {
           "part": "launcher",
-          "c": 8.75,
-          "r": 7.5,
+          "c": 11.5,
+          "r": 8,
           "rot": 0,
-          "dy": 20
-        },
-        {
-          "part": "plank",
-          "c": 9,
-          "r": 1.5,
-          "rot": 6
+          "dy": 0
         },
         {
           "part": "magnet",
-          "c": 12.25,
-          "r": 5.5,
+          "c": 9.75,
+          "r": 1.25,
           "rot": 0
         }
       ]
@@ -10173,117 +10190,92 @@ RG.LAB = RG.LAB.concat([
         "who": "bowling"
       },
       "objective": "Get the bowling ball into the bucket.",
-      "hint": "Guide the steel ball from the top-right ramp with the Plank onto the Motor switch, link the Motor to the Gear with a Drive Belt, and mesh the Gear with the Conveyor's drive wheel to carry the bowling ball left into the bucket.",
+      "hint": "Get the bowling ball into the bucket.",
       "tray": {
-        "plank": 1,
+        "curve": 1,
         "motor": 1,
         "drivebelt": 1,
         "gear": 1,
-        "conveyor": 1,
-        "spring": 1,
-        "curve": 1
+        "plank": 1,
+        "fan": 1,
+        "seesaw": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
           "t": "seg",
           "a": [
-            550,
-            110
+            10,
+            100
           ],
           "b": [
-            514,
-            126
+            60,
+            118
           ]
         },
         {
           "part": "steel",
-          "c": 13.1,
-          "r": 2.2
+          "c": 0.25,
+          "r": 1.7814
         },
         {
           "t": "block",
-          "x": 360,
-          "y": 245,
-          "w": 84,
+          "x": 130,
+          "y": 240,
+          "w": 80,
           "h": 10
         },
         {
           "t": "block",
-          "x": 350,
-          "y": 205,
+          "x": 210,
+          "y": 200,
           "w": 10,
           "h": 50
         },
         {
-          "t": "seg",
-          "a": [
-            142,
-            174
-          ],
-          "b": [
-            176,
-            180
-          ]
+          "part": "conveyor",
+          "c": 8.5,
+          "r": 3,
+          "rot": 0,
+          "id": "cv66"
         },
         {
           "part": "bowling",
-          "c": 3.6,
-          "r": 3.43
+          "c": 8.5,
+          "r": 2.4
         },
         {
           "t": "block",
-          "x": 108,
-          "y": 255,
-          "w": 12,
-          "h": 105
+          "x": 470,
+          "y": 290,
+          "w": 10,
+          "h": 68
         },
         {
           "t": "basket",
-          "c": 1.4,
+          "c": 9.5,
           "r": 8,
           "ball": "bowling"
         }
       ],
       "solution": [
         {
-          "part": "plank",
-          "c": 11.5,
-          "r": 4.5,
-          "rot": 7
+          "part": "curve",
+          "c": 2,
+          "r": 4.25,
+          "rot": 0
         },
         {
           "part": "motor",
-          "c": 9.75,
+          "c": 3.5,
           "r": 5.25,
-          "rot": 0,
-          "dy": 2,
+          "rot": 1,
+          "dy": -3,
           "id": "m66"
         },
         {
-          "part": "conveyor",
-          "c": 4.5,
-          "r": 5.5,
-          "rot": 1,
-          "id": "cv66"
-        },
-        {
           "part": "gear",
-          "c": 6.4,
-          "r": 5.5,
+          "c": 6.6,
+          "r": 3,
           "rot": 0,
           "id": "g66"
         },
@@ -10291,6 +10283,12 @@ RG.LAB = RG.LAB.concat([
           "part": "drivebelt",
           "from": "m66",
           "to": "g66"
+        },
+        {
+          "part": "plank",
+          "c": 11.5,
+          "r": 5.25,
+          "rot": 7
         }
       ]
     },
@@ -10304,108 +10302,195 @@ RG.LAB = RG.LAB.concat([
         "kind": "bell"
       },
       "objective": "Ring the bell.",
-      "hint": "Launch the steel ball upward, pull it onto the upper ramp with the Magnet to tip the Seesaw, and bounce the bouncy ball off the Spring into the bell.",
+      "hint": "Ring the bell.",
       "tray": {
-        "launcher": 1,
-        "magnet": 1,
-        "seesaw": 1,
-        "spring": 1,
+        "candle": 1,
         "curve": 1,
-        "plank": 1
+        "pplate": 1,
+        "crossbow": 1,
+        "launcher": 1,
+        "scissors": 1,
+        "conveyor": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "seg",
-          "a": [
-            10,
-            275
+          "t": "rope",
+          "anchor": [
+            480,
+            0
           ],
-          "b": [
-            75,
-            298
-          ]
+          "to": "bb"
         },
         {
-          "part": "steel",
-          "c": 0.55,
-          "r": 6.225
-        },
-        {
-          "t": "seg",
-          "a": [
-            150,
-            145
-          ],
-          "b": [
-            255,
-            175
-          ]
+          "part": "bowling",
+          "c": 11.5,
+          "r": 2.75,
+          "id": "bb"
         },
         {
           "t": "block",
-          "x": 358,
-          "y": 184,
-          "w": 20,
+          "x": 424,
+          "y": 80,
+          "w": 50,
           "h": 10
-        },
-        {
-          "part": "bouncy",
-          "c": 8.7,
-          "r": 3.775
-        },
-        {
-          "part": "bell",
-          "c": 11.95,
-          "r": 5.95
         },
         {
           "t": "block",
           "x": 486,
-          "y": 275,
-          "w": 24,
-          "h": 8
+          "y": 80,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 330,
+          "y": 220,
+          "w": 90,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 320,
+          "y": 180,
+          "w": 10,
+          "h": 50
+        },
+        {
+          "t": "block",
+          "x": 60,
+          "y": 100,
+          "w": 30,
+          "h": 10
+        },
+        {
+          "part": "trapdoor",
+          "c": 2.75,
+          "r": 2.125,
+          "rot": 0,
+          "ppCh": "a"
+        },
+        {
+          "part": "steel",
+          "c": 2.75,
+          "r": 1.75
+        },
+        {
+          "t": "seg",
+          "a": [
+            110,
+            200
+          ],
+          "b": [
+            170,
+            220
+          ]
+        },
+        {
+          "t": "block",
+          "x": 170,
+          "y": 220,
+          "w": 70,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 410,
+          "y": 49,
+          "w": 8,
+          "h": 36
+        },
+        {
+          "t": "seg",
+          "a": [
+            410,
+            77
+          ],
+          "b": [
+            332,
+            95
+          ]
+        },
+        {
+          "t": "seg",
+          "a": [
+            330,
+            49
+          ],
+          "b": [
+            330,
+            100
+          ],
+          "glass": true
+        },
+        {
+          "part": "bouncy",
+          "c": 8.2,
+          "r": 1.3209
+        },
+        {
+          "t": "block",
+          "x": 60,
+          "y": 250,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "part": "bell",
+          "c": 1.625,
+          "r": 5.325
+        },
+        {
+          "t": "block",
+          "x": 430,
+          "y": 300,
+          "w": 10,
+          "h": 58
+        },
+        {
+          "t": "seg",
+          "a": [
+            440,
+            330
+          ],
+          "b": [
+            540,
+            305
+          ]
         }
       ],
       "solution": [
         {
+          "part": "candle",
+          "c": 11.5,
+          "r": 1,
+          "rot": 0,
+          "dy": 4.8671875
+        },
+        {
+          "part": "curve",
+          "c": 11.25,
+          "r": 4.25,
+          "rot": 10
+        },
+        {
+          "part": "pplate",
+          "c": 8.5,
+          "r": 4.75,
+          "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 4.75,
+          "r": 4.5,
+          "rot": 7,
+          "dy": 4
+        },
+        {
           "part": "launcher",
-          "c": 2.5,
-          "r": 7.5,
-          "rot": 0,
-          "dy": 20
-        },
-        {
-          "part": "magnet",
-          "c": 3.75,
-          "r": 4.5,
-          "rot": 0
-        },
-        {
-          "part": "seesaw",
-          "c": 7.5,
-          "r": 4.5,
-          "rot": 0
-        },
-        {
-          "part": "spring",
-          "c": 10.25,
-          "r": 7.5,
-          "rot": 0,
-          "dy": 20
+          "c": 6.5,
+          "r": 8,
+          "rot": 7,
+          "dy": 0
         }
       ]
     },
@@ -10417,165 +10502,111 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "basket",
-        "who": "bouncy"
+        "who": "bowling"
       },
-      "objective": "Get the bouncy ball into the bucket.",
-      "hint": "Bridge the steel ball with the Plank onto the Pressure Plate to open the Trapdoor and start the Motor, link the Motor to the Conveyor with a Drive Belt, and bounce the bouncy ball off the angled Square Block under the baffle into the bucket.",
+      "objective": "Get the bowling ball into the bucket.",
+      "hint": "Get the bowling ball into the bucket.",
       "tray": {
+        "magnet": 1,
+        "fan": 1,
+        "curve": 1,
         "plank": 1,
-        "pplate": 1,
-        "conveyor": 1,
-        "drivebelt": 1,
-        "square": 1,
-        "gear": 1,
-        "spring": 1
+        "dominoes": 1,
+        "catapult": 1
       },
       "scenery": [
         {
           "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "x": 60,
+          "y": 40,
+          "w": 50,
+          "h": 10
         },
         {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "part": "steel",
+          "c": 2.05,
+          "r": 0.25
         },
         {
           "t": "seg",
           "a": [
-            10,
-            42
+            140,
+            110
           ],
           "b": [
-            48,
-            56
+            200,
+            140
           ]
-        },
-        {
-          "part": "steel",
-          "c": 0.45,
-          "r": 0.58
-        },
-        {
-          "t": "block",
-          "x": 112,
-          "y": 108,
-          "w": 88,
-          "h": 10
         },
         {
           "t": "block",
           "x": 200,
-          "y": 66,
-          "w": 10,
-          "h": 52
-        },
-        {
-          "t": "block",
-          "x": 213,
-          "y": 108,
-          "w": 28,
+          "y": 140,
+          "w": 160,
           "h": 10
-        },
-        {
-          "t": "trapdoor",
-          "c": 6.1,
-          "r": 2.35,
-          "rot": 0,
-          "ppCh": "a"
-        },
-        {
-          "part": "bowling",
-          "c": 6.25,
-          "r": 1.825
-        },
-        {
-          "t": "block",
-          "x": 254,
-          "y": 195,
-          "w": 80,
-          "h": 10
-        },
-        {
-          "part": "motor",
-          "c": 6.95,
-          "r": 4.15,
-          "rot": 0,
-          "id": "m68",
-          "fixed": true
-        },
-        {
-          "t": "seg",
-          "a": [
-            332,
-            136
-          ],
-          "b": [
-            358,
-            142
-          ]
         },
         {
           "part": "bouncy",
-          "c": 8.1,
-          "r": 2.6
+          "c": 7.75,
+          "r": 2.675
         },
         {
-          "t": "block",
-          "x": 480,
-          "y": 120,
-          "w": 12,
-          "h": 90
+          "part": "conveyor",
+          "c": 7,
+          "r": 5.25,
+          "rot": 1
         },
         {
-          "t": "block",
-          "x": 480,
-          "y": 295,
-          "w": 12,
-          "h": 65
+          "part": "bowling",
+          "c": 7,
+          "r": 4.65
         },
         {
           "t": "basket",
-          "c": 12.75,
+          "c": 7,
           "r": 8,
-          "ball": "bouncy"
+          "ball": "bowling"
+        },
+        {
+          "t": "block",
+          "x": 305,
+          "y": 130,
+          "w": 6,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 250,
+          "y": 40,
+          "w": 10,
+          "h": 40
         }
       ],
       "solution": [
         {
-          "part": "plank",
-          "c": 2,
-          "r": 1.5,
-          "rot": 1
+          "part": "magnet",
+          "c": 4,
+          "r": 0,
+          "rot": 0
         },
         {
-          "part": "pplate",
-          "c": 3.75,
+          "part": "fan",
+          "c": 6,
           "r": 2,
-          "rot": 0
-        },
-        {
-          "part": "conveyor",
-          "c": 8.75,
-          "r": 3.5,
           "rot": 0,
-          "id": "cv68"
+          "dy": 3
         },
         {
-          "part": "drivebelt",
-          "from": "m68",
-          "to": "cv68"
-        },
-        {
-          "part": "square",
+          "part": "curve",
           "c": 10.25,
-          "r": 7,
-          "rot": 0
+          "r": 4.25,
+          "rot": 2
+        },
+        {
+          "part": "plank",
+          "c": 5,
+          "r": 6.5,
+          "rot": 1
         }
       ]
     },
@@ -10591,132 +10622,203 @@ RG.LAB = RG.LAB.concat([
         "n": 2
       },
       "objective": "Float both balloons to the top.",
-      "hint": "Set the Bouncy Ball on the pulley's right plate and guide the bowling ball with the Plank onto the left plate. The Bouncy Ball is launched and bounces off the Curved Plank into the right Scissors, while the bowling ball rolls off the plate down the lower ramp into the left Scissors, freeing both balloons.",
+      "hint": "Float both balloons to the top.",
       "tray": {
-        "plank": 1,
-        "bouncy": 1,
         "curve": 1,
-        "scissors": 2,
-        "spring": 1,
-        "magnet": 1
+        "scissors": 1,
+        "plank": 1,
+        "pplate": 1,
+        "crossbow": 1,
+        "magnet": 1,
+        "seesaw": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "t": "seg",
+          "a": [
+            430,
+            40
+          ],
+          "b": [
+            480,
+            58
+          ]
         },
         {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
+          "part": "bouncy",
+          "c": 10.625,
+          "r": 0.1567
+        },
+        {
+          "part": "conveyor",
+          "c": 8.5,
+          "r": 3.25,
+          "rot": 1
+        },
+        {
+          "part": "bowling",
+          "c": 8.5,
+          "r": 2.65
         },
         {
           "t": "seg",
           "a": [
-            95,
-            65
+            290,
+            170
           ],
           "b": [
-            155,
-            85
+            250,
+            190
           ]
         },
         {
-          "part": "bowling",
-          "c": 2.625,
-          "r": 0.975
-        },
-        {
-          "part": "pulley",
-          "c": 5.5,
-          "r": 2.25,
-          "id": "pul69"
-        },
-        {
-          "part": "balloon",
-          "c": 0.75,
-          "r": 4.5,
-          "id": "bl69a"
-        },
-        {
-          "t": "rope",
-          "anchor": [
-            50,
-            360
-          ],
-          "to": "bl69a"
-        },
-        {
           "t": "block",
-          "x": 340,
-          "y": 260,
-          "w": 130,
+          "x": 170,
+          "y": 190,
+          "w": 80,
           "h": 10
         },
         {
           "part": "balloon",
-          "c": 10.5,
-          "r": 3.75,
-          "id": "bl69b"
+          "c": 4.5,
+          "r": 0.5,
+          "id": "b1"
         },
         {
           "t": "rope",
           "anchor": [
-            440,
-            260
+            200,
+            190
           ],
-          "to": "bl69b"
+          "to": "b1"
+        },
+        {
+          "t": "block",
+          "x": 340,
+          "y": 320,
+          "w": 10,
+          "h": 38
+        },
+        {
+          "t": "block",
+          "x": 530,
+          "y": 160,
+          "w": 20,
+          "h": 10
+        },
+        {
+          "part": "trapdoor",
+          "c": 11.75,
+          "r": 3.625,
+          "rot": 1,
+          "ppCh": "a"
+        },
+        {
+          "part": "steel",
+          "c": 11.75,
+          "r": 3.25
+        },
+        {
+          "t": "block",
+          "x": 15,
+          "y": 340,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 0.5,
+          "r": 2,
+          "id": "b2"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            40,
+            340
+          ],
+          "to": "b2"
         },
         {
           "t": "seg",
           "a": [
-            220,
-            280
+            510,
+            230
           ],
           "b": [
-            130,
-            310
+            460,
+            250
+          ]
+        },
+        {
+          "t": "block",
+          "x": 380,
+          "y": 250,
+          "w": 80,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 70,
+          "y": 310,
+          "w": 10,
+          "h": 48
+        },
+        {
+          "t": "seg",
+          "a": [
+            80,
+            340
+          ],
+          "b": [
+            150,
+            320
+          ]
+        },
+        {
+          "t": "seg",
+          "a": [
+            360,
+            195
+          ],
+          "b": [
+            440,
+            185
           ]
         }
       ],
       "solution": [
         {
+          "part": "curve",
+          "c": 12.5,
+          "r": 2,
+          "rot": 10
+        },
+        {
+          "part": "scissors",
+          "c": 4.5,
+          "r": 4,
+          "rot": 4,
+          "dy": -1.6999999999999886
+        },
+        {
           "part": "plank",
-          "c": 3.25,
-          "r": 2.25,
+          "c": 2.75,
+          "r": 6.25,
           "rot": 1
         },
         {
-          "part": "bouncy",
-          "c": 6,
-          "r": 4,
-          "rot": 0,
-          "dy": -4
+          "part": "pplate",
+          "c": 7,
+          "r": 8.225,
+          "rot": 0
         },
         {
-          "part": "curve",
-          "c": 6.75,
-          "r": 6,
-          "rot": 6
-        },
-        {
-          "part": "scissors",
-          "c": 0.75,
-          "r": 8.25,
+          "part": "crossbow",
+          "c": 10,
+          "r": 5.25,
           "rot": 4,
-          "dy": -3.6999999999999886
-        },
-        {
-          "part": "scissors",
-          "c": 10.5,
-          "r": 5.75,
-          "rot": 0,
-          "dy": -1.6999999999999886
+          "dy": 4
         }
       ]
     },
@@ -10727,148 +10829,251 @@ RG.LAB = RG.LAB.concat([
       "name": "Level 70",
       "pack": 3,
       "goal": {
-        "kind": "bell"
+        "kind": "basket",
+        "who": "steel",
+        "also": "bell"
       },
-      "objective": "Ring the bell.",
-      "hint": "Burn the rope with the Candle to drop the bowling ball onto the Plank and switch on the Fan, blow the bouncy ball off the Curved Plank over the wall onto the Crossbow, and shoot through the slot to ring the bell.",
+      "objective": "Ring the bell and get the steel ball into the bucket.",
+      "hint": "Ring the bell and get the steel ball into the bucket.",
       "tray": {
-        "candle": 1,
         "plank": 1,
-        "fan": 1,
-        "curve": 1,
-        "crossbow": 1,
+        "motor": 1,
+        "drivebelt": 1,
+        "scissors": 1,
+        "catapult": 1,
+        "magnet": 1,
         "spring": 1,
-        "magnet": 1
+        "fan": 1
       },
       "scenery": [
         {
-          "t": "block",
-          "x": 0,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "t": "block",
-          "x": 550,
-          "y": 0,
-          "w": 10,
-          "h": 360
-        },
-        {
-          "part": "bowling",
-          "c": 12.4,
-          "r": 3.4,
-          "id": "bw70"
-        },
-        {
-          "t": "rope",
-          "anchor": [
-            516,
-            0
+          "t": "seg",
+          "a": [
+            540,
+            40
           ],
-          "to": "bw70"
-        },
-        {
-          "t": "block",
-          "x": 492,
-          "y": 108,
-          "w": 48,
-          "h": 10
-        },
-        {
-          "t": "block",
-          "x": 356,
-          "y": 247,
-          "w": 96,
-          "h": 10
-        },
-        {
-          "t": "block",
-          "x": 281,
-          "y": 234,
-          "w": 48,
-          "h": 10
+          "b": [
+            490,
+            58
+          ]
         },
         {
           "part": "bouncy",
-          "c": 7.125,
-          "r": 5.025
+          "c": 12.625,
+          "r": 0.1567
         },
         {
           "t": "block",
-          "x": 203,
-          "y": 238,
-          "w": 12,
-          "h": 122
-        },
-        {
-          "t": "block",
-          "x": 100,
-          "y": 325,
+          "x": 350,
+          "y": 130,
           "w": 80,
           "h": 10
         },
         {
           "t": "block",
-          "x": 84,
-          "y": 195,
-          "w": 12,
-          "h": 99
+          "x": 340,
+          "y": 90,
+          "w": 10,
+          "h": 50
+        },
+        {
+          "part": "conveyor",
+          "c": 6.5,
+          "r": 4.5,
+          "rot": 1,
+          "id": "cv"
+        },
+        {
+          "part": "bowling",
+          "c": 6.5,
+          "r": 3.9
+        },
+        {
+          "t": "seg",
+          "a": [
+            205,
+            212
+          ],
+          "b": [
+            180,
+            225
+          ]
         },
         {
           "t": "block",
-          "x": 84,
-          "y": 318,
-          "w": 12,
-          "h": 42
+          "x": 120,
+          "y": 225,
+          "w": 60,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 70,
+          "y": 225,
+          "w": 40,
+          "h": 10
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            115,
+            120
+          ],
+          "to": "h"
+        },
+        {
+          "part": "bowling",
+          "c": 2.375,
+          "r": 6,
+          "id": "h"
+        },
+        {
+          "t": "block",
+          "x": 80,
+          "y": 290,
+          "w": 10,
+          "h": 68
+        },
+        {
+          "t": "seg",
+          "a": [
+            90,
+            310
+          ],
+          "b": [
+            150,
+            330
+          ]
+        },
+        {
+          "t": "block",
+          "x": 95,
+          "y": 110,
+          "w": 40,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 470,
+          "y": 220,
+          "w": 10,
+          "h": 138
+        },
+        {
+          "t": "seg",
+          "a": [
+            480,
+            260
+          ],
+          "b": [
+            540,
+            240
+          ]
+        },
+        {
+          "t": "block",
+          "x": 222,
+          "y": 238,
+          "w": 8,
+          "h": 26
+        },
+        {
+          "t": "seg",
+          "a": [
+            230,
+            260
+          ],
+          "b": [
+            270,
+            272
+          ]
+        },
+        {
+          "part": "steel",
+          "c": 5.625,
+          "r": 5.721
+        },
+        {
+          "t": "block",
+          "x": 0,
+          "y": 300,
+          "w": 50,
+          "h": 10
         },
         {
           "part": "bell",
-          "c": 0.75,
-          "r": 7.2
+          "c": 0.125,
+          "r": 6.575,
+          "rot": 0
+        },
+        {
+          "t": "basket",
+          "c": 9.25,
+          "r": 6.55,
+          "ball": "steel"
         },
         {
           "t": "block",
-          "x": 32,
-          "y": 325,
-          "w": 36,
+          "x": 350,
+          "y": 180,
+          "w": 10,
+          "h": 40
+        },
+        {
+          "t": "block",
+          "x": 360,
+          "y": 300,
+          "w": 60,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 330,
+          "y": 220,
+          "w": 20,
           "h": 8
         }
       ],
       "solution": [
         {
-          "part": "candle",
-          "c": 12.4,
-          "r": 1.75,
-          "rot": 0,
-          "dy": 2
-        },
-        {
           "part": "plank",
-          "c": 12,
-          "r": 5,
+          "c": 11,
+          "r": 2,
           "rot": 7
         },
         {
-          "part": "fan",
-          "c": 9.5,
-          "r": 4.75,
+          "part": "motor",
+          "c": 9,
+          "r": 2.5,
           "rot": 1,
-          "dy": 0
+          "dy": -3,
+          "id": "m"
         },
         {
-          "part": "curve",
-          "c": 5.25,
-          "r": 5.25,
-          "rot": 5
+          "part": "drivebelt",
+          "from": "m",
+          "to": "cv"
         },
         {
-          "part": "crossbow",
-          "c": 3,
-          "r": 7.25,
+          "part": "scissors",
+          "c": 2.25,
+          "r": 4.75,
           "rot": 4,
-          "dy": -1
+          "dy": 3.3000000000000114
+        },
+        {
+          "part": "catapult",
+          "c": 7.5,
+          "r": 8,
+          "rot": 0,
+          "dy": -4,
+          "tension": 1
+        },
+        {
+          "part": "magnet",
+          "c": 9.75,
+          "r": 5.5,
+          "rot": 2
         }
       ]
     },
@@ -10882,7 +11087,7 @@ RG.LAB = RG.LAB.concat([
         "kind": "basket",
         "who": "both"
       },
-      "objective": "Get both balls into the bucket.",
+      "objective": "Get the bowling ball and the bouncy ball into the bucket.",
       "hint": "Guide the steel ball down the left Plank to switch on the Fan and drop onto the Pressure Plate, open the Trapdoor so the right Plank guides the bowling ball into the bucket, and catch the blown bouncy ball with the Curved Plank so it drops into the same bucket.",
       "tray": {
         "plank": 2,
@@ -11962,7 +12167,7 @@ RG.LAB = RG.LAB.concat([
         "kind": "basket",
         "who": "both"
       },
-      "objective": "Get both balls into the bucket.",
+      "objective": "Get the bowling ball and the bouncy ball into the bucket.",
       "hint": "Pull the steel ball off its shelf with the Magnet and roll it down the Plank onto the Pressure Plate. Catch the bowling ball on the Spring Launcher and bounce the bouncy ball off the Spring into the bucket.",
       "tray": {
         "magnet": 1,
@@ -15741,7 +15946,10 @@ function MAGA(rot) { return RG.magAng(rot); }   // proto8: 8 magnet orientations
 var PP_ART = {
   a: { base: '#4a6f92', dark: '#2c4762', light: '#8fb0cc', glow: '#9cc6e8' },
   b: { base: '#b08438', dark: '#6f4f1a', light: '#e2c27e', glow: '#f0cf86' },
-  c: { base: '#8e2f3a', dark: '#571a22', light: '#c8707a', glow: '#e08a92' }
+  c: { base: '#8e2f3a', dark: '#571a22', light: '#c8707a', glow: '#e08a92' },
+  d: { base: '#4f7a45', dark: '#2e4a28', light: '#93b98a', glow: '#a6cc9c' },
+  e: { base: '#6e5590', dark: '#43335a', light: '#ab97c9', glow: '#bba8d8' },
+  f: { base: '#3f7f7c', dark: '#244d4b', light: '#86bdb9', glow: '#9accc8' }
 };
 function ppArt(ch) {
   var k = ch == null ? 'a' : String(ch);
