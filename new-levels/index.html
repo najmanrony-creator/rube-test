@@ -13698,7 +13698,6 @@ RG.LAB = RG.LAB.concat([
       "objective": "Get the steel ball into the bucket.",
       "hint": "Get the steel ball into the bucket.",
       "tray": {
-        "bowling": 1,
         "plank": 3,
         "scissors": 1
       },
@@ -13755,6 +13754,19 @@ RG.LAB = RG.LAB.concat([
           "y": 280,
           "w": 55,
           "h": 10
+        },
+        {
+          "t": "block",
+          "x": 152,
+          "y": 205,
+          "w": 56,
+          "h": 10
+        },
+        {
+          "part": "bowling",
+          "c": 5.25,
+          "r": 5.75,
+          "rot": 0
         }
       ],
       "solution": [
@@ -13782,12 +13794,6 @@ RG.LAB = RG.LAB.concat([
           "c": 9.25,
           "r": 6.75,
           "rot": 6
-        },
-        {
-          "part": "bowling",
-          "c": 5.25,
-          "r": 5.75,
-          "rot": 0
         }
       ]
     },
@@ -15600,7 +15606,7 @@ function drawGRopes(c, s) {
       var q = ch[end ? ch.length - 1 : 0];
       if (e.k === 'pt' || e.k === 'rb' || e.k === 'see' || e.k === 'plat') steelScrew(c, q.x, q.y, 2.6);   // a knot on the part
     });
-    if (mode === 'build') [0, 1].forEach(function (end) {   // end handles: filled = tied, ring = loose
+    if (mode === 'build' && placed.some(function (pp) { return pp && pp.part === 'rope' && pp.id === gr.ref; })) [0, 1].forEach(function (end) {   // end handles: filled = tied, ring = loose
       var q = ch[end ? ch.length - 1 : 0], tied = (end ? gr.B : gr.A).k !== 'free';
       if (ropeDrag && ropeDrag.moved && placed[ropeDrag.i] && placed[ropeDrag.i].id === gr.ref && ropeDrag.end === end) return;
       if (!tied) {   // a loose end pulses so it is obvious it can be dragged
