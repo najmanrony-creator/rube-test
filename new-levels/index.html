@@ -1259,7 +1259,7 @@ function restSurfaces(level, placed, skip) {
     else if (t === 'conveyor') { var cvR = convGeom(o); out.push({ x1: cvR.ax - 4, x2: cvR.bx + 4, top: cvR.y - CONV.HW }); }
     else if (t === 'belt') out.push({ x1: o.c1 * CELL + 2, x2: (o.c2 + 1) * CELL - 2, top: cy(o.r) - 8 });
     else if (t === 'seg') { if (Math.abs(o.a[1] - o.b[1]) < 1) out.push({ x1: Math.min(o.a[0], o.b[0]), x2: Math.max(o.a[0], o.b[0]), top: o.a[1] - (o.glass ? 3 : 6) }); }
-    else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: (level && level.lab === 'S21' && o.x === 150 && o.y === 200 && o.w === 150) ? o.y : o.y - 2 });   // L21 float fix: this shelf's collider top now meets its drawn top
+    else if (t === 'block') out.push({ x1: o.x, x2: o.x + o.w, top: (level && level.lab === 'S89') ? o.y : (level && level.lab === 'S21' && o.x === 150 && o.y === 200 && o.w === 150) ? o.y : o.y - 2 });   // L21 float fix: this shelf's collider top now meets its drawn top
     else if (t === 'square') out.push({ x1: x - SQ / 2, x2: x + SQ / 2, top: y - SQ / 2 - 2 });
     else if (t === 'trapdoor') out.push({ x1: x - TRAPDOOR.HALF, x2: x + TRAPDOOR.HALF, top: y - TRAPDOOR.HW });
     else if (t === 'pulley') { var py = y + 2 + PUL.mid - 3; out.push({ x1: x - PUL.X - PUL.HW, x2: x - PUL.X + PUL.HW, top: py }); out.push({ x1: x + PUL.X - PUL.HW, x2: x + PUL.X + PUL.HW, top: py }); }
@@ -1844,6 +1844,7 @@ function build(level, placed) {
       }
       case 'bell': s.bells.push({ ref: it.ref, wall: !!it.wall, c: it.c, r: it.r, x: x, y: y, cx: x, cy: y + 4, ring: 0, rings: 0, ringAt: -1, fixed: it.fixed, fallD: it.fallD || 0, _it: it }); break;
       case 'dominoes': {   // one domino = a dynamic rigid box (rotation, restitution, friction); it stands on whatever is below
+        y += domSeat(level, placed, it, x, y);
         var rb = rbMake('domino', x, y - 6 - DOM.H / 2, DOM.T / 2, DOM.H / 2, RB.DOM_M);
         rb.c = it.c; rb.r = it.r; rb.fixed = it.fixed; s.rigid.push(rb); s.dominoes.push(rb);
         break;
@@ -2276,6 +2277,13 @@ function ropeEndXY(level, placed, e) {
   var bx = it.c != null ? cx(it.c) + (it.dx || 0) : 0, by = it.r != null ? cy(it.r) + (it.dy || 0) : 0;
   if (isBall(it.part || it.t)) return [bx, by];
   return [bx + (e.ox || 0), by + (e.oy || 0)];
+}
+function domSeat(level, placed, it, x, y) {   // how far a hovering domino must drop to stand on the flat surface just below it (0 = already standing, or nothing close below)
+  if (level.noRest || (placed || []).some(function (o) { return o.part === 'catapult' && catSeatedInBasket([o], it); }) || (level.scenery || []).some(function (o) { return (o.part || o.t) === 'catapult' && catSeatedInBasket([o], it); })) return 0;
+  var bot = y - 6, best = 0;
+  restSurfaces(level, placed || [], -1).forEach(function (q) { var g = q.top - bot; if (x >= q.x1 && x <= q.x2 && g > 2.5 && g <= 24 && (!best || g < best)) best = g; });
+  if (best) restSurfaces(level, placed || [], -1).forEach(function (q) { if (x >= q.x1 && x <= q.x2 && Math.abs(q.top - bot) <= 2.5) best = 0; });
+  return best;
 }
 /* Can a part go here? It must be on the board and its shape must not overlap any scenery or other placed part. */
 /* Placement rule, now for EVERY level and Free Play (Dec 13; was level.restRule): an unpinned non-moving tool (scissors, candle, spring, fan, bucket,
@@ -13823,16 +13831,6 @@ RG.LAB = RG.LAB.concat([
         },
         {
           "part": "dominoes",
-          "c": 1.25,
-          "r": 2.65
-        },
-        {
-          "part": "dominoes",
-          "c": 1.75,
-          "r": 2.65
-        },
-        {
-          "part": "dominoes",
           "c": 2.25,
           "r": 2.65
         },
@@ -13896,7 +13894,7 @@ RG.LAB = RG.LAB.concat([
           "c": 2.75,
           "r": 2.5,
           "rot": 0,
-          "dy": 4
+          "dy": 6
         },
         {
           "part": "plank",
