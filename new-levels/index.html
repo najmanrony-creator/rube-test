@@ -2697,7 +2697,40 @@ function substep(s) {
         if (gdM < b.r + 19) {
           var gdA = Math.hypot(b.x - gl.a.x, b.y - gl.a.y);
           var gdB = Math.hypot(b.x - gl.b.x, b.y - gl.b.y);
-          if (gdA < b.r + GEAR.TIP + 5 && gdB < b.r + GEAR.TIP + 5) popBalloon(s, b);
+          if (gdA < b.r + GEAR.TIP + 5 && gdB < b.r + GEAR.TIP + 5) popBalloon(s, b, 'gears');
+        }
+      }
+      // Gear-only pop levels: inward-turning gears draw one free balloon at a time into the bite,
+      // even when two balloons arrive together and would otherwise hold each other outside it.
+      if (s.goal && s.goal.kind === 'pop' && s.goal.by === 'gears') {
+        var leftG = gl.a.x <= gl.b.x ? gl.a : gl.b, rightG = leftG === gl.a ? gl.b : gl.a;
+        if (leftG.dir < 0 && rightG.dir > 0) {
+          var pick = null, pickD = Infinity;
+          for (var gi = 0; gi < bs.length; gi++) {
+            var gb = bs[gi];
+            if (gb.kind !== 'balloon' || !gb.alive || gb.y < gmy) continue;
+            if (Math.abs(gb.x - gmx) > 50) continue;
+            var touching = Math.hypot(gb.x-leftG.x,gb.y-leftG.y) <= gb.r+GEAR.TIP+4 || Math.hypot(gb.x-rightG.x,gb.y-rightG.y) <= gb.r+GEAR.TIP+4;
+            if (!touching) continue;
+            if (s.ropes.some(function (r) { return !r.cut && (r.b === gb || r.a2 === gb); })) continue;
+            if (s.gropes && s.gropes.some(function (r) { return !r.cut && ((r.A && r.A.b === gb) || (r.B && r.B.b === gb)); })) continue;
+            var gdist = Math.hypot(gb.x-gmx,gb.y-gmy);
+            if (s.gearPull === gb) gdist -= 1000;
+            if (gdist < pickD) { pick=gb; pickD=gdist; }
+          }
+          s.gearPull = pick;
+          if (pick) {
+            var ptx = gmx, pty = gmy + pick.r + 12;
+            var pdx = ptx-pick.x, pdy=pty-pick.y, pdd=Math.hypot(pdx,pdy), pst=120*DT;
+            if (pdd <= pst) { pick.x=ptx; pick.y=pty; }
+            else { pick.x += pdx/pdd*pst; pick.y += pdy/pdd*pst; }
+            pick.vx=0; pick.vy=0;
+            if (Math.hypot(pick.x-gmx,pick.y-gmy) < pick.r+19 &&
+                Math.hypot(pick.x-gl.a.x,pick.y-gl.a.y) < pick.r+GEAR.TIP+5 &&
+                Math.hypot(pick.x-gl.b.x,pick.y-gl.b.y) < pick.r+GEAR.TIP+5) {
+              popBalloon(s,pick,'gears'); s.gearPull=null;
+            }
+          }
         }
       }
     }
@@ -2712,7 +2745,7 @@ function substep(s) {
         var pA = scisW(scb, bl[0], bl[1]), pB = scisW(scb, bl[2], bl[3]);
         if (segDist(b.x, b.y, pA[0], pA[1], pB[0], pB[1]) < b.r + 1.5) popped = true;
       });
-      if (popped) popBalloon(s, b);
+      if (popped) popBalloon(s, b, 'scissors');
     }
   }
   for (i = 0; i < s.scissors.length; i++) {
@@ -2892,8 +2925,9 @@ function stepFallers(s) {
 }
 function extinguish(s, cd) { if (!cd.lit) return; cd.lit = false; cd.smoke = 50; s.events.push({ type: 'smoke', x: cd.fx, y: cd.fy }); }
 // pop a balloon: it is removed, and any rope tied to it or from it is released so whatever it held falls
-function popBalloon(s, b) {
+function popBalloon(s, b, by) {
   if (!b.alive) return;
+  if (s.goal && s.goal.by) b.poppedBy = by || 'other';
   var popGoal = !!(s.goal && s.goal.kind === 'pop' && b.kind === 'balloon');
   b.alive = false; b.popped = true; b.poppedAt = s.t;
   var popWin = false;
@@ -2908,6 +2942,15 @@ function popBalloon(s, b) {
       popWin = need ? (poppedCount >= need) : (totalCount > 0 && poppedCount === totalCount);
     } else {
       popWin = true;
+    }
+  }
+  if (popGoal && s.goal.by) {
+    if (by !== s.goal.by) s.goalFailed = true;
+    var qualifying = 0;
+    s.bodies.forEach(function (q) { if (q.kind === 'balloon' && q.popped && q.poppedBy === s.goal.by) qualifying++; });
+    popWin = !s.goalFailed && qualifying > 0 && qualifying === (s.goal.count || 0) ? true : false;
+    if (!s.goal.count) {
+      popWin = !s.goalFailed && qualifying > 0 && (!s.goal.all || s.bodies.every(function (q) { return q.kind !== 'balloon' || (q.popped && q.poppedBy === s.goal.by); }));
     }
   }
   s.events.push({ type: 'pop', x: b.x, y: b.y, goal: popGoal ? false : isGoalObject(s, b) });
@@ -3226,7 +3269,7 @@ function step(s) {
     s.bodies.forEach(function (b) {
       if (b.kind !== 'balloon' || !b.alive) return;
       var ddx = b.x - cd.fx, ddy = b.y - cd.fy;
-      if (ddx * ddx + ddy * ddy < (b.r + 4) * (b.r + 4)) popBalloon(s, b);
+      if (ddx * ddx + ddy * ddy < (b.r + 4) * (b.r + 4)) popBalloon(s, b, 'candle');
     });
   });
   s.bodies.forEach(function (b) { if (b.kind !== 'balloon') { if (b.w != null) b.ang += b.w * spin; else if (b.contact) b.ang += b.vx / b.r * spin; } });
@@ -3704,7 +3747,7 @@ function stepDarts(s) {
       if (!b.alive) continue;
       if (b.kind === 'balloon') {
         if (segDist(b.x, b.y, dt.px, dt.py, tipX, tipY) < b.r + 5) {
-          popBalloon(s, b);
+          popBalloon(s, b, 'crossbow');
         }
       }
     }
@@ -12608,10 +12651,11 @@ RG.LAB = RG.LAB.concat([
       "pack": 3,
       "goal": {
         "kind": "pop",
-        "all": true
+        "all": true,
+        "by": "gears"
       },
-      "objective": "Pop both balloons.",
-      "hint": "Pop both balloons.",
+      "objective": "Pop both balloons with the gears.",
+      "hint": "Pop both balloons with the gears.",
       "tray": {
         "drivebelt": 1,
         "pplate": 1,
@@ -12643,7 +12687,7 @@ RG.LAB = RG.LAB.concat([
           "part": "motor",
           "c": 5.1,
           "r": 4.125,
-          "rot": 0,
+          "rot": 1,
           "on": false,
           "ref": "s3"
         },
@@ -12769,7 +12813,7 @@ RG.LAB = RG.LAB.concat([
         },
         {
           "part": "scissors",
-          "c": 2.7,
+          "c": 2.75,
           "r": 7.25,
           "rot": 4,
           "dy": -1.59
@@ -16928,7 +16972,7 @@ function render0() {
   drawHintGhost(ctx, s);
   ctx.textAlign = 'center';
   if (s.jam) { ctx.fillStyle = '#ff6a55'; ctx.font = 'bold 10px system-ui'; ctx.fillText('Gears are jammed!', RG.W / 2, 16); }
-  if (mode === 'run' && sim && !sim.won && !level.free && runTime > 12) {
+  if (mode === 'run' && sim && !sim.won && !level.free && (runTime > 12 || sim.goalFailed)) {
     ctx.fillStyle = SKIN === 'modern' ? '#2a2c30' : TH.text; ctx.font = 'bold 8.5px system-ui'; ctx.fillText('Not quite — tap Reset and try a change', RG.W / 2, 16);
   }
 }
