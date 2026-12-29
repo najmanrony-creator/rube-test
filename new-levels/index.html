@@ -3878,7 +3878,9 @@ function stepDarts(s) {
       if (rp.cut || !rp.b.alive) continue;
       var ax = rp.ax, ay = rp.ay;
       if (rp.a2 && rp.a2.alive) { ax = rp.a2.x; ay = rp.a2.y; }
-      if (segDist(tipX, tipY, ax, ay, rp.b.x, rp.b.y) < 9) {
+      var swD = segDist(tipX, tipY, ax, ay, rp.b.x, rp.b.y);
+      if (s.level && s.level.dartRopeSweep) for (var swK = 0; swK < 6; swK++) swD = Math.min(swD, segDist(dt.px + (tipX - dt.px) * swK / 6, dt.py + (tipY - dt.py) * swK / 6, ax, ay, rp.b.x, rp.b.y));
+      if (swD < 9) {
         rp.cut = true;
         rp.cutAt = { x: tipX, y: tipY };
         rp.taut = false;
@@ -12976,31 +12978,31 @@ RG.LAB = RG.LAB.concat([
       "scenery": [
         {
           "part": "bowling",
-          "c": 5.07,
-          "r": -0.09
+          "c": 5.05,
+          "r": 0.2
         },
         {
           "part": "bowling",
-          "c": 6.03,
-          "r": -0.09
+          "c": 6.25,
+          "r": 0.2
         },
         {
           "part": "balloon",
           "c": 0.51,
-          "r": 3.75,
+          "r": 3.57,
           "id": "bl81"
         },
         {
           "part": "square",
           "c": 0.25,
-          "r": 7.25,
+          "r": 7,
           "id": "sq81"
         },
         {
           "t": "rope",
           "anchor": [
-            30,
-            310
+            36,
+            300
           ],
           "to": "bl81"
         },
@@ -13012,45 +13014,49 @@ RG.LAB = RG.LAB.concat([
         },
         {
           "part": "seesaw",
-          "c": 7.02,
+          "c": 7,
           "r": 7.25,
           "rot": 1
         },
         {
           "part": "bouncy",
-          "c": 3.55,
-          "r": 7
+          "c": 4.5,
+          "r": 7.25,
+          "dx": -38.3,
+          "dy": 0.27
         },
         {
           "part": "bouncy",
-          "c": 7.75,
-          "r": 7
+          "c": 7,
+          "r": 7.25,
+          "dx": 38.3,
+          "dy": 0.27
         }
       ],
       "solution": [
         {
           "part": "plank",
           "c": 9,
-          "r": 2,
+          "r": 2.25,
           "rot": 0
         },
         {
           "part": "crossbow",
           "c": 9,
-          "r": 1.5,
+          "r": 1.75,
           "rot": 4,
           "dy": -3
         },
         {
           "part": "crossbow",
-          "c": 1.75,
+          "c": 1.5,
           "r": 8,
           "rot": 5,
           "dy": 2
         },
         {
           "part": "launcher",
-          "c": 11.75,
+          "c": 12,
           "r": 8,
           "rot": 0,
           "dy": 0
@@ -13058,10 +13064,11 @@ RG.LAB = RG.LAB.concat([
         {
           "part": "curve",
           "c": 11.75,
-          "r": 1,
+          "r": 0.75,
           "rot": 6
         }
-      ]
+      ],
+      "dartRopeSweep": true
     },
     {
       "cols": 14,
