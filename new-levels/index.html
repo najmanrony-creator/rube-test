@@ -532,6 +532,50 @@ html.skin-modern #stage{background:#eef0f3}
 }
 .chip.hinchi{box-shadow:0 0 0 2.5px #f5b938,0 0 14px rgba(245,185,56,0.75)!important;border-color:#f5b938!important;animation:hintPulse 1.1s ease-in-out infinite}
 @keyframes hintPulse{0%,100%{box-shadow:0 0 0 2px #f5b938,0 0 10px rgba(245,185,56,0.55)}50%{box-shadow:0 0 0 3.5px #ffd466,0 0 18px rgba(255,212,102,0.95)}}
+
+
+/* ===== GB-78: landscape cement strips on both sides of the grid + narrower tools panel (Rony, Dec 29) ===== */
+@media (orientation:landscape){
+  html.skin-modern #stage{
+    background-color:#dedede;
+    background-image:url(data:image/webp;base64,UklGRhoEAABXRUJQVlA4IA4EAACwTQCdASoAAgACPj0ejkWiIaEQBAAgA8S0t34+Pds7lhxNaKa/fPe51aiN+fzX+t9gCe0W4LJdrxcnIe+2TkYPrNgu0qBY9Xeed/5Zsz5RBnSl0tKgoKgX7zych+0csCKbhHD14wu0u14wu0u1muPmEtQFwp+9M0RS5B0IoJk4mE+CKIh9vGLGUpMMDVLC7HYShRjGJpjSoIBJ6sJHGQiYPKCk7B3YC8x8BTwv3YH9PbHE5K7BpyzidDeXKBzmlRfCa0N/aUTfgKAYsN0oiGU9dR/7DNRNFi9Ioj6e6iJbImx5nrpks8mJMJB/OrQUzYVpFulCiJh5OuFwiFKon1g0G8CSKRpRneySi6YR+oCJZ6ZHZccJEIicJPTMu4EtrO0NNkaVB+psF2ZROWEQlphDaEZlVOpsOQZRKzkUniKUt7VL5YdHdW+/d6iRUzBQTmbvP1WqU71Av90p0CKUt4iKdYqpP7Vc+QrRxyq8IEJ/XkSImIBI57pPIonkogPInGQ50sYFhOoxRFuB5PVcxALzRonBgYONENmUCVsMx2rbzSBNoJzL0iq7Iih4McrRSffttcJpET/jZmSIV8whsiErPIvLho/U6SL8Tmnc4iEIiifFmm9WaDQTyZ8bMp7YSH3U8AwQj2NcN9IwRFEIgMsIREUGUUQ5KUEGllk5f3/4K8KD9m7EUDSGbpFEZSfkCFlSKCZEETtLtdx6KTRDIpc+E1Q42RsXfB7M7qSvJEREROFwAoHgaP0U9p0+qHuykQiKB0u6VGhREuO3SxlljtQL/WJQ/gKSwg8Fr0UcYlRNQkRTwYDm2t2VNdM9n0k8SqHOcGUQgAAA/u+t0AcZkDMAUYGXRKfrZKaeT+JObNv41YVsPHzPLIrbOPtYMhhYJiW9oMqkgb41Oa0sV3e/csVAQD5LBoTbIP2ZQFwYRSNK9O069VyTcxYO+YSs7YXE2zpeHn752VctWMaWMs6W7BphGfN9YrpSfxOBFqeKBjS9keSJN72xIli8hbJ0iPnUpC7EItpCUa9yEY34cvWNDUi9UeIKbU+WF3IIZm9KwVe/OHHFYJcEMZ+1ARuTF+TNABIvEmyzQ7sy8Iih9r1FkPk2fQtigpD3vetjvLOKU9tRs17vOsB2R7SUrsKTgOomJpgWlLieZrGf5oJzeDPxUrJiMKYbgnAk6+N3AITwPfaF1WFi8IFie/S3na+HSWRExf/ctG7gE08SQU1JiTNGSm5aqRKqNDmHiwSwOxHqwkYOAdHB2EkM3iBxdIQuyfUjFEPLEtgW/d1pwoz788rs/9xO4PPdhFhQnuIuLGoG/JbZQGbkZODBQm/jFmCMGWuoUySBQW+DknuKdSC8A+kjlXx/jmyUPX9rUftIc8iPgAA=);
+    background-size:512px 512px;
+    background-repeat:repeat;
+  }
+  #dock,#dock.compact{width:calc(156px + env(safe-area-inset-right))!important;padding:6px max(5px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) 5px!important}
+  #tray{gap:6px 4px;padding:4px 3px 4px 1px}
+  #tray .chip,#dock.compact #tray .chip{padding:3px 1px 3px}
+  #dock.compact .chip canvas{width:30px!important;height:30px!important}
+  html.skin-modern #tray .chip .lb{font-size:9.5px;line-height:1.08;letter-spacing:0}
+  #tray .chip .n{font-size:9.5px;padding:0 4px;right:-3px}
+  #controls,#dock.compact #controls{gap:5px;padding:5px 0 0}
+  #controls .btn,#dock.compact #controls .btn{height:34px;padding:0 1px}
+  #controls .btn .ic{width:13px;height:13px}
+  html.skin-modern #controls #clearAll .rl,html.skin-modern #controls #reset .rl{font-size:11.5px}
+}
+
+
+/* ===== GB-78: landscape title card moved left so the rising balloon stays fully visible ===== */
+@media (orientation:landscape){
+  .ts-hero{align-self:flex-start;margin-left:max(8px,env(safe-area-inset-left));margin-top:0}
+}
+
+
+/* ===== GB-78: tips never cover the grid (landscape: top bar in place of the goal; portrait: cement band above the grid) ===== */
+#tipNote.tipMoved{position:fixed;bottom:auto;transform:translate(-50%,-50%);z-index:45;transition:opacity .3s}
+#tipNote.tipMoved.show{transform:translate(-50%,-50%)}
+#tipNote.tipLand{font-size:12px;line-height:1.15;padding:3px 10px;border-radius:10px;max-height:38px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+#tipNote.tipPort{max-width:92%}
+html.tip-showing.tip-land #goalInline{visibility:hidden}
+
+/* ===== GB-78: landscape title card about 20% smaller, still on the left ===== */
+@media (orientation:landscape){
+  .ts-hero{transform:scale(.8);transform-origin:left top}
+}
+
+/* GB-78 item 6: bulb pulses while a smart tip is being worked out over several frames */
+@keyframes smartPulse{0%,100%{filter:none}50%{filter:brightness(1.8) drop-shadow(0 0 8px #ffe27a)}}
+#bulb.smartBusy{animation:smartPulse .5s ease-in-out infinite}
 </style></head>
 <body>
 <div id="app">
@@ -714,7 +758,7 @@ var PARTS = {
 };
 var FREE_ORDER = ['bouncy', 'bowling', 'bucket', 'plank', 'dominoes',
   'spring', 'square', 'scissors', 'curve', 'balloon', 'rope', 'fan', 'gear', 'motor', 'drivebelt',
-  'launcher', 'steel', 'conveyor', 'seesaw', 'candle', 'magnet', 'catapult', 'crossbow', 'waterballoon', 'pplate', 'trapdoor'];   // proto10: Drive Belt added; Bell is a level goal prop only   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
+  'launcher', 'steel', 'conveyor', 'seesaw', 'candle', 'magnet', 'catapult', 'crossbow', 'waterballoon', 'pplate', 'trapdoor', 'bell'];   // proto10: Drive Belt added; GB-78: Bell added to Free Play (Rony, Dec 29)   // proto7r: 'Rope + Ball' and 'Balloon + Rope' are replaced by the generic Rope (old saves still build)
 /* proto8: 8 orientations for every rotating part, one rotate tap = 45 degrees clockwise.
    Fan: the head tilts on its stand; rot k blows at k x 45 degrees clockwise from right (0 right, 2 down, 4 left, 6 up). */
 var R2 = Math.SQRT1_2;
@@ -1324,13 +1368,16 @@ function makeGRope(s, it, refObj) {
   rp.len = Math.max(GROPE.MIN, it.len != null ? it.len : Math.hypot(pb[0] - pa[0], pb[1] - pa[1]));
   rp.chain = [];
   for (var i = 0; i <= GROPE.N; i++) { var f = i / GROPE.N, x = pa[0] + (pb[0] - pa[0]) * f, y = pa[1] + (pb[1] - pa[1]) * f; rp.chain.push({ x: x, y: y, px: x, py: y }); }
+  if (s.goal && s.goal.kind === 'pop' && s.goal.afterCut === true) {
+    [A, B].forEach(function (e) { if (e.k === 'ball' && e.b.kind === 'balloon' && e.b.fixed) e.afterCutMovable = true; });
+  }
   rp.ax = pa[0]; rp.ay = pa[1]; rp.bx = pb[0]; rp.by = pb[1];
   return rp;
 }
 // per end: inverse mass along unit direction (nx,ny), velocity, impulse, positional shift
 function gW(e, p, nx, ny) {
   switch (e.k) {
-    case 'ball': return e.b.fixed ? 0 : 1 / e.b.mass;
+    case 'ball': return (e.b.fixed && !e.afterCutMovable) ? 0 : 1 / e.b.mass;
     case 'rb': { var cr = (p[0] - e.rb.x) * ny - (p[1] - e.rb.y) * nx; return e.rb.im + e.rb.iI * cr * cr; }
     case 'plat': { var Mp = e.pl.M || 2 * PUL.MP, un = -e.side * ny; return e.pl.fixed && false ? 0 : un * un / Mp; }
     case 'see': { var cs = (p[0] - e.ss.x) * ny - (p[1] - e.ss.y) * nx; return cs * cs / SEE.I; }
@@ -1348,7 +1395,7 @@ function gV(e, p) {
 }
 function gImp(e, p, jx, jy) {
   switch (e.k) {
-    case 'ball': if (!e.b.fixed) { e.b.vx += jx / e.b.mass; e.b.vy += jy / e.b.mass; } break;
+    case 'ball': if (!(e.b.fixed && !e.afterCutMovable)) { e.b.vx += jx / e.b.mass; e.b.vy += jy / e.b.mass; } break;
     case 'rb': rbApplyImp(e.rb, null, p[0], p[1], jx, jy); e.rb.asleep = false; e.rb.still = 0; break;
     case 'plat': { var pl = e.pl, Mp = pl.M || 2 * PUL.MP, lim = pulleyLimits(pl), dv = (-e.side * jy) / Mp;
       if ((pl.off <= lim[0] + 1e-6 && dv < 0) || (pl.off >= lim[1] - 1e-6 && dv > 0)) break; pl.pv += dv; break; }
@@ -1357,7 +1404,7 @@ function gImp(e, p, jx, jy) {
 }
 function gShift(e, p, dx, dy) {   // positional correction: move the tie point by about (dx,dy) * its inverse mass
   switch (e.k) {
-    case 'ball': if (!e.b.fixed) { e.b.x += dx / e.b.mass; e.b.y += dy / e.b.mass; } break;
+    case 'ball': if (!(e.b.fixed && !e.afterCutMovable)) { e.b.x += dx / e.b.mass; e.b.y += dy / e.b.mass; } break;
     case 'rb': { var rb = e.rb; rb.x += dx * rb.im; rb.y += dy * rb.im; rb.th += ((p[0] - rb.x) * dy - (p[1] - rb.y) * dx) * rb.iI; break; }
     case 'plat': { var pl = e.pl, Mp = pl.M || 2 * PUL.MP, lim = pulleyLimits(pl), no = pl.off + (-e.side * dy) / Mp;
       if (no > lim[1]) no = lim[1]; if (no < lim[0]) no = lim[0]; if (no !== pl.off) { pl.off = no; pulGeom(pl); } break; }
@@ -1379,8 +1426,8 @@ function gropePass(s) {
     pa = gEndPos(rp, A, 0); pb = gEndPos(rp, B, 1);
     var dx2 = pb[0] - pa[0], dy2 = pb[1] - pa[1], d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
     if (d2 > rp.len + 1e-3) {   // the other end hit a stop (a pulley plate at its limit): the ball takes the rest
-      if (B.k === 'ball' && !B.b.fixed) { B.b.x = pa[0] + dx2 / d2 * rp.len; B.b.y = pa[1] + dy2 / d2 * rp.len; pb = [B.b.x, B.b.y]; wb = 1 / B.b.mass; if (A.k === 'plat') wa = 0; K = wa + wb; }
-      else if (A.k === 'ball' && !A.b.fixed) { A.b.x = pb[0] - dx2 / d2 * rp.len; A.b.y = pb[1] - dy2 / d2 * rp.len; pa = [A.b.x, A.b.y]; wa = 1 / A.b.mass; if (B.k === 'plat') wb = 0; K = wa + wb; }
+      if (B.k === 'ball' && !(B.b.fixed && !B.afterCutMovable)) { B.b.x = pa[0] + dx2 / d2 * rp.len; B.b.y = pa[1] + dy2 / d2 * rp.len; pb = [B.b.x, B.b.y]; wb = 1 / B.b.mass; if (A.k === 'plat') wa = 0; K = wa + wb; }
+      else if (A.k === 'ball' && !(A.b.fixed && !A.afterCutMovable)) { A.b.x = pb[0] - dx2 / d2 * rp.len; A.b.y = pb[1] - dy2 / d2 * rp.len; pa = [A.b.x, A.b.y]; wa = 1 / A.b.mass; if (B.k === 'plat') wb = 0; K = wa + wb; }
     }
     var va = gV(A, pa), vb = gV(B, pb), vrel = (vb[0] - va[0]) * nx + (vb[1] - va[1]) * ny;
     if (vrel > 0) { var j = vrel / K; gImp(A, pa, nx * j, ny * j); gImp(B, pb, -nx * j, -ny * j); }
@@ -1903,6 +1950,10 @@ function build(level, placed) {
   markTargetStar(level, s);
   // Dec 14: build-mode preview shows balls resting ON planks / shelves / glass / belts, as the physics does once it runs
   pairPPlates(s, level);
+  if (level && level.oneBallFirstTrapdoor === true && s.trapdoors && s.trapdoors.length) {
+    var firstTD = s.trapdoors.slice().sort(function (a, b) { return a.x - b.x; })[0];
+    firstTD.oneBall = true; firstTD.ballUsed = false; firstTD.ballPrev = [];
+  }
   computePower(s);
   return s;
 }
@@ -2486,11 +2537,16 @@ function pairPPlates(s, level) {
     for (var j = 0; j < devs.length; j++) if (free(devs[j]) && devs[j].o.ref === pp.target) { used.push(devs[j]); return devs[j]; }
     return null;
   });
-  pps.forEach(function (pp, j) {
-    if (pick[j] || pp.target) return;
-    var d = null;
-    for (var q = 0; q < devs.length && !d; q++) if (free(devs[q]) && devs[q].ch === pp.ch) d = devs[q];
-    for (q = 0; q < devs.length && !d; q++) if (free(devs[q])) d = devs[q];
+  /* l87-engine: plates without an explicit target pair left to right (by x), so the wiring does not depend on placement order. */
+  var order = [];
+  pps.forEach(function (pp, j) { if (!pick[j] && !pp.target) order.push(j); });
+  order.sort(function (a, b) { return (pps[a].x - pps[b].x) || (a - b); });
+  var devIdx = devs.map(function (d, k) { return k; });
+  devIdx.sort(function (a, b) { return ((devs[a].o.x || 0) - (devs[b].o.x || 0)) || (a - b); });
+  order.forEach(function (j) {
+    var pp = pps[j], d = null, q, k;
+    for (k = 0; k < devIdx.length && !d; k++) { q = devIdx[k]; if (free(devs[q]) && devs[q].ch === pp.ch) d = devs[q]; }
+    for (k = 0; k < devIdx.length && !d; k++) { q = devIdx[k]; if (free(devs[q])) d = devs[q]; }
     if (d) { used.push(d); pick[j] = d; }
   });
   pps.forEach(function (pp, j) {
@@ -2528,6 +2584,19 @@ function updatePPlates(s) {
       if ((pp2.target && td.ref === pp2.target) || (!pp2.target && td.ch === pp2.ch)) {
         if (pp2.pressed) { wantOpen = true; break; }
       }
+    }
+    if (td.oneBall) {
+      for (var ob = 0; ob < s.bodies.length; ob++) {
+        var obb = s.bodies[ob];
+        if (obb.kind !== 'steel') continue;
+        var prevY = td.ballPrev[ob], lineY = td.y + 10;
+        if (!td.ballUsed && obb.alive && prevY != null && prevY <= lineY && obb.y > lineY && Math.abs(obb.x - td.x) <= TRAPDOOR.HALF + 5) {
+          td.ballUsed = true;
+          if (wantOpen) s.events.push({ type: 'oneBallTrapdoor', x: td.x, y: td.y });
+        }
+        td.ballPrev[ob] = obb.y;
+      }
+      if (td.ballUsed) wantOpen = false;
     }
     if (wantOpen && !td.open) {
       td.open = true; td.openAt = s.t; td.seg.e = 0.05;
@@ -2832,7 +2901,7 @@ function checkGoal(s) {
       var slow = b.vx * b.vx + b.vy * b.vy < BASKET.spd * BASKET.spd;
       b.inB = inside && slow ? (b.inB || 0) + 1 : 0;   // inside the bucket AND at rest for a moment
       if (g.kind === 'free') { if (b.inB >= BASKET.rest && !b.scored) { b.scored = true; bkIn.winAt = s.t; s.events.push({ type: 'bucketWin', x: bkIn.x, y: bkIn.y - bkIn.g.yTop }); } }
-      else if (b.inB >= BASKET.rest && g.who === 'both') { b.restIn = bkIn; }   // p14: both balls must rest in the SAME bucket (checked below)
+      else if (b.inB >= BASKET.rest && (g.who === 'both' || (g.kind === 'basket' && g.all === true))) { b.restIn = bkIn; }   // p14: both balls must rest in the SAME bucket (checked below); l87: all:true = every ball of the goal kind
       else if (b.inB >= BASKET.rest && !goalAlsoOk(s, g)) { s.waitAlso = true; }   // Dec 14: two-part goal: the ball is in, the other part is still missing
       else if (b.inB >= BASKET.rest) { s.won = true; s.winStep = s.t; bkIn.winAt = s.t; s.events.push({ type: 'bucketWin', x: bkIn.x, y: bkIn.y - bkIn.g.yTop }); }
     }
@@ -2845,6 +2914,19 @@ function checkGoal(s) {
   if (!s.won && g.kind === 'basket' && g.who === 'both') {   // p14: bowling + rubber ball at rest inside the same bucket
     var bw = null, bc = null; s.bodies.forEach(function (q) { if (!q.alive || !(q.inB >= BASKET.rest)) return; if (q.kind === 'bowling') bw = q; if (q.kind === 'bouncy') bc = q; });
     if (bw && bc && bw.restIn && bw.restIn === bc.restIn) { s.won = true; s.winStep = s.t; bw.restIn.winAt = s.t; s.events.push({ type: 'bucketWin', x: bw.restIn.x, y: bw.restIn.y - bw.restIn.g.yTop }); }
+    s.bodies.forEach(function (q) { if (!(q.inB >= BASKET.rest)) q.restIn = null; });
+  }
+  if (!s.won && g.kind === 'basket' && g.all === true && g.who !== 'both') {   // l87: every ball of the goal kind (e.g. both steel balls) at rest in the same bucket
+    var grpA = [], sameA = null, allA = true;
+    s.bodies.forEach(function (q) {
+      if (g.num != null && q.num !== g.num) return;
+      if (g.who !== 'any' && g.who !== q.kind && !(g.who === 'ball' && q.kind !== 'balloon')) return;
+      grpA.push(q);
+      if (!q.alive || !(q.inB >= BASKET.rest) || !q.restIn) allA = false;
+      else if (!sameA) sameA = q.restIn;
+      else if (sameA !== q.restIn) allA = false;
+    });
+    if (grpA.length && allA && sameA && goalAlsoOk(s, g)) { s.won = true; s.winStep = s.t; sameA.winAt = s.t; s.events.push({ type: 'bucketWin', x: sameA.x, y: sameA.y - sameA.g.yTop }); }
     s.bodies.forEach(function (q) { if (!(q.inB >= BASKET.rest)) q.restIn = null; });
   }
   if (s.won) s.events.push({ type: 'win' });
@@ -2925,6 +3007,19 @@ function stepFallers(s) {
 }
 function extinguish(s, cd) { if (!cd.lit) return; cd.lit = false; cd.smoke = 50; s.events.push({ type: 'smoke', x: cd.fx, y: cd.fy }); }
 // pop a balloon: it is removed, and any rope tied to it or from it is released so whatever it held falls
+// Pop goal with afterCut: true. Check before the pop releases the balloon's ropes.
+function balloonStillTied(s, b) {
+  if ((s.ropes || []).some(function (rp) {
+    return !rp.cut && (rp.b === b || rp.a2 === b || (rp.tieBalloon && b._id === rp.tieBalloon));
+  })) return true;
+  // Generic rope with two named ends, for example balloon to square block.
+  return (s.gropes || []).some(function (gr) {
+    if (gr.cut) return false;
+    var A = gr.A, B = gr.B;
+    return !!((A && A.k === 'ball' && A.b === b && B && gTied(B)) ||
+              (B && B.k === 'ball' && B.b === b && A && gTied(A)));
+  });
+}
 function popBalloon(s, b, by) {
   if (!b.alive) return;
   if (s.goal && s.goal.by) b.poppedBy = by || 'other';
@@ -2953,7 +3048,21 @@ function popBalloon(s, b, by) {
       popWin = !s.goalFailed && qualifying > 0 && (!s.goal.all || s.bodies.every(function (q) { return q.kind !== 'balloon' || (q.popped && q.poppedBy === s.goal.by); }));
     }
   }
-  s.events.push({ type: 'pop', x: b.x, y: b.y, goal: popGoal ? false : isGoalObject(s, b) });
+  var earlyPop = false;
+  if (popGoal && s.goal.afterCut === true) {
+    if (balloonStillTied(s, b)) { b.poppedTied = true; earlyPop = true; }
+    var validPop = function (q) {
+      return q.kind === 'balloon' && q.popped === true && !q.poppedTied && (!s.goal.by || q.poppedBy === s.goal.by);
+    };
+    var valid = s.bodies.filter(validPop).length;
+    var required = s.goal.count || 0;
+    if (required > 1 || (required && s.goal.by)) popWin = valid >= required && (!s.goal.by || !s.goalFailed);
+    else if (s.goal.all) popWin = valid > 0 && s.bodies.every(function (q) { return q.kind !== 'balloon' || validPop(q); }) && (!s.goal.by || !s.goalFailed);
+    else popWin = !earlyPop && validPop(b) && (!s.goal.by || !s.goalFailed);
+    if (!popWin && s.bodies.some(function (q) { return q.kind === 'balloon' && q.poppedTied; }) &&
+        (s.goal.all || !s.bodies.some(function (q) { return q.kind === 'balloon' && q.alive; }))) s.goalFailed = true;
+  }
+  s.events.push({ type: 'pop', x: b.x, y: b.y, goal: earlyPop ? true : popGoal ? false : isGoalObject(s, b) });
   if (popWin && !s.won) { s.won = true; s.winStep = s.t; s.events.push({ type: 'win' }); }
   s.ropes.forEach(function (rp) { if (rp.b === b || rp.a2 === b || (rp.tieBalloon && b._id === rp.tieBalloon)) { rp.cut = true; rp.cutAt = { x: b.x, y: b.y }; rp.taut = false; } });
 }
@@ -12844,9 +12953,1030 @@ RG.LAB = RG.LAB.concat([
           "rot": 1
         }
       ]
+    },
+    {
+      "sky": 180,
+      "cols": 14,
+      "rows": 9,
+      "lab": "S81",
+      "name": "Level 81",
+      "pack": 3,
+      "goal": {
+        "kind": "pop",
+        "afterCut": true
+      },
+      "objective": "Set the balloon free, then pop it.",
+      "hint": "Set the balloon free, then pop it.",
+      "tray": {
+        "plank": 1,
+        "crossbow": 2,
+        "launcher": 1,
+        "curve": 1
+      },
+      "scenery": [
+        {
+          "part": "bowling",
+          "c": 5.07,
+          "r": -0.09
+        },
+        {
+          "part": "bowling",
+          "c": 6.03,
+          "r": -0.09
+        },
+        {
+          "part": "balloon",
+          "c": 0.51,
+          "r": 3.75,
+          "id": "bl81"
+        },
+        {
+          "part": "square",
+          "c": 0.25,
+          "r": 7.25,
+          "id": "sq81"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            30,
+            310
+          ],
+          "to": "bl81"
+        },
+        {
+          "part": "seesaw",
+          "c": 4.5,
+          "r": 7.25,
+          "rot": 2
+        },
+        {
+          "part": "seesaw",
+          "c": 7.02,
+          "r": 7.25,
+          "rot": 1
+        },
+        {
+          "part": "bouncy",
+          "c": 3.55,
+          "r": 7
+        },
+        {
+          "part": "bouncy",
+          "c": 7.75,
+          "r": 7
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 9,
+          "r": 2,
+          "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 9,
+          "r": 1.5,
+          "rot": 4,
+          "dy": -3
+        },
+        {
+          "part": "crossbow",
+          "c": 1.75,
+          "r": 8,
+          "rot": 5,
+          "dy": 2
+        },
+        {
+          "part": "launcher",
+          "c": 11.75,
+          "r": 8,
+          "rot": 0,
+          "dy": 0
+        },
+        {
+          "part": "curve",
+          "c": 11.75,
+          "r": 1,
+          "rot": 6
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S83",
+      "name": "Level 83",
+      "pack": 3,
+      "goal": {
+        "kind": "pop",
+        "all": true
+      },
+      "objective": "Pop both balloons.",
+      "hint": "Pop both balloons.",
+      "tray": {
+        "plank": 2,
+        "candle": 1,
+        "crossbow": 1,
+        "steel": 1
+      },
+      "scenery": [
+        {
+          "part": "plank",
+          "c": 7.25,
+          "r": 0.25,
+          "rot": 7
+        },
+        {
+          "part": "bowling",
+          "c": 7.43,
+          "r": -0.447
+        },
+        {
+          "t": "block",
+          "x": 165,
+          "y": 180,
+          "w": 50,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 6.4,
+          "r": 6.25,
+          "id": "a83"
+        },
+        {
+          "t": "block",
+          "x": 350,
+          "y": 280,
+          "w": 100,
+          "h": 10
+        },
+        {
+          "part": "balloon",
+          "c": 13,
+          "r": 5.65,
+          "id": "b83"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            540,
+            358
+          ],
+          "to": "b83"
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 6,
+          "r": 3,
+          "rot": 1
+        },
+        {
+          "part": "plank",
+          "c": 4.25,
+          "r": 1.5,
+          "rot": 1
+        },
+        {
+          "part": "candle",
+          "c": 4.5,
+          "r": 3.5,
+          "rot": 0,
+          "dy": 4
+        },
+        {
+          "part": "crossbow",
+          "c": 9.75,
+          "r": 6,
+          "rot": 0,
+          "dy": 4
+        }
+      ],
+      "sky": 80
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S84",
+      "name": "Level 84",
+      "pack": 3,
+      "goal": {
+        "kind": "douse"
+      },
+      "objective": "Put out both candles.",
+      "hint": "Put out both candles.",
+      "tray": {
+        "plank": 3,
+        "crossbow": 1,
+        "steel": 1,
+        "fan": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 256,
+          "y": 80,
+          "w": 48,
+          "h": 10
+        },
+        {
+          "part": "waterballoon",
+          "c": 6.5,
+          "r": 1.175
+        },
+        {
+          "t": "block",
+          "x": 460,
+          "y": 80,
+          "w": 80,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 116,
+          "y": 260,
+          "w": 88,
+          "h": 10
+        },
+        {
+          "part": "candle",
+          "c": 3.5,
+          "r": 5.4,
+          "dy": 8
+        },
+        {
+          "t": "block",
+          "x": 356,
+          "y": 260,
+          "w": 88,
+          "h": 10
+        },
+        {
+          "part": "candle",
+          "c": 9.5,
+          "r": 5.4,
+          "dy": 8
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 6.5,
+          "r": 3,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 4.75,
+          "r": 4,
+          "rot": 7
+        },
+        {
+          "part": "plank",
+          "c": 8.25,
+          "r": 4,
+          "rot": 1
+        },
+        {
+          "part": "crossbow",
+          "c": 11.75,
+          "r": 1,
+          "rot": 4,
+          "dy": 4
+        },
+        {
+          "part": "steel",
+          "c": 12.5,
+          "r": 0.5,
+          "rot": 0
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S85",
+      "name": "Level 85",
+      "pack": 3,
+      "goal": {
+        "kind": "basket",
+        "who": "steel"
+      },
+      "objective": "Get the steel ball into the bucket.",
+      "hint": "Get the steel ball into the bucket.",
+      "tray": {
+        "bowling": 1,
+        "bouncy": 1,
+        "plank": 2,
+        "curve": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 78,
+          "y": 305,
+          "w": 82,
+          "h": 10
+        },
+        {
+          "t": "block",
+          "x": 78,
+          "y": 315,
+          "w": 10,
+          "h": 45
+        },
+        {
+          "part": "pplate",
+          "c": 2.5,
+          "r": 8.25,
+          "rot": 0
+        },
+        {
+          "part": "conveyor",
+          "c": 9,
+          "r": 2,
+          "rot": 0,
+          "ppCh": "a"
+        },
+        {
+          "part": "steel",
+          "c": 9.25,
+          "r": 1.55,
+          "rot": 0
+        },
+        {
+          "t": "block",
+          "x": 345,
+          "y": 300,
+          "w": 90,
+          "h": 60
+        },
+        {
+          "t": "basket",
+          "c": 9.25,
+          "r": 6.5,
+          "ball": "steel"
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 3,
+          "r": 4.25,
+          "rot": 1
+        },
+        {
+          "part": "curve",
+          "c": 5,
+          "r": 6.5,
+          "rot": 3
+        },
+        {
+          "part": "plank",
+          "c": 11.75,
+          "r": 3.75,
+          "rot": 7
+        },
+        {
+          "part": "bowling",
+          "c": 2.5,
+          "r": 3,
+          "rot": 0
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S86",
+      "name": "Level 86",
+      "pack": 3,
+      "goal": {
+        "kind": "basket",
+        "who": "steel",
+        "also": "bell"
+      },
+      "objective": "Ring the bell and get the steel ball into the bucket.",
+      "hint": "Ring the bell and get the steel ball into the bucket.",
+      "tray": {
+        "drivebelt": 1,
+        "gear": 2,
+        "plank": 1,
+        "bouncy": 1,
+        "fan": 1
+      },
+      "scenery": [
+        {
+          "part": "conveyor",
+          "c": 6.5,
+          "r": 1.5,
+          "rot": 0,
+          "id": "up86"
+        },
+        {
+          "part": "steel",
+          "c": 6.75,
+          "r": 1.05
+        },
+        {
+          "part": "conveyor",
+          "c": 4.5,
+          "r": 4.2,
+          "rot": 1,
+          "id": "lo86"
+        },
+        {
+          "part": "bowling",
+          "c": 4.5,
+          "r": 3.6
+        },
+        {
+          "t": "block",
+          "x": 50,
+          "y": 120,
+          "w": 150,
+          "h": 10
+        },
+        {
+          "part": "motor",
+          "c": 2,
+          "r": 2,
+          "rot": 1,
+          "id": "m86",
+          "dy": 7
+        },
+        {
+          "t": "block",
+          "x": 30,
+          "y": 260,
+          "w": 100,
+          "h": 10
+        },
+        {
+          "part": "bell",
+          "c": 1.5,
+          "r": 5.5,
+          "dy": 3
+        },
+        {
+          "part": "bucket",
+          "c": 12.5,
+          "r": 8,
+          "id": "bk86",
+          "dy": 0
+        }
+      ],
+      "solution": [
+        {
+          "part": "gear",
+          "c": 5.5,
+          "r": 2.4,
+          "rot": 0,
+          "id": "a86"
+        },
+        {
+          "part": "gear",
+          "c": 5.5,
+          "r": 3.3,
+          "rot": 0,
+          "id": "b86"
+        },
+        {
+          "part": "plank",
+          "c": 9.25,
+          "r": 3,
+          "rot": 1
+        },
+        {
+          "part": "bouncy",
+          "c": 2.75,
+          "r": 0.75,
+          "rot": 0
+        },
+        {
+          "part": "drivebelt",
+          "from": "m86",
+          "to": "a86"
+        }
+      ]
+    },
+    {
+      "sky": 180,
+      "cols": 14,
+      "rows": 9,
+      "lab": "S87",
+      "name": "Level 87",
+      "pack": 3,
+      "goal": {
+        "kind": "basket",
+        "who": "steel",
+        "all": true
+      },
+      "objective": "Get both steel balls into the bucket.",
+      "hint": "Get both steel balls into the bucket.",
+      "tray": {
+        "bouncy": 1,
+        "bowling": 1,
+        "plank": 4,
+        "pplate": 2,
+        "catapult": 1
+      },
+      "scenery": [
+        {
+          "part": "plank",
+          "c": 1.75,
+          "r": -0.99,
+          "rot": 1
+        },
+        {
+          "part": "plank",
+          "c": 3.794,
+          "r": -0.155,
+          "rot": 1
+        },
+        {
+          "part": "steel",
+          "c": 1.5,
+          "r": -1.46
+        },
+        {
+          "part": "steel",
+          "c": 3.97,
+          "r": -0.47
+        },
+        {
+          "part": "trapdoor",
+          "c": 5.775,
+          "r": 0.188,
+          "rot": 0,
+          "ppCh": "a"
+        },
+        {
+          "part": "trapdoor",
+          "c": 7.825,
+          "r": 0.189,
+          "rot": 0,
+          "ppCh": "b"
+        },
+        {
+          "part": "square",
+          "c": 8.895,
+          "r": -0.066
+        },
+        {
+          "part": "bucket",
+          "c": 12.52,
+          "r": 8,
+          "loose": true
+        },
+        {
+          "part": "plank",
+          "c": 10,
+          "r": 7.35,
+          "rot": 4
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 0.25,
+          "r": 1.75,
+          "rot": 2
+        },
+        {
+          "part": "plank",
+          "c": 2.5,
+          "r": 3.5,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 4.7,
+          "r": 3.5,
+          "rot": 0
+        },
+        {
+          "part": "pplate",
+          "c": 2.25,
+          "r": 3,
+          "rot": 0
+        },
+        {
+          "part": "pplate",
+          "c": 4.5,
+          "r": 3,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 0.75,
+          "r": 7.5,
+          "rot": 1
+        },
+        {
+          "part": "catapult",
+          "c": 7,
+          "r": 8,
+          "rot": 0,
+          "dy": -4,
+          "tension": 2
+        },
+        {
+          "part": "bouncy",
+          "c": 0,
+          "r": -0.5
+        },
+        {
+          "part": "bowling",
+          "c": 0,
+          "r": 3
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S88",
+      "name": "Level 88",
+      "pack": 3,
+      "goal": {
+        "kind": "basket",
+        "who": "steel"
+      },
+      "objective": "Get the steel ball into the bucket.",
+      "hint": "Get the steel ball into the bucket.",
+      "tray": {
+        "bowling": 1,
+        "plank": 3,
+        "scissors": 1
+      },
+      "scenery": [
+        {
+          "part": "seesaw",
+          "c": 4,
+          "r": 4,
+          "rot": 2,
+          "id": "sw88"
+        },
+        {
+          "part": "steel",
+          "c": 4,
+          "r": 4,
+          "dx": -38
+        },
+        {
+          "part": "balloon",
+          "c": 2.5,
+          "r": 0.5,
+          "id": "bl88"
+        },
+        {
+          "t": "rope",
+          "ends": [
+            {
+              "to": "bl88"
+            },
+            {
+              "to": "sw88",
+              "ox": -40,
+              "oy": 18
+            }
+          ]
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            110,
+            358
+          ],
+          "to": "bl88"
+        },
+        {
+          "t": "basket",
+          "c": 8,
+          "r": 8,
+          "ball": "steel"
+        },
+        {
+          "t": "block",
+          "x": 285,
+          "y": 280,
+          "w": 55,
+          "h": 10
+        }
+      ],
+      "solution": [
+        {
+          "part": "scissors",
+          "c": 3,
+          "r": 7.5,
+          "rot": 6,
+          "dy": 1.1000000000000227
+        },
+        {
+          "part": "plank",
+          "c": 5,
+          "r": 6.75,
+          "rot": 7
+        },
+        {
+          "part": "plank",
+          "c": 6.5,
+          "r": 5.5,
+          "rot": 1
+        },
+        {
+          "part": "plank",
+          "c": 9.25,
+          "r": 6.75,
+          "rot": 6
+        },
+        {
+          "part": "bowling",
+          "c": 5.25,
+          "r": 5.75,
+          "rot": 0
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S89",
+      "name": "Level 89",
+      "pack": 3,
+      "goal": {
+        "kind": "basket",
+        "who": "bowling"
+      },
+      "objective": "Get the bowling ball into the bucket.",
+      "hint": "Get the bowling ball into the bucket.",
+      "tray": {
+        "plank": 3,
+        "dominoes": 1
+      },
+      "scenery": [
+        {
+          "t": "block",
+          "x": 30,
+          "y": 120,
+          "w": 280,
+          "h": 10
+        },
+        {
+          "part": "dominoes",
+          "c": 1.25,
+          "r": 2.65
+        },
+        {
+          "part": "dominoes",
+          "c": 1.75,
+          "r": 2.65
+        },
+        {
+          "part": "dominoes",
+          "c": 2.25,
+          "r": 2.65
+        },
+        {
+          "part": "dominoes",
+          "c": 3.5,
+          "r": 2.65
+        },
+        {
+          "part": "dominoes",
+          "c": 4,
+          "r": 2.65
+        },
+        {
+          "part": "dominoes",
+          "c": 4.5,
+          "r": 2.65
+        },
+        {
+          "part": "fan",
+          "c": 5.5,
+          "r": 1.5,
+          "rot": 0,
+          "dy": 3
+        },
+        {
+          "part": "steel",
+          "c": 6.75,
+          "r": 2.25
+        },
+        {
+          "part": "catapult",
+          "c": 8.5,
+          "r": 8,
+          "rot": 1,
+          "tension": 2,
+          "payload": "bowling",
+          "dy": -4
+        },
+        {
+          "t": "basket",
+          "c": 1.25,
+          "r": 8,
+          "ball": "bowling"
+        },
+        {
+          "part": "steel",
+          "c": 0.25,
+          "r": 0.5
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 0.75,
+          "r": 1.25,
+          "rot": 1
+        },
+        {
+          "part": "dominoes",
+          "c": 2.75,
+          "r": 2.5,
+          "rot": 0,
+          "dy": 4
+        },
+        {
+          "part": "plank",
+          "c": 8,
+          "r": 3.75,
+          "rot": 0
+        },
+        {
+          "part": "plank",
+          "c": 4,
+          "r": 6.5,
+          "rot": 7
+        }
+      ]
+    },
+    {
+      "cols": 14,
+      "rows": 9,
+      "lab": "S90",
+      "name": "Level 90",
+      "pack": 3,
+      "sky": 100,
+      "goal": {
+        "kind": "douse"
+      },
+      "objective": "Put out the candle.",
+      "hint": "Put out the candle.",
+      "tray": {
+        "scissors": 1,
+        "conveyor": 1,
+        "dominoes": 2,
+        "crossbow": 3,
+        "plank": 2,
+        "launcher": 1
+      },
+      "scenery": [
+        {
+          "part": "plank",
+          "c": 2.5,
+          "r": -1.25,
+          "rot": 0
+        },
+        {
+          "part": "waterballoon",
+          "c": 2.35,
+          "r": -1.76
+        },
+        {
+          "part": "plank",
+          "c": 2.5,
+          "r": 0.25,
+          "rot": 0
+        },
+        {
+          "part": "candle",
+          "c": 2.5,
+          "r": -0.3,
+          "dy": -1
+        },
+        {
+          "part": "seesaw",
+          "c": 1.5,
+          "r": 1.75,
+          "rot": 0
+        },
+        {
+          "part": "steel",
+          "c": 1.5,
+          "r": 1.43
+        },
+        {
+          "part": "balloon",
+          "c": 1.25,
+          "r": 4.3,
+          "id": "rb90"
+        },
+        {
+          "t": "rope",
+          "anchor": [
+            60,
+            354
+          ],
+          "to": "rb90"
+        },
+        {
+          "part": "curve",
+          "c": 8.75,
+          "r": 6.5,
+          "rot": 1
+        },
+        {
+          "part": "bowling",
+          "c": 9,
+          "r": 5.72
+        },
+        {
+          "part": "plank",
+          "c": 12.25,
+          "r": 3,
+          "rot": 0
+        }
+      ],
+      "solution": [
+        {
+          "part": "plank",
+          "c": 7.25,
+          "r": -1.25,
+          "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 7.75,
+          "r": -1.75,
+          "rot": 4,
+          "dy": -3
+        },
+        {
+          "part": "conveyor",
+          "c": 4.5,
+          "r": 2.5,
+          "rot": 0
+        },
+        {
+          "part": "dominoes",
+          "c": 4.25,
+          "r": 2.5,
+          "rot": 0,
+          "dy": -2
+        },
+        {
+          "part": "dominoes",
+          "c": 4.87,
+          "r": 2.5,
+          "rot": 0,
+          "dy": -2
+        },
+        {
+          "part": "plank",
+          "c": 7,
+          "r": 3,
+          "rot": 0
+        },
+        {
+          "part": "crossbow",
+          "c": 7.5,
+          "r": 2.5,
+          "rot": 0,
+          "dy": -3
+        },
+        {
+          "part": "crossbow",
+          "c": 12.75,
+          "r": 2.5,
+          "rot": 5,
+          "dy": -3
+        },
+        {
+          "part": "scissors",
+          "c": 1.25,
+          "r": 7.75,
+          "rot": 5,
+          "dy": -4.873394257362577
+        },
+        {
+          "part": "launcher",
+          "c": 12.25,
+          "r": 8,
+          "rot": 6,
+          "dy": 0
+        }
+      ]
     }
   ];
-  P2.forEach(function (L) { L.pack = 2; RG.LAB.push(L); });
+  P2.forEach(function (L) { if (!/^S(8[1-9]|90)$/.test(L.lab || "")) L.pack = 2; RG.LAB.push(L); });   // merge: S81-S90 keep pack 3
 })();
 
 </script>
@@ -13724,6 +14854,7 @@ function resize() {
   var landNow = isLand(); if (landNow !== lastLand) { lastLand = landNow; if (level && mode !== 'select') buildTray(); }
   $('app').classList.toggle('wantland', !!(level && RG.LAND && window.innerHeight > window.innerWidth && !rotDismissed));   // portrait phone on a landscape board: slim 'rotate your phone' tip
   w = st.clientWidth; h = st.clientHeight;
+  if (window.innerWidth > window.innerHeight) w = Math.max(1, w - 48);   // GB-78 landscape cement: size the grid as with the old 204px dock (panel now 156px); the freed 48px becomes two equal cement strips
   var wantVH = Math.ceil(h / w * RG.W);   // world height that fills the width
   RG.setVH(wantVH);
   var fitW = w / RG.W;
@@ -13805,7 +14936,7 @@ function isLab(i) { return i >= LAB0; }
 function LV(i) { return isLab(i) ? (RG.LAB || [])[i - LAB0] : RG.LEVELS[i]; }
 
 /* ===== iPhone v2: 20-level 14x9 campaign + progressive Free Play tool unlocks ===== */
-var CAMP_SPEC = [["N","T1","Level 1"],["N","T2","Level 2"],["N","T3","Level 3"],["N","T4","Level 4"],["N","T5","Level 5"],["N","T6","Level 6"],["N","P1","Level 7"],["N","N2","Level 8"],["N","N4","Level 9"],["N","H3","Level 10"],["N","P2","Level 11"],["N","N6","Level 12"],["N","N5","Level 13"],["N","P3","Level 14"],["N","P4","Level 15"],["N","H2","Level 16"],["N","H1","Level 17"],["N","N3","Level 18"],["N","N1","Level 19"],["lab","S25","Level 20"],["lab","S21","Level 21"],["lab","S22","Level 22"],["lab","S23","Level 23"],["lab","S24","Level 24"],["N","R","Level 25"],["lab","S26","Level 26"],["lab","S27","Level 27"],["lab","S28","Level 28"],["lab","S29","Level 29"],["lab","S30","Level 30"],["lab","S31","Level 31"],["lab","S32","Level 32"],["lab","S33","Level 33"],["lab","S34","Level 34"],["lab","S35","Level 35"],["lab","S36","Level 36"],["lab","S37","Level 37"],["lab","S38","Level 38"],["lab","S39","Level 39"],["lab","S40","Level 40"],["lab","S41","Level 41"],["lab","S42","Level 42"],["lab","S43","Level 43"],["lab","S44","Level 44"],["lab","S45","Level 45"],["lab","S46","Level 46"],["lab","S47","Level 47"],["lab","S48","Level 48"],["lab","S49","Level 49"],["lab","S50","Level 50"],["lab","S51","Level 51"],["lab","S52","Level 52"],["lab","S53","Level 53"],["lab","S54","Level 54"],["lab","S55","Level 55"],["lab","S56","Level 56"],["lab","S57","Level 57"],["lab","S58","Level 58"],["lab","S59","Level 59"],["lab","S60","Level 60"],["lab","S61","Level 61"],["lab","S62","Level 62"],["lab","S63","Level 63"],["lab","S64","Level 64"],["lab","S65","Level 65"],["lab","S66","Level 66"],["lab","S67","Level 67"],["lab","S68","Level 68"],["lab","S69","Level 69"],["lab","S70","Level 70"],["lab","S71","Level 71"],["lab","S72","Level 72"],["lab","S73","Level 73"],["lab","S74","Level 74"],["lab","S75","Level 75"],["lab","S76","Level 76"],["lab","S77","Level 77"],["lab","S78","Level 78"],["lab","S79","Level 79"],["lab","S80","Level 80"]];
+var CAMP_SPEC = [["N","T1","Level 1"],["N","T2","Level 2"],["N","T3","Level 3"],["N","T4","Level 4"],["N","T5","Level 5"],["N","T6","Level 6"],["N","P1","Level 7"],["N","N2","Level 8"],["N","N4","Level 9"],["N","H3","Level 10"],["N","P2","Level 11"],["N","N6","Level 12"],["N","N5","Level 13"],["N","P3","Level 14"],["N","P4","Level 15"],["N","H2","Level 16"],["N","H1","Level 17"],["N","N3","Level 18"],["N","N1","Level 19"],["lab","S25","Level 20"],["lab","S21","Level 21"],["lab","S22","Level 22"],["lab","S23","Level 23"],["lab","S24","Level 24"],["N","R","Level 25"],["lab","S26","Level 26"],["lab","S27","Level 27"],["lab","S28","Level 28"],["lab","S29","Level 29"],["lab","S30","Level 30"],["lab","S31","Level 31"],["lab","S32","Level 32"],["lab","S33","Level 33"],["lab","S34","Level 34"],["lab","S35","Level 35"],["lab","S36","Level 36"],["lab","S37","Level 37"],["lab","S38","Level 38"],["lab","S39","Level 39"],["lab","S40","Level 40"],["lab","S41","Level 41"],["lab","S42","Level 42"],["lab","S43","Level 43"],["lab","S44","Level 44"],["lab","S45","Level 45"],["lab","S46","Level 46"],["lab","S47","Level 47"],["lab","S48","Level 48"],["lab","S49","Level 49"],["lab","S50","Level 50"],["lab","S51","Level 51"],["lab","S52","Level 52"],["lab","S53","Level 53"],["lab","S54","Level 54"],["lab","S55","Level 55"],["lab","S56","Level 56"],["lab","S57","Level 57"],["lab","S58","Level 58"],["lab","S59","Level 59"],["lab","S60","Level 60"],["lab","S61","Level 61"],["lab","S62","Level 62"],["lab","S63","Level 63"],["lab","S64","Level 64"],["lab","S65","Level 65"],["lab","S66","Level 66"],["lab","S67","Level 67"],["lab","S68","Level 68"],["lab","S69","Level 69"],["lab","S70","Level 70"],["lab","S71","Level 71"],["lab","S72","Level 72"],["lab","S73","Level 73"],["lab","S74","Level 74"],["lab","S75","Level 75"],["lab","S76","Level 76"],["lab","S77","Level 77"],["lab","S78","Level 78"],["lab","S79","Level 79"],["lab","S80","Level 80"],["lab","S81","Level 81"],["lab","S83","Level 83"],["lab","S84","Level 84"],["lab","S85","Level 85"],["lab","S86","Level 86"],["lab","S87","Level 87"],["lab","S88","Level 88"],["lab","S89","Level 89"],["lab","S90","Level 90"]];
 var activePack = 1;
 var CAMP = null;
 function campInit() {
@@ -13851,7 +14982,13 @@ function showFreeToast(msg) {
   clearTimeout(freeToastT);
   freeToastT = setTimeout(function () { el.classList.remove('show'); }, 2200);
 }
-function lvTitle(i) { if (campPos(i) >= 0) return 'Level ' + (campPos(i) + 1);  if (isLab(i)) return LV(i).rony ? LV(i).name : LV(i).hard ? 'Hard ' + LV(i).lab + ': ' + LV(i).name : LV(i).nb ? LV(i).lab + ': ' + LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))); var L = LV(i); if (L && L.classic) return 'Classic ' + L.classic; return 'Level ' + (i + 1) + (L && L.name ? ': ' + L.name : ''); }
+/* engine-81-90: keep the real numbers of Levels 81-90 in partial test builds. */
+function campNumber(pos) {
+  var sp = CAMP_SPEC[pos];
+  if (pos >= 80 && sp && /^S(8[1-9]|90)$/.test(sp[1])) return Number(sp[1].slice(1));
+  return pos + 1;
+}
+function lvTitle(i) { if (campPos(i) >= 0) return 'Level ' + campNumber(campPos(i));  if (isLab(i)) return LV(i).rony ? LV(i).name : LV(i).hard ? 'Hard ' + LV(i).lab + ': ' + LV(i).name : LV(i).nb ? LV(i).lab + ': ' + LV(i).name : 'Challenge ' + (LV(i).lab || ('P' + (i - LAB0 + 1))); var L = LV(i); if (L && L.classic) return 'Classic ' + L.classic; return 'Level ' + (i + 1) + (L && L.name ? ': ' + L.name : ''); }
 function hasNextLv(i) { if (campPos(i) >= 0) return nextLv(i) >= 0;  if (!isLab(i) && RG.HIDE_CLASSIC) return i + 1 < (RG.NNEW || RG.LEVELS.length); return isLab(i) ? (RG.LAB || [])[i - LAB0 + 1] && !(RG.LAB || [])[i - LAB0 + 1].rony && !!(RG.LAB || [])[i - LAB0 + 1].hard === !!LV(i).hard ? true : false : i + 1 < RG.LEVELS.length; }
 
 function objectiveOf(lv) {
@@ -14269,8 +15406,31 @@ function layoutSelButtons() {
 /* ---------- generic Rope (proto7r): drop it, then drag each end handle onto a part; tap an end to untie it ---------- */
 var ropeDrag = null;   // { i, end, sx, sy, moved, x, y, tgt }
 var ropeTipAt = 0, tipTimer = null;
-function tip(txt, ms) { if (txt && txt.indexOf('Hint:') === 0) { showHintGoal(txt, ms); return; } var el = $('tipNote'); if (!el) return; el.textContent = txt; el.classList.add('show'); clearTimeout(tipTimer); tipTimer = setTimeout(function () { el.classList.remove('show'); }, ms || 3800); }
-function hideTip() { var el = $('tipNote'); if (el) el.classList.remove('show'); clearTimeout(tipTimer); }
+/* GB-78 tips off the grid: move #tipNote to <body> and place it (landscape: centered in the black top bar between the level name and the bulb, goal hidden meanwhile; portrait: middle of the cement band above the grid). */
+function placeTipNote() {
+  var el = $('tipNote'); if (!el) return;
+  if (el.parentNode !== document.body) document.body.appendChild(el);
+  var land = window.innerWidth > window.innerHeight;
+  el.classList.add('tipMoved'); el.classList.toggle('tipLand', land); el.classList.toggle('tipPort', !land);
+  document.documentElement.classList.toggle('tip-land', land);
+  if (land) {
+    var hr = document.querySelector('header').getBoundingClientRect(), tr = $('title').getBoundingClientRect(), br = $('bulb').getBoundingClientRect();
+    var lo = tr.right + 8, hi = br.left - 8;
+    el.style.fontSize = '';
+    el.style.left = ((lo + hi) / 2) + 'px'; el.style.top = (hr.top + hr.height / 2) + 'px';
+    el.style.maxWidth = Math.max(120, hi - lo) + 'px';
+    for (var fs = 12; fs >= 9 && el.scrollHeight > el.clientHeight + 1 && fs > 9; fs -= 0.5) el.style.fontSize = (fs - 0.5) + 'px';
+  } else {
+    var st = $('stage').getBoundingClientRect(), fr = $('frame').getBoundingClientRect();
+    var rt = $('rotTip'), rb = (rt && rt.getBoundingClientRect().height > 0) ? rt.getBoundingClientRect().bottom : st.top;   // stay below the 'rotate your phone' banner
+    var top = Math.max(st.top, rb), bot = fr.top;
+    if (bot - top < 30) { top = fr.bottom; bot = st.bottom; }   // no band above the grid: use the band below it
+    el.style.left = (fr.left + fr.width / 2) + 'px'; el.style.top = ((top + bot) / 2) + 'px'; el.style.maxWidth = '';
+  }
+}
+function tip(txt, ms) { if (txt && txt.indexOf('Hint:') === 0) { showHintGoal(txt, ms); return; } var el = $('tipNote'); if (!el) return; el.textContent = txt; placeTipNote(); el.classList.add('show'); document.documentElement.classList.add('tip-showing'); clearTimeout(tipTimer); tipTimer = setTimeout(function () { el.classList.remove('show'); document.documentElement.classList.remove('tip-showing'); }, ms || 3800); }
+function hideTip() { var el = $('tipNote'); if (el) el.classList.remove('show'); document.documentElement.classList.remove('tip-showing'); clearTimeout(tipTimer); }
+window.addEventListener('resize', function () { var el = $('tipNote'); if (el && el.classList.contains('show')) placeTipNote(); });
 var ROPE_HANDLE_R = 8, ROPE_TIE_TOL = 14;   // proto8: bigger end handles; an end ties to a part within 14 px of its outline (was 8)
 window.__ropeDragS = function () { return JSON.stringify(ropeDrag); };
 window.__ropeHandles = function () { return placed.filter(function (p) { return p.part === 'rope'; }).map(function (p) { var g = ropeOf(preview, p); return g ? [[g.chain[0].x, g.chain[0].y, g.A.k], [g.chain[g.chain.length - 1].x, g.chain[g.chain.length - 1].y, g.B.k]] : null; }); };
@@ -14377,8 +15537,15 @@ function cellAt(x, y) {
   var c = RG.snapV((x - RG.CELL / 2) / RG.CELL), r = RG.snapV((y - RG.CELL / 2) / RG.CELL);
   return { c: c, r: r };   // board-edge limits are checked on the part's rotated footprint (RG.placeProblem / clampToBoard)
 }
+/* touch-fix: in landscape the touch lift shrinks smoothly to zero near the bottom of the screen. */
+function dragLiftAt(e, full) {
+  if (!full || !isLand()) return full;
+  var bottom = window.innerHeight - 1, range = 140;
+  var u = Math.max(0, Math.min(1, (bottom - e.clientY) / range));
+  return full * u * u * (3 - 2 * u);
+}
 function startDrag(e, d) {
-  drag = d; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; drag.lift = lift(e); drag.px = e.clientX; drag.py = e.clientY;
+  drag = d; drag.sx = e.clientX; drag.sy = e.clientY; drag.moved = false; drag.liftFull = lift(e); drag.lift = dragLiftAt(e, drag.liftFull); drag.px = e.clientX; drag.py = e.clientY;
   if (drag.moved) { buildTray(); }
   moveDrag(e);
 }
@@ -14389,6 +15556,7 @@ function moveDrag(e) {
     drag.moved = true; sel = null; hideSelButtons(); if (drag.from != null) placed.splice(drag.from, 1); drag.from = -1; preview = RG.build(level, placed, true); buildTray();
   }
   if (!drag.moved) return;
+  if (drag.liftFull != null) drag.lift = dragLiftAt(e, drag.liftFull);
   var b = toBoard({ clientX: e.clientX, clientY: e.clientY - drag.lift });
   if (!b.inside && drag.part !== 'rope') b = nearBoard(b, e);   // p13: a drop just past the edge (not over the tray) still lands on the board
   if (drag.part === 'rope') { drag.rp = b.inside ? { x: b.x, y: b.y } : null; drag.cell = null; drag.ok = !!drag.rp; ghost.style.display = 'none'; render(); return; }
@@ -14654,10 +15822,169 @@ function hintPose(pc, wrong) {
   } catch (e) {}
   return p;
 }
+
+/* ===== GB-78 item 6: smarter tips that depend on what the player already placed (Rony, Dec 29) =====
+   On a bulb tap: simulate (on copies, headless) the player's pieces alone, then the player's pieces + the solution pieces still missing.
+   - player alone wins -> "Your machine is ready. Press Play."
+   - player + missing solution pieces wins -> keep the player's pieces, tip only the solution pieces that are really absent
+   - fails -> swap each mismatched player piece for its solution version, one at a time; tip the one that makes it win
+   - otherwise / timeout (~250 ms real time for the tap, checked inside the step loop) / error -> today's RG.hintMissing.
+   Result cached per level + board. */
+var smartCache = {}, smartCacheN = 0;
+
+window.__smartLog = [];
+function smartClone(o) { return JSON.parse(JSON.stringify(o)); }
+function smartIsLink(p) { return !!(RG.PARTS[p.part] && RG.PARTS[p.part].link); }
+function smartKey(lv, pl) { var idIdx = {}; pl.forEach(function (p, j) { if (p.id != null) idIdx[p.id] = 'p' + j; }); ((level && level.scenery) || []).forEach(function (o, j) { if (o.id != null) idIdx[o.id] = 's' + j; });
+  return lv + '|' + JSON.stringify(pl.map(function (p) { return [p.from == null ? null : (idIdx[p.from] || p.from), p.to == null ? null : (idIdx[p.to] || p.to)]; })) + '|' + JSON.stringify(pl.map(function (p) { return [p.part, p.c, p.r, p.rot || 0, p.dx || 0, p.dy == null ? null : p.dy, p.tension == null ? null : p.tension, p.ends || null]; })); }
+function smartTimeout() { var e = new Error('smart timeout'); e.smartTimeout = true; return e; }
+function* smartRun(level, arr, dl) {   // yields every 8 steps so the caller can stop at a time slice or the hard limit
+  var s = RG.build(level, smartClone(arr)), k = 0;
+  while (s.t < 1500 && !s.won) { RG.step(s); if ((++k & 7) === 0) { if (performance.now() > dl) throw smartTimeout(); yield; } }
+  return !!s.won;
+}
+function smartMatch(level, pl) {   // same matching rules as hintMissing: solOf[i] = placed index matched to solution i, or -1
+  var sol = level.solution || [], used = {}, idMap = {}, solOf = [];
+  function pos(o) { return [RG.cx(o.c) + (o.dx || 0), RG.cy(o.r) + (o.dy || 0)]; }
+  for (var i = 0; i < sol.length; i++) {
+    var pc = sol[i], k = -1;
+    if (smartIsLink(pc)) {
+      var fa = idMap[pc.from] || pc.from, ta = idMap[pc.to] || pc.to;
+      pl.forEach(function (q, j) { if (k < 0 && !used[j] && q.part === pc.part && ((q.from === fa && q.to === ta) || (q.from === ta && q.to === fa))) k = j; });
+      solOf.push(k); if (k >= 0) used[k] = true; continue;
+    }
+    var sp = pos(pc), bench = RG.isBench(pc.part), bd = 1e9;
+    pl.forEach(function (q, j) {
+      if (used[j] || q.part !== pc.part || q.c == null) return;
+      var qp = pos(q), dx = Math.abs(qp[0] - sp[0]), dy = Math.abs(qp[1] - sp[1]);
+      if (dx <= 20 && dy <= (bench ? 40 : 20) && sameRotS(pc.part, q.rot, pc.rot) && sameTensS(pc, q) && dx + dy < bd) { bd = dx + dy; k = j; }
+    });
+    solOf.push(k);
+    if (k >= 0) { used[k] = true; if (pc.id) idMap[pc.id] = pl[k].id; }
+  }
+  return { solOf: solOf, used: used };
+}
+function sameRotS(t, a, b) { var P = RG.PARTS[t], n = P ? P.rots : 1; if (n <= 1) return true; if (t === 'fan') return RG.fanR8(a) === RG.fanR8(b); return ((a || 0) % n) === ((b || 0) % n); }
+function sameTensS(pc, q) { if (pc.part !== 'catapult') return true; return Math.max(1, Math.min(3, Math.round(pc.tension || 2))) === Math.max(1, Math.min(3, Math.round(q.tension || 2))); }
+function smartNear(pc, q) {   // same spot (hint tolerance), any angle
+  if (q.part !== pc.part || q.c == null || pc.c == null) return false;
+  var dx = Math.abs(RG.cx(q.c) + (q.dx || 0) - RG.cx(pc.c) - (pc.dx || 0)), dy = Math.abs(RG.cy(q.r) + (q.dy || 0) - RG.cy(pc.r) - (pc.dy || 0));
+  return dx <= 20 && dy <= (RG.isBench(pc.part) ? 40 : 20);
+}
+function smartOverlaps(level, arr, pc) {
+  if (smartIsLink(pc) || pc.c == null) return false;
+  var pr = RG.placeProblem(level, arr, pc, -1);
+  if (!pr || !/^overlaps/.test(pr) || /^overlaps scenery/.test(pr)) return false;
+  var ps = RG.placeProblem(level, [], pc, -1);   // same complaint without the player's pieces: not caused by them
+  return ps !== pr;
+}
+function* smartCompute(level, pl, dl) {
+  var sol = level.solution || [], base = RG.hintMissing(level, pl);
+  if (!sol.length) return { kind: 'fallback', hm: base };
+  if (yield* smartRun(level, pl, dl)) return { kind: 'ready' };
+  var M = smartMatch(level, pl), solOf = M.solOf;
+  var matchedPl = {}; solOf.forEach(function (j) { if (j >= 0) matchedPl[j] = true; });
+  // solution pieces still missing, split into: substituted (player has the same part in that spot, wrong angle/power) and absent
+  var subst = {}, absent = [], missIdx = [];
+  base.missing.forEach(function (m) {
+    missIdx.push(m.i);
+    var pc = sol[m.i], sub = -1;
+    if (!smartIsLink(pc)) pl.forEach(function (q, j) { if (sub < 0 && !matchedPl[j] && smartNear(pc, q)) sub = j; });
+    if (sub >= 0) subst[m.i] = sub; else absent.push(m);
+  });
+  function combine(arr, add) {   // arr + solution pieces in add; overlap with a player piece = failed combination
+    var out = arr.slice();
+    for (var a = 0; a < add.length; a++) { var pc = sol[add[a]]; if (smartOverlaps(level, out, pc)) return null; out.push(smartClone(pc)); }
+    return out;
+  }
+  var absentIdx = absent.map(function (m) { return m.i; });
+  var combo = combine(pl, absentIdx);
+  if (combo && (yield* smartRun(level, combo, dl))) return { kind: 'keep', missing: absent, doneRes: base.doneRes };
+  // find the mismatched piece that breaks it
+  var cands = [];
+  Object.keys(subst).forEach(function (i) { cands.push({ i: +i, j: subst[i] }); });
+  base.missing.forEach(function (m) { if (m.wrong >= 0 && !matchedPl[m.wrong] && subst[m.i] == null && !cands.some(function (c) { return c.j === m.wrong && c.i === m.i; })) cands.push({ i: m.i, j: m.wrong }); });
+  pl.forEach(function (q, j) { if (!matchedPl[j] && !cands.some(function (c) { return c.j === j; })) {   // extra piece: its "solution version" is removing it
+    var near = -1; missIdx.forEach(function (i) { if (near < 0 && sol[i].part === q.part) near = i; });
+    cands.push({ i: near, j: j, extra: true }); } });
+  for (var c = 0; c < cands.length; c++) {
+    var cd = cands[c], arr = pl.filter(function (q, j) { return j !== cd.j; }), add = absentIdx.slice();
+    if (!cd.extra) { if (smartOverlaps(level, arr, sol[cd.i])) continue; arr.push(smartClone(sol[cd.i])); }
+    var trial = combine(arr, add.filter(function (i) { return i !== cd.i; }));
+    if (!trial || !(yield* smartRun(level, trial, dl))) continue;
+    var ent = null; base.missing.forEach(function (m) { if (m.i === cd.i) ent = m; });
+    if (cd.extra || !ent) return { kind: 'fallback', hm: base };   // an extra piece breaks it: today's logic (it outlines extras)
+    var fixed = {}; for (var kk in ent) fixed[kk] = ent[kk]; fixed.wrong = cd.j;
+    return { kind: 'swap', missing: [fixed], doneRes: base.doneRes };
+  }
+  return { kind: 'fallback', hm: base };
+}
+var smartJob = null;   // a bulb tap whose analysis did not finish within 250 ms continues over frames (bulb pulses), up to 1500 ms
+function smartStore(key, r, t0, sliced) {
+  if (smartCacheN > 60) { smartCache = {}; smartCacheN = 0; }
+  smartCache[key] = r; smartCacheN++;
+  r.ms = Math.round((performance.now() - t0) * 10) / 10;
+  window.__smartLog.push({ lv: cur, kind: r.kind, ms: r.ms, sliced: !!sliced, err: r.err });
+}
+function smartDrive(job, budgetMs) {   // run the generator until done or budgetMs of this slice used; returns true when finished
+  var end = performance.now() + budgetMs;
+  try {
+    while (true) {
+      var it = job.gen.next();
+      if (it.done) { job.r = it.value; return true; }
+      if (performance.now() > job.hard) throw smartTimeout();
+      if (performance.now() > end) return false;
+    }
+  } catch (e) { job.r = { kind: e && e.smartTimeout ? 'timeout' : 'error', err: String(e && e.message || e) }; return true; }
+}
+function smartPulse(on) { var b = document.getElementById('bulb'); if (b) b.classList.toggle('smartBusy', !!on); }
+function smartCancel() { if (smartJob) { smartJob.dead = true; smartJob = null; } smartPulse(false); }
+function smartContinue(job) {
+  if (job.dead) return;
+  if (mode !== 'build' || !inLevel() || smartKey(cur, placed) !== job.key) { smartCancel(); return; }   // board changed meanwhile: drop it
+  if (smartDrive(job, 14)) {
+    smartJob = null; smartPulse(false);
+    smartStore(job.key, job.r, job.t0, true);
+    job.done();
+    return;
+  }
+  setTimeout(function () { smartContinue(job); }, 0);
+}
+function smartHints(level, pl, onLater) {
+  var base = RG.hintMissing(level, pl);
+  if (!inLevel() || !level || !level.solution) return base;
+  var key = smartKey(cur, pl), t0 = performance.now(), r = smartCache[key];
+  if (!r && smartJob && smartJob.key === key) return { pending: true };
+  if (!r) {
+    if (smartJob) smartCancel();
+    var job = { key: key, t0: t0, hard: t0 + 1500, gen: smartCompute(level, pl, t0 + 1500) };
+    if (smartDrive(job, 250)) { r = job.r; smartStore(key, r, t0, false); }
+    else if (onLater) {
+      job.done = onLater; smartJob = job; smartPulse(true);
+      setTimeout(function () { smartContinue(job); }, 0);
+      return { pending: true };
+    } else {   // no continuation possible (e.g. checkHint): finish within the 250 ms budget or fall back
+      job.hard = t0 + 250; smartDrive(job, 250); r = job.r || { kind: 'timeout' }; smartStore(key, r, t0, false);
+    }
+  }
+  if (r.kind === 'ready') return { missing: [], doneRes: { done: true, extra: [], ready: true } };
+  if (r.kind === 'keep' || r.kind === 'swap') {
+    if (r.kind === 'keep') {   // a kept player piece (e.g. flat but harmless) must not be pointed at as "move this"
+      var MM = smartMatch(level, pl), subPl = {};
+      r.missing.forEach(function () {});
+      (level.solution || []).forEach(function (pc, i) { if (MM.solOf[i] < 0 && !smartIsLink(pc)) pl.forEach(function (q, j) { if (smartNear(pc, q)) subPl[j] = true; }); });
+      r.missing = r.missing.map(function (m) { if (m.wrong >= 0 && subPl[m.wrong]) { var c = {}; for (var k in m) c[k] = m[k]; c.wrong = -1; return c; } return m; });
+    }
+    if (!r.missing.length) return { missing: [], doneRes: { done: true, extra: [], ready: true } };
+    return { missing: r.missing, doneRes: r.doneRes };
+  }
+  return base;
+}
 function giveHint() {
   if (mode === 'run') resetRun();
   if (hintCurLv !== cur) { hintCurLv = cur; hintCur = 0; }   // new level: start from the first missing piece
-  var hm = RG.hintMissing(level, placed), res, nSol = (level.solution || []).length;
+  var hm = smartHints(level, placed, function () { giveHint(); }), res, nSol = (level.solution || []).length;   // GB-78 item 6
+  if (hm.pending) return;   // still analysing over the next frames; giveHint runs again when done
   // Two-step hints: if Stage 1 is currently active for a still-missing piece, tap 2 reveals Stage 2 (exact ghost) and advances hintCur!
   if (hintFx && hintFx.stage === 1 && !hintFx.res.done) {
     var sameMiss = null;
@@ -14686,7 +16013,8 @@ function giveHint() {
   if (res.done) {
     hintFx = { res: res, t0: nowT, stage: 2 };
     SFX.hint(); updateBulb(); clearSel(); clearTool(); buildTray(); refresh();
-    showHintGoal(res.extra && res.extra.length ? 'Hint: all the key parts are in place. Try taking out the parts outlined in red.' : 'Hint: everything is in place. Press Play!', 4200);
+    if (res.ready) tip('Your machine is ready. Press Play.', 4200);   // GB-78 item 6: the player's own setup already wins
+    else showHintGoal(res.extra && res.extra.length ? 'Hint: all the key parts are in place. Try taking out the parts outlined in red.' : 'Hint: everything is in place. Press Play!', 4200);
     return;
   }
   // Stage 1: highlight tray piece + general target zone (not exact position/angle); tap again for exact ghost
@@ -14701,7 +16029,7 @@ function giveHint() {
 }
 function checkHint() {   // the ghost goes away once that piece is in place (or on Play / leaving the level)
   if (!hintFx || hintFx.res.done || !level || drag) return;
-  var r2 = RG.hintNext(level, placed), hm2 = RG.hintMissing(level, placed), stillMissing = hm2.missing.some(function (m) { return m.i === hintFx.res.i; });
+  var r2 = RG.hintNext(level, placed), hm2 = smartHints(level, placed), stillMissing = hm2.missing.some(function (m) { return m.i === hintFx.res.i; });
   if (r2.done || !stillMissing) {
     var nSol = (level.solution || []).length;
     if (hintFx.stage === 1 && nSol) hintCur = (hintFx.res.i + 1) % nSol;
@@ -14711,6 +16039,7 @@ function checkHint() {   // the ghost goes away once that piece is in place (or 
 $('bulb').onclick = function (e) {
   e.stopPropagation(); audio();
   if (!inLevel()) return;
+  if (smartJob) return;   // GB-78 item 6: analysis still running (bulb pulsing), ignore extra taps
   // Free upgrade from Stage 1 (general zone) to Stage 2 (exact ghost) for the active hint
   if (hintFx && hintFx.stage === 1 && !hintFx.res.done) { giveHint(); return; }
   if (!bulbLit()) { SFX.bad(); var left = HINT_EVERY - getStats(cur).sinceHint; tip('The bulb lights up after ' + left + ' more ' + (left === 1 ? 'try' : 'tries') + '. Keep experimenting!', 2800); return; }
@@ -14971,7 +16300,7 @@ function drawWaterSplashes(ctx, s, pass) {
     var age = (s.t - sp.t0) / 60; if (age > 4.6) return;
     var fade = age < 3.4 ? 1 : Math.max(0, 1 - (age - 3.4) / 1.2);
     var seed0 = Math.round(sp.x * 7 + sp.y * 13);
-    var rndS = seed0 % 2147483646 + 1;
+    var rndS = Math.abs(seed0) % 2147483646 + 1;
     var R = function () { rndS = (rndS * 16807) % 2147483647; return rndS / 2147483647; };
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
 
@@ -15557,13 +16886,13 @@ function buildMap() {
       var pt = pts[pos];
       var b = document.createElement('button');
       b.className = 'gear-btn ' + st;
-      b.id = 'node' + (pos + 1);
+      b.id = 'node' + campNumber(pos);
       b.dataset.lv = i;
       b.style.width = gearD + 'px';
       b.style.height = gearD + 'px';
       b.style.left = (pt.x - gearD / 2).toFixed(1) + 'px';
       b.style.top = (pt.y - gearD / 2).toFixed(1) + 'px';
-      b.setAttribute('aria-label', 'Level ' + (pos + 1) + (done ? ' (completed)' : isC ? ' (current)' : ''));
+      b.setAttribute('aria-label', 'Level ' + campNumber(pos) + (done ? ' (completed)' : isC ? ' (current)' : ''));
 
       var img = document.createElement('img');
       img.className = 'gear-img' + (doSpin && (done || isC) ? ' spin' : '');
@@ -15575,7 +16904,7 @@ function buildMap() {
       var nn = document.createElement('span');
       nn.className = 'gear-num';
       nn.style.fontSize = numFs + 'px';
-      nn.textContent = String(pos + 1);
+      nn.textContent = String(campNumber(pos));
       b.appendChild(nn);
 
       if (isC) {
@@ -15746,6 +17075,7 @@ function handleEvents(s) {
     else if (ev.type === 'bucketIn') SFX.bucketIn(Math.min(ev.v, 400));
     else if (ev.type === 'domino' || ev.type === 'switch' || ev.type === 'pplate') SFX.tick();
     else if (ev.type === 'trapdoor') SFX.clack(220);
+    else if (ev.type === 'oneBallTrapdoor') tip('The first trapdoor closes after one steel ball drops through.', 3500);
     else if (ev.type === 'spring' || ev.type === 'launch') SFX.spring();
     else if (ev.type === 'catapult') { SFX.spring(); SFX.clack(280); }
     else if (ev.type === 'crossbow') { SFX.snip(); }
@@ -15796,7 +17126,9 @@ function onWin() {
   var wst = null;
   if (inLevel()) { wst = getStats(cur); wst.solved = true; wst.sinceHint = 0; var tt = Math.round(sim.winStep / 60 * 100) / 100; if (wst.bestTime == null || tt < wst.bestTime) wst.bestTime = tt; var np = placed.length; if (wst.bestParts == null || np < wst.bestParts) wst.bestParts = np; }
   var _wasDone = !!save.done[cur]; runCounted = true; save.done[cur] = true; if (!_wasDone) window.__justUnlocked = true; persist(); updateBulb();
+  var winSim = sim;
   setTimeout(function () {
+    if (!winSim || sim !== winSim || mode !== 'run') return;   /* touch-fix: ignore a win that was reset */
     SFX.win(); winShown = true;
     $('wText').textContent = 'It worked in ' + (sim.winStep / 60).toFixed(1) + ' seconds.' + (wst ? ' Try ' + wst.attempts + (wst.hintsUsed ? ' · ' + wst.hintsUsed + ' hint' + (wst.hintsUsed > 1 ? 's' : '') : '') + '.' : '');
     var hasNext = hasNextLv(cur);   // proto9: last level: no duplicate menu button; Main Menu becomes the main (green) button
