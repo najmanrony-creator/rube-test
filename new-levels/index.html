@@ -16300,6 +16300,18 @@ function smartHints(level, pl, onLater) {
   }
   return base;
 }
+/* dec30-last-hint: on the last missing piece, if the player already placed another piece, remind them to check earlier steps.
+   Skip the sentence when the smart tip already names a specific piece to move. */
+function lastHintSuffix(hm, res, named) {
+  if (!hm || !hm.missing || hm.missing.length !== 1 || !res || res.done) return '';
+  if (hm.missing[0].i !== res.i) return '';
+  if (named) return '';
+  var others = 0;
+  for (var i = 0; i < placed.length; i++) if (i !== res.wrong) others++;
+  if (others < 1) return '';
+  return ' If it still doesn\'t work, check your previous steps.';
+}
+function lastHintMs(ms, suffix) { return suffix ? ms + 2200 : ms; }
 function giveHint() {
   if (mode === 'run') resetRun();
   if (hintCurLv !== cur) { hintCurLv = cur; hintCur = 0; }   // new level: start from the first missing piece
@@ -16316,10 +16328,10 @@ function giveHint() {
       if (res.from == null) hintFx.pose = hintPose(res.piece, res.wrong);
       SFX.hint(); updateBulb(); clearSel(); clearTool(); buildTray(); refresh();
       var nm2 = RG.PARTS[res.piece.part].label;
-      if (res.from != null) tip('Hint (2/2): connect a ' + nm2 + ' between the two glowing parts.', 4200);
-      else if (res.wrong >= 0 && res.piece.part === 'catapult' && placed[res.wrong] && !sameTensUI(res.piece, placed[res.wrong]) && Math.abs(RG.cx(placed[res.wrong].c) + (placed[res.wrong].dx || 0) - RG.cx(res.piece.c)) <= 20 && Math.abs(RG.cy(placed[res.wrong].r) + (placed[res.wrong].dy || 0) - RG.cy(res.piece.r)) <= 40) tip('Hint (2/2): tap this Catapult and set its power to P' + Math.max(1, Math.min(3, Math.round(res.piece.tension || 2))) + '.', 4200);
-      else if (res.wrong >= 0) tip('Hint (2/2): move this ' + nm2 + ' onto the glowing outline.', 4200);
-      else { /* dec30-smart-tips */ var ow2 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); tip('Hint (2/2): put a ' + nm2 + ' on the glowing outline' + (ow2.length ? ' (also adjust your ' + ow2.join(' and ') + ').' : '.'), ow2.length ? 5200 : 4200); }
+      if (res.from != null) { var lh2a = lastHintSuffix(hm, res, false); tip('Hint (2/2): connect a ' + nm2 + ' between the two glowing parts.' + lh2a, lastHintMs(4200, lh2a)); }
+      else if (res.wrong >= 0 && res.piece.part === 'catapult' && placed[res.wrong] && !sameTensUI(res.piece, placed[res.wrong]) && Math.abs(RG.cx(placed[res.wrong].c) + (placed[res.wrong].dx || 0) - RG.cx(res.piece.c)) <= 20 && Math.abs(RG.cy(placed[res.wrong].r) + (placed[res.wrong].dy || 0) - RG.cy(res.piece.r)) <= 40) { var lh2c = lastHintSuffix(hm, res, false); tip('Hint (2/2): tap this Catapult and set its power to P' + Math.max(1, Math.min(3, Math.round(res.piece.tension || 2))) + '.' + lh2c, lastHintMs(4200, lh2c)); }
+      else if (res.wrong >= 0) { var lh2b = lastHintSuffix(hm, res, false); tip('Hint (2/2): move this ' + nm2 + ' onto the glowing outline.' + lh2b, lastHintMs(4200, lh2b)); }
+      else { /* dec30-smart-tips */ var ow2 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh2d = lastHintSuffix(hm, res, ow2.length > 0); tip('Hint (2/2): put a ' + nm2 + ' on the glowing outline' + (ow2.length ? ' (also adjust your ' + ow2.join(' and ') + ').' : '.') + lh2d, lastHintMs(ow2.length ? 5200 : 4200, lh2d)); }
       return;
     }
   }
@@ -16343,9 +16355,9 @@ function giveHint() {
   hintFx = { res: res, t0: nowT, stage: 1, pose: p1, zoneOff: [zOffX, zOffY] };
   SFX.hint(); updateBulb(); clearSel(); clearTool(); buildTray(); refresh();
   var nm = RG.PARTS[res.piece.part].label;
-  if (res.from != null) tip('Hint (1/2): try connecting a ' + nm + ' in the glowing zone. Tap the bulb again for exact spots.', 4600);
-  else if (res.wrong >= 0) tip('Hint (1/2): try moving your ' + nm + ' into the glowing zone. Tap the bulb again for exact placement.', 4600);
-  else { var ow1 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); tip('Hint (1/2): try using a ' + nm + ' in the glowing zone' + (ow1.length ? ' (you will also need to move your ' + ow1.join(' and ') + ')' : '') + '. Tap the bulb again for exact placement.', ow1.length ? 5600 : 4600); }
+  if (res.from != null) { var lh1a = lastHintSuffix(hm, res, false); tip('Hint (1/2): try connecting a ' + nm + ' in the glowing zone. Tap the bulb again for exact spots.' + lh1a, lastHintMs(4600, lh1a)); }
+  else if (res.wrong >= 0) { var lh1b = lastHintSuffix(hm, res, false); tip('Hint (1/2): try moving your ' + nm + ' into the glowing zone. Tap the bulb again for exact placement.' + lh1b, lastHintMs(4600, lh1b)); }
+  else { var ow1 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh1d = lastHintSuffix(hm, res, ow1.length > 0); tip('Hint (1/2): try using a ' + nm + ' in the glowing zone' + (ow1.length ? ' (you will also need to move your ' + ow1.join(' and ') + ')' : '') + '. Tap the bulb again for exact placement.' + lh1d, lastHintMs(ow1.length ? 5600 : 4600, lh1d)); }
 }
 function checkHint() {   // the ghost goes away once that piece is in place (or on Play / leaving the level)
   if (!hintFx || hintFx.res.done || !level || drag) return;
