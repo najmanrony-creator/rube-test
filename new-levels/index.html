@@ -772,6 +772,123 @@ var TEXTURES = {"wood":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDA
 
 </script>
 <script id="engine">
+/* detmath-fdlibm */
+/* Deterministic Math for the physics engine. Based on fdlibm, from @pocketrts/determinism 0.3.0 (MIT License,
+   Copyright (c) 2026 Junjie Bai). Uses only + - * / and Math.sqrt, so results are bit-identical on every JS engine.
+   Trimmed to sin, cos, tan, atan2, hypot (the only approximated Math functions the engine calls). */
+var DETM = (function () {
+  var view = new DataView(new ArrayBuffer(8));
+  var INV_PIO2 = 6.36619772367581382433e-01;
+  var PIO2_1 = 1.57079632673412561417e+00, PIO2_2 = 6.07710050630396597660e-11, PIO2_2T = 2.02226624879595063154e-21;
+  var PIO2_3 = 2.02226624871116645580e-21, PIO2_3T = 8.47842766036889956997e-32;
+  var S1 = -1.66666666666666324348e-01, S2 = 8.33333333332248946124e-03, S3 = -1.98412698298579493134e-04;
+  var S4 = 2.75573137070700676789e-06, S5 = -2.50507602534068634195e-08, S6 = 1.58969099521155010221e-10;
+  var C1 = 4.16666666666666019037e-02, C2 = -1.38888888888741095749e-03, C3 = 2.48015872894767294178e-05;
+  var C4 = -2.75573143513906633035e-07, C5 = 2.08757232129817482790e-09, C6 = -1.13596475577881948265e-11;
+  var redN = 0, redY0 = 0, redY1 = 0;
+  function reduce(x) {
+    var fn = Math.round(x * INV_PIO2);
+    var r = x - fn * PIO2_1, t = r, w = fn * PIO2_2;
+    r = t - w; w = fn * PIO2_2T - ((t - r) - w); t = r; w = fn * PIO2_3;
+    r = t - w; w = fn * PIO2_3T - ((t - r) - w);
+    var y0 = r - w;
+    redY0 = y0; redY1 = (r - y0) - w; redN = fn & 3;
+  }
+  function kSin(x, y) {
+    var z = x * x, v = z * x;
+    var r = S2 + z * (S3 + z * (S4 + z * (S5 + z * S6)));
+    return x - ((z * (0.5 * y - v * r) - y) - v * S1);
+  }
+  function kCos(x, y) {
+    var z = x * x;
+    var r = z * (C1 + z * (C2 + z * (C3 + z * (C4 + z * (C5 + z * C6)))));
+    var hz = 0.5 * z, w = 1 - hz;
+    return w + (((1 - w) - hz) + (z * r - x * y));
+  }
+  function sin(x) {
+    if (!(x - x === 0)) return NaN;
+    if (x > -7.450580596923828e-9 && x < 7.450580596923828e-9) return x;
+    reduce(x);
+    switch (redN) {
+      case 0: return kSin(redY0, redY1);
+      case 1: return kCos(redY0, redY1);
+      case 2: return -kSin(redY0, redY1);
+      default: return -kCos(redY0, redY1);
+    }
+  }
+  function cos(x) {
+    if (!(x - x === 0)) return NaN;
+    reduce(x);
+    switch (redN) {
+      case 0: return kCos(redY0, redY1);
+      case 1: return -kSin(redY0, redY1);
+      case 2: return -kCos(redY0, redY1);
+      default: return kSin(redY0, redY1);
+    }
+  }
+  function tan(x) {
+    if (!(x - x === 0)) return NaN;
+    if (x > -7.450580596923828e-9 && x < 7.450580596923828e-9) return x;
+    reduce(x);
+    var s = kSin(redY0, redY1), c = kCos(redY0, redY1);
+    return redN & 1 ? -c / s : s / c;
+  }
+  var ATAN_HI = [4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00];
+  var ATAN_LO = [2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17];
+  var AT0 = 3.33333333333329318027e-01, AT1 = -1.99999999998764832476e-01, AT2 = 1.42857142725034663711e-01;
+  var AT3 = -1.11111104054623557880e-01, AT4 = 9.09088713343650656196e-02, AT5 = -7.69187620504482999495e-02;
+  var AT6 = 6.66107313738753120669e-02, AT7 = -5.83357013379057348645e-02, AT8 = 4.97687799461593236017e-02;
+  var AT9 = -3.65315727442169155270e-02, AT10 = 1.62858201153657823623e-02;
+  var PI = 3.1415926535897931160e+00, PI_LO = 1.2246467991473531772e-16, PI_O_2 = 1.5707963267948965580e+00;
+  function atanPos(x) {
+    if (x >= 7.378697629483821e19) return ATAN_HI[3] + ATAN_LO[3];
+    var id;
+    if (x < 0.4375) {
+      if (x < 3.725290298461914e-9) return x;
+      id = -1;
+    } else if (x < 1.1875) {
+      if (x < 0.6875) { id = 0; x = (2 * x - 1) / (2 + x); }
+      else { id = 1; x = (x - 1) / (x + 1); }
+    } else if (x < 2.4375) {
+      id = 2; x = (x - 1.5) / (1 + 1.5 * x);
+    } else { id = 3; x = -1 / x; }
+    var z = x * x, w = z * z;
+    var s1 = z * (AT0 + w * (AT2 + w * (AT4 + w * (AT6 + w * (AT8 + w * AT10)))));
+    var s2 = w * (AT1 + w * (AT3 + w * (AT5 + w * (AT7 + w * AT9))));
+    if (id < 0) return x - x * (s1 + s2);
+    return ATAN_HI[id] - ((x * (s1 + s2) - ATAN_LO[id]) - x);
+  }
+  function atan2(y, x) {
+    if (y !== y || x !== x) return NaN;
+    if (y === 0) {
+      if (x > 0 || (x === 0 && 1 / x > 0)) return y;
+      return 1 / y > 0 ? PI : -PI;
+    }
+    if (x === 0) return y > 0 ? PI_O_2 : -PI_O_2;
+    var ay = y < 0 ? -y : y, ax = x < 0 ? -x : x, z;
+    if (ay === Infinity) z = ax === Infinity ? ATAN_HI[1] : PI_O_2;
+    else if (ax === Infinity) z = 0;
+    else z = atanPos(ay / ax);
+    if (x > 0) return y > 0 ? z : -z;
+    return y > 0 ? PI - (z - PI_LO) : (z - PI_LO) - PI;
+  }
+  function hypot(x, y) {
+    // Two arguments only (every engine call passes exactly two). Infinity wins over NaN, as in ECMAScript.
+    if (x === Infinity || x === -Infinity || y === Infinity || y === -Infinity) return Infinity;
+    var ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+    if (ax < ay) { var t = ax; ax = ay; ay = t; }
+    if (ax === 0) return 0;
+    if (ax > 1.3407807929942596e154 || ay < 1.4916681462400413e-154) {
+      // scale to avoid overflow/underflow of the squares (result may differ from native hypot by rounding of the scaling)
+      var s = ax > 1.3407807929942596e154 ? 5.551115123125783e-17 : 18014398509481984;
+      var xs = ax * s, ys = ay * s;
+      return Math.sqrt(xs * xs + ys * ys) / s;
+    }
+    return Math.sqrt(ax * ax + ay * ay);
+  }
+  return { sin: sin, cos: cos, tan: tan, atan2: atan2, hypot: hypot };
+})();
+
 /* ===== RG ENGINE: pure simulation, no DOM. Deterministic fixed timestep. ===== */
 (function (root) {
 'use strict';
@@ -918,8 +1035,8 @@ function tdGeom(td) {
   var hx = td.x - sd * TRAPDOOR.HALF, hy = td.y;
   var len = TRAPDOOR.HALF * 2 - TRAPDOOR.HW;
   var ang = td.ang || 0;
-  var bx = hx + sd * Math.cos(ang) * len, by = hy + sd * Math.sin(ang) * len;
-  var ax = hx + sd * Math.cos(ang) * TRAPDOOR.HW, ay = hy + sd * Math.sin(ang) * TRAPDOOR.HW;
+  var bx = hx + sd * DETM.cos(ang) * len, by = hy + sd * DETM.sin(ang) * len;
+  var ax = hx + sd * DETM.cos(ang) * TRAPDOOR.HW, ay = hy + sd * DETM.sin(ang) * TRAPDOOR.HW;
   return { hx: hx, hy: hy, ax: ax, ay: ay, bx: bx, by: by, sd: sd };
 }
 var MAG_DIRS = [[0, -1], [R2, -R2], [1, 0], [R2, R2], [0, 1], [-R2, R2], [-1, 0], [-R2, -R2]]; // magnet poles: up, then 45 degrees clockwise per rot (2 right, 4 down, 6 left)
@@ -935,14 +1052,14 @@ function key(c, r) { return c + ',' + r; }
    90 deg (the bottom, level) about its centre of curvature, which sits up-right of the part's anchor; each rot turns the part 30 deg
    clockwise about the anchor. The anchor sits on the inner radius at the arc's middle angle. Old 45-degree rots k map to 1.5k. */
 var CURVE = { R: 80, ri: 80, t: 13, n: 8, hw: 2, ARC: Math.PI / 3, ROTS: 12, STEP: Math.PI / 6 };
-CURVE.LX = -CURVE.ri * Math.cos(2 * Math.PI / 3); CURVE.LY = -CURVE.ri * Math.sin(2 * Math.PI / 3);   // centre of curvature, local (rot 0): (40, -69.3)
+CURVE.LX = -CURVE.ri * DETM.cos(2 * Math.PI / 3); CURVE.LY = -CURVE.ri * DETM.sin(2 * Math.PI / 3);   // centre of curvature, local (rot 0): (40, -69.3)
 function curveGeom(x, y, rot) {
-  var a = ((rot || 0) % CURVE.ROTS) * CURVE.STEP, c = Math.cos(a), s = Math.sin(a);
+  var a = ((rot || 0) % CURVE.ROTS) * CURVE.STEP, c = DETM.cos(a), s = DETM.sin(a);
   return { cx: x + CURVE.LX * c - CURVE.LY * s, cy: y + CURVE.LX * s + CURVE.LY * c, a0: 5 * Math.PI / 6 + a, a1: Math.PI / 2 + a };
 }
 var PLANK = { HALF: 44, HW: 7 };   // proto10: drawn board 88 x 15; collider = capsule whose round ends reach exactly the board ends
 function plankEnds(x, y, rot) {
-  var a = rot * Math.PI / 8, hx = Math.cos(a) * (PLANK.HALF - PLANK.HW), hy = Math.sin(a) * (PLANK.HALF - PLANK.HW);
+  var a = rot * Math.PI / 8, hx = DETM.cos(a) * (PLANK.HALF - PLANK.HW), hy = DETM.sin(a) * (PLANK.HALF - PLANK.HW);
   return [x - hx, y - hy, x + hx, y + hy];
 }
 function segDist(px, py, ax, ay, bx, by) {
@@ -999,7 +1116,7 @@ function blockedCells(level) {
 
 /* ---------- proto6 helpers: kinematic parts (dominoes, seesaw, pulley plates) ---------- */
 function domGeom(d) {
-  var sn = Math.sin(d.th), cs = Math.cos(d.th), fx = d.x + d.dir * 4 * sn, fy = d.by - 4 * sn, k = d.k;
+  var sn = DETM.sin(d.th), cs = DETM.cos(d.th), fx = d.x + d.dir * 4 * sn, fy = d.by - 4 * sn, k = d.k;
   k.ax = fx; k.ay = fy; k.bx = fx + d.dir * DOM.H * sn; k.by = fy - DOM.H * cs;
   if (d.st === 0) { k.ax = d.x; k.ay = d.by; k.bx = d.x; k.by = d.by - DOM.H; }
   d.fx = fx; d.fy = fy;
@@ -1007,7 +1124,7 @@ function domGeom(d) {
 function domVel(d) {
   return function (px, py) {
     if (d.st !== 1) return [0, 0];
-    var sn = Math.sin(d.th), cs = Math.cos(d.th), dd = Math.sqrt((px - d.fx) * (px - d.fx) + (py - d.fy) * (py - d.fy));
+    var sn = DETM.sin(d.th), cs = DETM.cos(d.th), dd = Math.sqrt((px - d.fx) * (px - d.fx) + (py - d.fy) * (py - d.fy));
     return [d.w * d.dir * cs * (4 + dd), d.w * (-4 * cs + dd * sn)];
   };
 }
@@ -1019,7 +1136,7 @@ function domPre(s, b, nx, ny, vn, k) {
   s.events.push({ type: 'domino', x: d.x, y: d.by - 14 });
 }
 function seeGeom(ss) {
-  var c = Math.cos(ss.th), sn = Math.sin(ss.th), L = SEE.L, m = ss.main;
+  var c = DETM.cos(ss.th), sn = DETM.sin(ss.th), L = SEE.L, m = ss.main;
   m.ax = ss.x - L * c; m.ay = ss.y - L * sn; m.bx = ss.x + L * c; m.by = ss.y + L * sn;
   var nxu = sn, nyu = -c, e1 = L - SEE.CLX, ch = SEE.CLH;   // p13: small wooden end cleats, their tops SEE.CLT px above the board surface
   ss.lipL.ax = ss.x - e1 * c; ss.lipL.ay = ss.y - e1 * sn; ss.lipL.bx = ss.lipL.ax + ch * nxu; ss.lipL.by = ss.lipL.ay + ch * nyu;
@@ -1028,7 +1145,7 @@ function seeGeom(ss) {
 /* p13: a ball and the seesaw share momentum (two-body contact): the board's effective mass at the contact is I / arm^2, so a heavy ball
    landing on one end no longer bounces as if off a wall while also kicking the board. A board resting on its stop is rigid in that direction. */
 function seePre(s, b, nx, ny, vn, k) {
-  var ss = k.owner, c = Math.cos(ss.th), sn = Math.sin(ss.th), arm = (b.x - ss.x) * c + (b.y - ss.y) * sn, a2 = Math.max(arm * arm, 64), tq = arm >= 0 ? 1 : -1;   // tq: a push down on this side turns the board this way (+ = th grows)
+  var ss = k.owner, c = DETM.cos(ss.th), sn = DETM.sin(ss.th), arm = (b.x - ss.x) * c + (b.y - ss.y) * sn, a2 = Math.max(arm * arm, 64), tq = arm >= 0 ? 1 : -1;   // tq: a push down on this side turns the board this way (+ = th grows)
   k.e = (b.vx * nx + b.vy * ny) < -40 ? 0.15 : 0;   // a ball landing on the board bounces a little; a ball the moving board pushes (resting on it) rides it, no bounce
   if (k.lip) { var qx = b.x - nx * b.r - ss.x, qy = b.y - ny * b.r - ss.y, lev = Math.abs(qx * ny - qy * nx); k.md = SEE.I / Math.max(lev * lev, 4); return; }   // a cleat pushes along the board, nearly through the pivot: the board barely turns that way (huge effective mass)
   if ((ss.th >= SEE.LIM - 1e-4 && tq > 0) || (ss.th <= -SEE.LIM + 1e-4 && tq < 0)) { k.md = 0; return; }   // on its stop: rigid
@@ -1056,9 +1173,9 @@ function updateKin(s) {
   var i, j, b;
   for (i = 0; i < 0; i++) {   // dominoes are dynamic rigid boxes now (see rigid.js)
     var d = s.dominoes[i]; if (d.st !== 1) continue;
-    d.w += DOM.ALPHA * Math.sin(d.th + 0.05) * DT; d.th += d.w * DT;
+    d.w += DOM.ALPHA * DETM.sin(d.th + 0.05) * DT; d.th += d.w * DT;
     var nb = d.dir > 0 ? d.nxt : d.prv;
-    if (nb && nb.st === 0 && DOM.H * Math.sin(d.th) >= Math.abs(nb.x - d.x) - DOM.T) {
+    if (nb && nb.st === 0 && DOM.H * DETM.sin(d.th) >= Math.abs(nb.x - d.x) - DOM.T) {
       nb.st = 1; nb.dir = d.dir; nb.w = Math.max(0.7, d.w * 0.8); nb.fall = s.t; nb.k.md = 2.5; s.events.push({ type: 'domino', x: nb.x, y: nb.by - 14 });
     }
     if (d.th >= DOM.MAXTH) { d.th = DOM.MAXTH; d.w = 0; d.st = 2; }
@@ -1187,7 +1304,7 @@ function makeBenchBody(s, it, t, x, y, capt) {
   }
   s.rigid.push(rb); (s.bench = s.bench || []).push({ rb: rb, segs: segs, obj: obj });
   if (it._sa && (t === 'spring' || t === 'launcher' || t === 'scissors')) {   // rotated in the editor: turn the upright (level) body about the part's origin
-    var ca = Math.cos(it._sa), sa3 = Math.sin(it._sa), ox = rb.x - x, oy = rb.y - y;
+    var ca = DETM.cos(it._sa), sa3 = DETM.sin(it._sa), ox = rb.x - x, oy = rb.y - y;
     rb.x = x + ox * ca - oy * sa3; rb.y = y + ox * sa3 + oy * ca; rb.th = it._sa;
   }
   if (!it._sa) seatOnSlope(s, rb);
@@ -1199,21 +1316,21 @@ function seatOnSlope(s, rb) {
     if (g.broken || g.body || g.kind === 'bound' || g.kind === 'side' || g.hw < 2) return;
     var dx = g.bx - g.ax, dy = g.by - g.ay, L2 = dx * dx + dy * dy; if (L2 < 100) return;
     var t = ((bx - g.ax) * dx + (by - g.ay) * dy) / L2; if (t <= 0 || t >= 1) return;
-    var a = Math.atan2(dy, dx); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
+    var a = DETM.atan2(dy, dx); if (a > Math.PI / 2) a -= Math.PI; if (a < -Math.PI / 2) a += Math.PI;
     if (Math.abs(a) < 0.03 || Math.abs(a) > 0.8) return;
     var qx = g.ax + t * dx, qy = g.ay + t * dy; if (qy < by - 2) return;   // the surface must be under the part
-    var d = Math.hypot(bx - qx, by - qy) - g.hw;
-    if (d < rb.hw * Math.abs(Math.tan(a)) + 4 && (!best || d < best.d)) best = { d: d, a: a, qx: qx, qy: qy, hw: g.hw };
+    var d = DETM.hypot(bx - qx, by - qy) - g.hw;
+    if (d < rb.hw * Math.abs(DETM.tan(a)) + 4 && (!best || d < best.d)) best = { d: d, a: a, qx: qx, qy: qy, hw: g.hw };
   });
   if (!best) return;
-  var nx = Math.sin(best.a), ny = -Math.cos(best.a);   // the slope's upward normal
+  var nx = DETM.sin(best.a), ny = -DETM.cos(best.a);   // the slope's upward normal
   var sx = best.qx + nx * best.hw, sy = best.qy + ny * best.hw;
   rb.th = best.a; rb.x = sx + nx * (rb.hh + 0.3); rb.y = sy + ny * (rb.hh + 0.3);
 }
 function syncBench(s) {
   if (!s.bench) return;
   s.bench.forEach(function (e) {
-    var rb = e.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th), o = e.obj;
+    var rb = e.rb, c = DETM.cos(rb.th), sn = DETM.sin(rb.th), o = e.obj;
     if (!rb.alive) { e.segs.forEach(function (g) { g.broken = true; }); if (o) o.gone = true; return; }
     e.segs.forEach(function (g) { if (g.boxRef) { var B = g.boxRef; B.x = rb.x + B.lx * c - B.ly * sn; B.y = rb.y + B.lx * sn + B.ly * c; B.th = rb.th; }
       var l = g.l; g.ax = rb.x + l[0] * c - l[1] * sn; g.ay = rb.y + l[0] * sn + l[1] * c; g.bx = rb.x + l[2] * c - l[3] * sn; g.by = rb.y + l[2] * sn + l[3] * c; });
@@ -1221,7 +1338,7 @@ function syncBench(s) {
     o.x = rb.x + o.lx * c - o.ly * sn; o.y = rb.y + o.lx * sn + o.ly * c; o.th = rb.th; o.px = rb.x; o.py = rb.y;
     if (o.wedge) { o.wedge.x = rb.x + o.wedge.lx * c - o.wedge.ly * sn; o.wedge.y = rb.y + o.wedge.lx * sn + o.wedge.ly * c; }
     if (o.lcx != null) { o.cx = rb.x + o.lcx * c - o.lcy * sn; o.cy = rb.y + o.lcx * sn + o.lcy * c; }
-    if (o.ang0 != null) { o.nx = Math.sin(o.ang0 + rb.th); o.ny = -Math.cos(o.ang0 + rb.th); }
+    if (o.ang0 != null) { o.nx = DETM.sin(o.ang0 + rb.th); o.ny = -DETM.cos(o.ang0 + rb.th); }
   });
 }
 // a ball hitting a part that is a rigid body: impulse with the reduced mass of the pair, so the part is pushed (or knocked over) in return
@@ -1243,8 +1360,8 @@ var FLOOR_TOP = 438, WEDGE_W = 26, SHELF_HW = 5, SQ = 14;   // Square Block side
 function isBench(t) { return BENCH[t] != null; }
 function benchB(it) {   // spring: the lowest corner of its (rotated) coil+plate box
   var t = it.part || it.t;
-  if (t === 'spring') { var a = SPRING_ANG[(it.rot || 0) % 8], c = Math.cos(a), s = Math.sin(a), m = -1e9; [[-14, -16], [14, -16], [14, 18], [-14, 18]].forEach(function (p) { m = Math.max(m, p[0] * s + p[1] * c); }); return m; }
-  if (t === 'scissors') { var sa4 = scisTilt(it); if (sa4) { var sd4 = scisDir(it), c4 = Math.cos(sa4), s4 = Math.sin(sa4), m4 = -1e9; [[-sd4 * 9.84 - 17.84, -2.68 - 9.87], [-sd4 * 9.84 + 17.84, -2.68 - 9.87], [-sd4 * 9.84 - 17.84, -2.68 + 9.87], [-sd4 * 9.84 + 17.84, -2.68 + 9.87]].forEach(function (p) { m4 = Math.max(m4, p[0] * s4 + p[1] * c4); }); return m4; } }
+  if (t === 'spring') { var a = SPRING_ANG[(it.rot || 0) % 8], c = DETM.cos(a), s = DETM.sin(a), m = -1e9; [[-14, -16], [14, -16], [14, 18], [-14, 18]].forEach(function (p) { m = Math.max(m, p[0] * s + p[1] * c); }); return m; }
+  if (t === 'scissors') { var sa4 = scisTilt(it); if (sa4) { var sd4 = scisDir(it), c4 = DETM.cos(sa4), s4 = DETM.sin(sa4), m4 = -1e9; [[-sd4 * 9.84 - 17.84, -2.68 - 9.87], [-sd4 * 9.84 + 17.84, -2.68 - 9.87], [-sd4 * 9.84 - 17.84, -2.68 + 9.87], [-sd4 * 9.84 + 17.84, -2.68 + 9.87]].forEach(function (p) { m4 = Math.max(m4, p[0] * s4 + p[1] * c4); }); return m4; } }
   return BENCH[t];
 }
 function supportsOf(items, skip) {
@@ -1303,7 +1420,7 @@ function sweepDrop(items, it, maxD) {
   }
   return best;
 }
-function benchX(it) { var t = it.part || it.t; if (t !== 'scissors') return cx(it.c) + (it.dx || 0); var a = scisTilt(it); if (!a) return cx(it.c) + (it.dx || 0) + scisDir(it) * -20.91; return cx(it.c) + (it.dx || 0) + scisDir(it) * -9.84 * Math.cos(a) + 2.68 * Math.sin(a); }
+function benchX(it) { var t = it.part || it.t; if (t !== 'scissors') return cx(it.c) + (it.dx || 0); var a = scisTilt(it); if (!a) return cx(it.c) + (it.dx || 0) + scisDir(it) * -20.91; return cx(it.c) + (it.dx || 0) + scisDir(it) * -9.84 * DETM.cos(a) + 2.68 * DETM.sin(a); }
 /* proto8 scissors: rot k points the blades k x 45 degrees clockwise from right. The left half (k 3,4,5) uses the mirrored part (handles stay
    underneath, blades left) tilted by the rest; so rot 4 = the old rot 1 (blades left). */
 function scisDir(it) { var k = (it.rot || 0) % 8; return (k >= 3 && k <= 5) ? -1 : 1; }
@@ -1312,7 +1429,7 @@ function scisTilt(it) { var k = (it.rot || 0) % 8, a = k * Math.PI / 4 - (scisDi
    pivot screw out to the blade tips (was: only within gapTol of the single origin point). Local scissors frame:
    blades start at lx -8, tips at lx 9 and 13, pivot screw at lx -19, handles further behind. */
 var SCIS_CUT = { x0: -12.5, x1: 9.5, tol: 3.0, poly: [[-8.01, 0.11], [5.54, -3.08], [8.00, 4.31]] };
-function scisLocalPt(sc, wx, wy) { var a = sc.th || 0, c = Math.cos(a), sn = Math.sin(a), dx = wx - sc.x, dy = wy - sc.y; return [(sc.dir || 1) * (dx * c + dy * sn), -dx * sn + dy * c]; }
+function scisLocalPt(sc, wx, wy) { var a = sc.th || 0, c = DETM.cos(a), sn = DETM.sin(a), dx = wx - sc.x, dy = wy - sc.y; return [(sc.dir || 1) * (dx * c + dy * sn), -dx * sn + dy * c]; }
 function scisInPoly(x, y, P) { var inside = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { var xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside; } return inside; }
 function scisOrient(ax, ay, bx, by, cx, cy) { return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); }
 function scisSegsCross(a, b, c, d) { var o1 = scisOrient(a[0], a[1], b[0], b[1], c[0], c[1]), o2 = scisOrient(a[0], a[1], b[0], b[1], d[0], d[1]), o3 = scisOrient(c[0], c[1], d[0], d[1], a[0], a[1]), o4 = scisOrient(c[0], c[1], d[0], d[1], b[0], b[1]); return (o1 * o2 < 0) && (o3 * o4 < 0); }
@@ -1336,8 +1453,8 @@ function scisBladeCut(sc, ax, ay, bx, by) {
   }
   return best <= SCIS_CUT.tol;
 }
-function scisW(sc, lx, ly) { var a = sc.th || 0, c = Math.cos(a), s2 = Math.sin(a), x0 = (sc.dir || 1) * lx; return [sc.x + x0 * c - ly * s2, sc.y + x0 * s2 + ly * c]; }   // a point given in the unmirrored, untilted scissors frame -> world
-function rotSegs(s, n0, x, y, a) { if (!a) return; var c = Math.cos(a), sn = Math.sin(a); for (var i = n0; i < s.segs.length; i++) { var g = s.segs[i], ax = g.ax - x, ay = g.ay - y, bx = g.bx - x, by = g.by - y; g.ax = x + ax * c - ay * sn; g.ay = y + ax * sn + ay * c; g.bx = x + bx * c - by * sn; g.by = y + bx * sn + by * c; } }
+function scisW(sc, lx, ly) { var a = sc.th || 0, c = DETM.cos(a), s2 = DETM.sin(a), x0 = (sc.dir || 1) * lx; return [sc.x + x0 * c - ly * s2, sc.y + x0 * s2 + ly * c]; }   // a point given in the unmirrored, untilted scissors frame -> world
+function rotSegs(s, n0, x, y, a) { if (!a) return; var c = DETM.cos(a), sn = DETM.sin(a); for (var i = n0; i < s.segs.length; i++) { var g = s.segs[i], ax = g.ax - x, ay = g.ay - y, bx = g.bx - x, by = g.by - y; g.ax = x + ax * c - ay * sn; g.ay = y + ax * sn + ay * c; g.bx = x + bx * c - by * sn; g.by = y + bx * sn + by * c; } }
 function benchLanding(items, it, B) {
   var x = benchX(it), base = cy(it.r) + (it.dy || 0) + B, best = FLOOR_TOP;
   var plank = false;
@@ -1407,12 +1524,12 @@ function wbSlopeSurfaces(level, placed, skip) {
     var t = o.part || o.t; if (o.c == null || o.r == null) return;
     var x = cx(o.c) + (o.dx || 0), y = cy(o.r) + (o.dy || 0);
     if (t === 'plank') { var k = (((o.rot || 0) % 8) + 8) % 8; if (k === 0 || k === 4) return; var e = plankEnds(x, y, o.rot || 0); out.push({ ax: e[0], ay: e[1], bx: e[2], by: e[3], hw: PLANK.HW, o: o }); }
-    else if (t === 'seesaw') { var th = seeTh(o.rot), c = Math.cos(th), sn = Math.sin(th), sy = y + 2; out.push({ ax: x - SEE.L * c, ay: sy - SEE.L * sn, bx: x + SEE.L * c, by: sy + SEE.L * sn, hw: 4, o: o }); }
+    else if (t === 'seesaw') { var th = seeTh(o.rot), c = DETM.cos(th), sn = DETM.sin(th), sy = y + 2; out.push({ ax: x - SEE.L * c, ay: sy - SEE.L * sn, bx: x + SEE.L * c, by: sy + SEE.L * sn, hw: 4, o: o }); }
   });
   return out;
 }
 function wbRestOnSurface(S, x) {   // centre y of the balloon resting on capsule S at centre x, or null if S is not under it
-  var R = BODY.waterballoon.r, dx = S.bx - S.ax, dy = S.by - S.ay, L = Math.hypot(dx, dy); if (L < 1e-6) return null;
+  var R = BODY.waterballoon.r, dx = S.bx - S.ax, dy = S.by - S.ay, L = DETM.hypot(dx, dy); if (L < 1e-6) return null;
   dx /= L; dy /= L;
   var nx = dy, ny = -dx; if (ny > 0) { nx = -nx; ny = -ny; }
   var rr = R + S.hw;
@@ -1466,22 +1583,22 @@ function resolveEnd(s, e, refObj) {
   if (!ro) return { k: 'free', x: e.x != null ? e.x : 140, y: e.y != null ? e.y : 100 };
   var wx = ro.x + (e.ox || 0), wy = ro.y + (e.oy || 0);
   if (ro.b) return { k: 'ball', b: ro.b };
-  if (ro.rb) { var rb = ro.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th), dx = wx - rb.x, dy = wy - rb.y; return { k: 'rb', rb: rb, lx: dx * c + dy * sn, ly: -dx * sn + dy * c }; }
+  if (ro.rb) { var rb = ro.rb, c = DETM.cos(rb.th), sn = DETM.sin(rb.th), dx = wx - rb.x, dy = wy - rb.y; return { k: 'rb', rb: rb, lx: dx * c + dy * sn, ly: -dx * sn + dy * c }; }
   if (ro.pl) {
     var pl = ro.pl, sd = wx < pl.x ? -1 : 1;
     if (wy > pl.y + 20) return { k: 'plat', pl: pl, side: sd };   // below the wheel: tie to that side's plate
     return { k: 'pt', x: wx, y: wy };
   }
-  if (ro.ss) { var ss = ro.ss; return { k: 'see', ss: ss, lx: Math.max(-SEE.L, Math.min(SEE.L, (wx - ss.x) * Math.cos(ss.th) + (wy - ss.y) * Math.sin(ss.th))) }; }
+  if (ro.ss) { var ss = ro.ss; return { k: 'see', ss: ss, lx: Math.max(-SEE.L, Math.min(SEE.L, (wx - ss.x) * DETM.cos(ss.th) + (wy - ss.y) * DETM.sin(ss.th))) }; }
   return { k: 'pt', x: wx, y: wy };   // a part bolted to the wall: a fixed tie point
 }
 function gEndPos(rp, e, which) {
   switch (e.k) {
     case 'pt': return [e.x, e.y];
     case 'ball': return [e.b.x, e.b.y];
-    case 'rb': { var rb = e.rb, c = Math.cos(rb.th), sn = Math.sin(rb.th); return [rb.x + e.lx * c - e.ly * sn, rb.y + e.lx * sn + e.ly * c]; }
+    case 'rb': { var rb = e.rb, c = DETM.cos(rb.th), sn = DETM.sin(rb.th); return [rb.x + e.lx * c - e.ly * sn, rb.y + e.lx * sn + e.ly * c]; }
     case 'plat': return [e.pl.x + e.side * PUL.X, (e.side < 0 ? e.pl.yl : e.pl.yr) - 3];
-    case 'see': return [e.ss.x + e.lx * Math.cos(e.ss.th), e.ss.y + e.lx * Math.sin(e.ss.th) - 4];
+    case 'see': return [e.ss.x + e.lx * DETM.cos(e.ss.th), e.ss.y + e.lx * DETM.sin(e.ss.th) - 4];
   }
   var nd = rp.chain[which ? rp.chain.length - 1 : 0]; return [nd.x, nd.y];
 }
@@ -1497,7 +1614,7 @@ function makeGRope(s, it, refObj) {
     if (E.k === 'ball' && E.b.kind === 'balloon') E.bal = true;
   });
   var pa = A.k === 'free' ? [A.x, A.y] : gEndPos(rp, A, 0), pb = B.k === 'free' ? [B.x, B.y] : gEndPos(rp, B, 1);
-  rp.len = Math.max(GROPE.MIN, it.len != null ? it.len : Math.hypot(pb[0] - pa[0], pb[1] - pa[1]));
+  rp.len = Math.max(GROPE.MIN, it.len != null ? it.len : DETM.hypot(pb[0] - pa[0], pb[1] - pa[1]));
   rp.chain = [];
   for (var i = 0; i <= GROPE.N; i++) { var f = i / GROPE.N, x = pa[0] + (pb[0] - pa[0]) * f, y = pa[1] + (pb[1] - pa[1]) * f; rp.chain.push({ x: x, y: y, px: x, py: y }); }
   if (s.goal && s.goal.kind === 'pop' && s.goal.afterCut === true) {
@@ -1572,7 +1689,7 @@ function gropePass(s) {
    a rope tied to a bucket meets the handle lug on the rim side the rope pulls from. Physics tie points are unchanged. */
 function bucketLug(bk, side) {
   var mod = SKIN === 'modern', lx = side * (mod ? 40.6 : 36.4) * bk.g.k, ly = -(mod ? 68.7 : 89.8) * bk.g.k, th = bk.th || 0;
-  var c = Math.cos(th), sn = Math.sin(th);
+  var c = DETM.cos(th), sn = DETM.sin(th);
   return [bk.x + lx * c - ly * sn, bk.y + lx * sn + ly * c];
 }
 function gropeDrawChain(gr) {
@@ -1638,7 +1755,7 @@ function gropeChain(s) {
     if (pa) { ch[0].x = pa[0]; ch[0].y = pa[1]; }
     if (pb) { ch[n].x = pb[0]; ch[n].y = pb[1]; }
     for (k = 0; k <= n; k++) { q = ch[k]; if (q.y > FLOOR_TOP - 2) { q.y = FLOOR_TOP - 2; q.px = q.x - (q.x - q.px) * 0.5; } }
-    if (!rp.cut && tA && tB && Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) >= rp.len - 1) for (k = 1; k < n; k++) { var f = k / n; ch[k].x = ch[0].x + (ch[n].x - ch[0].x) * f; ch[k].y = ch[0].y + (ch[n].y - ch[0].y) * f; ch[k].px = ch[k].x; ch[k].py = ch[k].y; }
+    if (!rp.cut && tA && tB && DETM.hypot(pb[0] - pa[0], pb[1] - pa[1]) >= rp.len - 1) for (k = 1; k < n; k++) { var f = k / n; ch[k].x = ch[0].x + (ch[n].x - ch[0].x) * f; ch[k].y = ch[0].y + (ch[n].y - ch[0].y) * f; ch[k].px = ch[k].x; ch[k].py = ch[k].y; }
     rp.ax = ch[0].x; rp.ay = ch[0].y; rp.bx = ch[n].x; rp.by = ch[n].y;
   }
 }
@@ -1665,7 +1782,7 @@ function balloonTail(s, rp, dtc, g) {
   var b = rp.b; if (!b || b.kind !== 'balloon') return;
   if (!rp.btail) {
     if (!b.alive) return;
-    var kn = balloonKnot(b), n0 = 8, tl = Math.max(2, Math.hypot(rp.cutAt.x - kn[0], rp.cutAt.y - kn[1])), ch0 = [];
+    var kn = balloonKnot(b), n0 = 8, tl = Math.max(2, DETM.hypot(rp.cutAt.x - kn[0], rp.cutAt.y - kn[1])), ch0 = [];
     for (var k0 = 0; k0 <= n0; k0++) { var f0 = k0 / n0; ch0.push({ x: kn[0] + (rp.cutAt.x - kn[0]) * f0, y: kn[1] + (rp.cutAt.y - kn[1]) * f0 }); ch0[k0].px = ch0[k0].x; ch0[k0].py = ch0[k0].y; }
     rp.btail = { chain: ch0, seg: tl / n0, gone: false };
   }
@@ -1702,7 +1819,7 @@ function ropeTails(s) {
     balloonTail(s, rp, dtc, g);   // Dec 28 (Rony): the piece left on the balloon stays on its knot and leaves with it
     if (rp.a2 || rp.plat) continue;
     if (!rp.tail) {
-      var n0 = 12, tl = Math.hypot(rp.cutAt.x - rp.ax, rp.cutAt.y - rp.ay), ch0 = [];
+      var n0 = 12, tl = DETM.hypot(rp.cutAt.x - rp.ax, rp.cutAt.y - rp.ay), ch0 = [];
       for (var k0 = 0; k0 <= n0; k0++) { var f0 = k0 / n0; ch0.push({ x: rp.ax + (rp.cutAt.x - rp.ax) * f0, y: rp.ay + (rp.cutAt.y - rp.ay) * f0 }); ch0[k0].px = ch0[k0].x; ch0[k0].py = ch0[k0].y; }
       var side = Math.abs(rp.cutAt.x - rp.ax) > 2 ? (rp.cutAt.x > rp.ax ? 1 : -1) : (rp.ax > W / 2 ? -1 : 1);
       for (k0 = 1; k0 <= n0; k0++) { var f1 = k0 / n0; ch0[k0].px = ch0[k0].x - side * (10 + 40 * f1) * dtc; ch0[k0].py = ch0[k0].y + 30 * f1 * dtc; }   // it springs back a little from the snip and starts to fall over
@@ -1782,7 +1899,7 @@ function seatCatapultCups(s) {
         var owned = (s.catapults || []).some(function (c2) { return c2 !== cat && c2.cupBall === b; });
         if (owned) continue;
         if (!catInCatchZone(cat, b, cup, 6)) continue;
-        var d = Math.hypot(b.x - cup.x, b.y - cup.y);
+        var d = DETM.hypot(b.x - cup.x, b.y - cup.y);
         if (d < bd) { bd = d; best = b; }
       }
     }
@@ -1844,16 +1961,16 @@ function build(level, placed) {
         var g = curveGeom(x, y, it.rot || 0), rc = CURVE.ri + CURVE.hw, N = CURVE.n, cs = [];
         for (var ci = 0; ci < N; ci++) {
           var t0 = g.a0 + (g.a1 - g.a0) * ci / N, t1 = g.a0 + (g.a1 - g.a0) * (ci + 1) / N;
-          cs.push(addSeg(s, g.cx + rc * Math.cos(t0), g.cy + rc * Math.sin(t0), g.cx + rc * Math.cos(t1), g.cy + rc * Math.sin(t1), { hw: CURVE.hw, kind: 'plank', e: 0.02 }));
+          cs.push(addSeg(s, g.cx + rc * DETM.cos(t0), g.cy + rc * DETM.sin(t0), g.cx + rc * DETM.cos(t1), g.cy + rc * DETM.sin(t1), { hw: CURVE.hw, kind: 'plank', e: 0.02 }));
         }
         var ro = CURVE.ri + CURVE.t - CURVE.hw;   // outer face, so a ball hitting the back of the ramp bounces off
         for (var co = 0; co < N; co++) {
           var u0 = g.a0 + (g.a1 - g.a0) * co / N, u1 = g.a0 + (g.a1 - g.a0) * (co + 1) / N;
-          cs.push(addSeg(s, g.cx + ro * Math.cos(u0), g.cy + ro * Math.sin(u0), g.cx + ro * Math.cos(u1), g.cy + ro * Math.sin(u1), { hw: CURVE.hw, kind: 'plank', e: 0.3 }));
+          cs.push(addSeg(s, g.cx + ro * DETM.cos(u0), g.cy + ro * DETM.sin(u0), g.cx + ro * DETM.cos(u1), g.cy + ro * DETM.sin(u1), { hw: CURVE.hw, kind: 'plank', e: 0.3 }));
         }
         [g.a0, g.a1].forEach(function (ae) {   // end caps, starting below the rolling surface so a ball crossing a flush joint between two curves never catches on one
           var rcap = rc + CURVE.hw + 1;
-          cs.push(addSeg(s, g.cx + rcap * Math.cos(ae), g.cy + rcap * Math.sin(ae), g.cx + ro * Math.cos(ae), g.cy + ro * Math.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
+          cs.push(addSeg(s, g.cx + rcap * DETM.cos(ae), g.cy + rcap * DETM.sin(ae), g.cx + ro * DETM.cos(ae), g.cy + ro * DETM.sin(ae), { hw: CURVE.hw + 0.5, kind: 'plank', e: 0.3 }));
         });
         s.curves.push({ x: x, y: y, rot: (it.rot || 0) % CURVE.ROTS, fixed: it.fixed, segs: cs });
         break;
@@ -1960,7 +2077,7 @@ function build(level, placed) {
       case 'spring': case 'launcher': {
         // no wooden base: just a coil and a top plate. A loose spring is built upright and turned to its rotation as a rigid body (makeBenchBody)
         var saR = SPRING_ANG[(it.rot || 0) % 8], sa = dynB && t === 'spring' ? 0 : saR; it._sa = dynB && t === 'spring' ? saR : 0;   // the launcher's flat steel base stays level; only its coil and plate are aimed
-        var snx = Math.sin(sa), sny = -Math.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
+        var snx = DETM.sin(sa), sny = -DETM.cos(sa), ppx = x + snx * 13, ppy = y + sny * 13;
         var ssg = addSeg(s, ppx + sny * 14, ppy - snx * 14, ppx - sny * 14, ppy + snx * 14, { hw: 3, kind: 'springpad', e: 0.1 });
         var sp0 = { c: it.c, r: it.r, x: x, y: y, rot: it.rot || 0, ang: sa, nx: snx, ny: sny, comp: 0, fixed: it.fixed, fallD: it.fallD || 0, _it: it, loaded: t === 'launcher', fired: false };
         ssg.spring = sp0; s.springs.push(sp0);
@@ -2043,12 +2160,12 @@ function build(level, placed) {
     if (it.snap && !rp.plat && !rp.a2) {   // a free-play rope ties itself to what its end was dropped on: a pulley plate, a ball, else the wall
       var sx = rp.ax, sy = rp.ay, bestD = 1e9, tgt = null;
       s.pulleys.forEach(function (pl) { [-1, 1].forEach(function (sd) {
-        var px = pl.x + sd * PUL.X, py = (sd < 0 ? pl.yl : pl.yr) - 3, d = Math.hypot(sx - px, sy - py);
+        var px = pl.x + sd * PUL.X, py = (sd < 0 ? pl.yl : pl.yr) - 3, d = DETM.hypot(sx - px, sy - py);
         if (Math.abs(sx - px) <= PUL.HW + 8 && Math.abs(sy - py) <= 30 && d < bestD) { bestD = d; tgt = { plat: { pl: pl, side: sd } }; }
       }); });
       if (!tgt) s.bodies.forEach(function (ob) {
         if (ob === b || ob.kind === 'balloon' && ob.fixed) return;
-        var d = Math.hypot(ob.x - sx, ob.y - sy); if (d <= ob.r + 10 && d < bestD) { bestD = d; tgt = { a2: ob }; }
+        var d = DETM.hypot(ob.x - sx, ob.y - sy); if (d <= ob.r + 10 && d < bestD) { bestD = d; tgt = { a2: ob }; }
       });
       if (tgt && tgt.plat) rp.plat = tgt.plat; else if (tgt) rp.a2 = tgt.a2;
     }
@@ -2132,12 +2249,12 @@ function computePower(s) {
   });
   for (var i = 0; i < meshNodes.length; i++) for (var j = i + 1; j < meshNodes.length; j++) {
     var A = meshNodes[i], B = meshNodes[j]; if (A.belt && B.belt) continue;
-    if (gearMesh(A, B)) links.push({ a: A, b: B, type: 'mesh', th: Math.atan2(B.y - A.y, B.x - A.x) });
+    if (gearMesh(A, B)) links.push({ a: A, b: B, type: 'mesh', th: DETM.atan2(B.y - A.y, B.x - A.x) });
   }
   (s.dbelts || []).forEach(function (db) {
     var A = wheelRef[db.from], B = wheelRef[db.to]; db.a = A || null; db.b = B || null; db.ok = false;
     if (!A || !B || A === B || A.gone || B.gone) return;
-    var L = Math.hypot(A.x - B.x, A.y - B.y); if (db.len0 == null) db.len0 = L;
+    var L = DETM.hypot(A.x - B.x, A.y - B.y); if (db.len0 == null) db.len0 = L;
     db.len = L; db.ok = !db.slipped && L <= DBELT.MAX + 0.5 && L >= DBELT.MIN;
     if (db.ok) links.push({ a: A, b: B, type: 'belt', db: db });
   });
@@ -2163,7 +2280,7 @@ function checkDriveBelts(s) {
   var changed = false;
   s.dbelts.forEach(function (db) {
     if (!db.ok || !db.a || !db.b) return;
-    var L = Math.hypot(db.a.x - db.b.x, db.a.y - db.b.y);
+    var L = DETM.hypot(db.a.x - db.b.x, db.a.y - db.b.y);
     if (Math.abs(L - db.len0) > DBELT.SLIP || db.a.gone || db.b.gone) { db.slipped = true; changed = true; s.events.push({ type: 'beltSlip', x: (db.a.x + db.b.x) / 2, y: (db.a.y + db.b.y) / 2 }); }
   });
   if (changed) computePower(s);
@@ -2185,7 +2302,7 @@ function wheels(level, placed) { return wheelsOf(layoutItems(level, placed)); }
 /* the wheel under a tap (for placing a drive belt): nearest within tol px of its centre */
 function wheelAt(level, placed, x, y, tol) {
   var best = null, bd = tol == null ? 22 : tol;
-  wheels(level, placed).forEach(function (w) { var d = Math.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; best = w; } });
+  wheels(level, placed).forEach(function (w) { var d = DETM.hypot(w.x - x, w.y - y); if (d < bd) { bd = d; best = w; } });
   return best;
 }
 /* proto10 magnetic smart-snapping (editor). p = { part, c, r, rot } where the player aims it. Returns { c, r, snap: 'plank'|'gear'|'gear2'|null, mesh: [[x,y],..] }.
@@ -2196,11 +2313,11 @@ function magnetSnap(level, placed, p, skip) {
   function ok(c, r) { return !placeProblem(level, placed, { part: t, c: c, r: r, rot: p.rot || 0 }, skip == null ? -1 : skip); }
   function put(x, y) { return { c: Math.round((x - CELL / 2) / CELL * 1e4) / 1e4, r: Math.round((y - CELL / 2) / CELL * 1e4) / 1e4 }; }
   if (t === 'plank') {
-    var rot = (p.rot || 0) % 8, a = rot * Math.PI / 8, ux = Math.cos(a), uy = Math.sin(a), best = null, bd = 16;
+    var rot = (p.rot || 0) % 8, a = rot * Math.PI / 8, ux = DETM.cos(a), uy = DETM.sin(a), best = null, bd = 16;
     items.forEach(function (o) {
       if ((o.part || o.t) !== 'plank' || ((o.rot || 0) % 8) !== rot) return;
       var ox = cx(o.c) + (o.dx || 0), oy = cy(o.r) + (o.dy || 0);
-      [-1, 1].forEach(function (sd) { var tx = ox + sd * ux * 2 * PLANK.HALF, ty = oy + sd * uy * 2 * PLANK.HALF, d = Math.hypot(tx - px, ty - py);
+      [-1, 1].forEach(function (sd) { var tx = ox + sd * ux * 2 * PLANK.HALF, ty = oy + sd * uy * 2 * PLANK.HALF, d = DETM.hypot(tx - px, ty - py);
         if (d < bd) { var q = put(tx, ty); if (ok(q.c, q.r)) { bd = d; best = { q: q, j: [ox + sd * ux * PLANK.HALF, oy + sd * uy * PLANK.HALF] }; } } });
     });
     if (best) { out.c = best.q.c; out.r = best.q.r; out.snap = 'plank'; out.mesh = [best.j]; }
@@ -2210,8 +2327,8 @@ function magnetSnap(level, placed, p, skip) {
     var crot = (p.rot || 0) % CURVE.ROTS, gm = curveGeom(px, py, crot), bestK = null, bk = 14;
     items.forEach(function (o) {
       if ((o.part || o.t) !== 'curve') return; var orot = (o.rot || 0) % CURVE.ROTS, dr = (crot - orot + CURVE.ROTS) % CURVE.ROTS; if (dr !== 2 && dr !== CURVE.ROTS - 2) return;
-      var ox = cx(o.c) + (o.dx || 0), oy = cy(o.r) + (o.dy || 0), go = curveGeom(ox, oy, orot), d = Math.hypot(go.cx - gm.cx, go.cy - gm.cy);
-      if (d < bk) { var q = put(px + go.cx - gm.cx, py + go.cy - gm.cy); if (ok(q.c, q.r)) { bk = d; var ja = dr === 2 ? go.a0 : go.a1, rmj = CURVE.ri + CURVE.t / 2; bestK = { q: q, j: [go.cx + rmj * Math.cos(ja), go.cy + rmj * Math.sin(ja)] }; } }
+      var ox = cx(o.c) + (o.dx || 0), oy = cy(o.r) + (o.dy || 0), go = curveGeom(ox, oy, orot), d = DETM.hypot(go.cx - gm.cx, go.cy - gm.cy);
+      if (d < bk) { var q = put(px + go.cx - gm.cx, py + go.cy - gm.cy); if (ok(q.c, q.r)) { bk = d; var ja = dr === 2 ? go.a0 : go.a1, rmj = CURVE.ri + CURVE.t / 2; bestK = { q: q, j: [go.cx + rmj * DETM.cos(ja), go.cy + rmj * DETM.sin(ja)] }; } }
     });
     if (bestK) { out.c = bestK.q.c; out.r = bestK.q.r; out.snap = 'curve'; out.mesh = [bestK.j]; }
     return out;
@@ -2219,17 +2336,17 @@ function magnetSnap(level, placed, p, skip) {
   if (t === 'gear' || t === 'conveyor') {
     var me = t === 'gear' ? { x: px, y: py } : null;
     if (t === 'conveyor') { var cg = convGeom({ c: p.c, r: p.r, rot: p.rot || 0 }); me = { x: cg.dxw, y: cg.y, ox: cg.dxw - px, oy: 0 }; }
-    var nb = wheelsOf(items).filter(function (w) { if (!w.mesh) return false; if (t === 'conveyor' && w.kind === 'wheel') return false; var d = Math.hypot(w.x - me.x, w.y - me.y); return d > 4 && d < GEAR.D + GEAR.SNAP; });
+    var nb = wheelsOf(items).filter(function (w) { if (!w.mesh) return false; if (t === 'conveyor' && w.kind === 'wheel') return false; var d = DETM.hypot(w.x - me.x, w.y - me.y); return d > 4 && d < GEAR.D + GEAR.SNAP; });
     var cands = [];
-    nb.forEach(function (w) { var d = Math.hypot(me.x - w.x, me.y - w.y); cands.push({ x: w.x + (me.x - w.x) / d * GEAR.D, y: w.y + (me.y - w.y) / d * GEAR.D, n: [w] }); });
+    nb.forEach(function (w) { var d = DETM.hypot(me.x - w.x, me.y - w.y); cands.push({ x: w.x + (me.x - w.x) / d * GEAR.D, y: w.y + (me.y - w.y) / d * GEAR.D, n: [w] }); });
     for (var i = 0; i < nb.length; i++) for (var j = i + 1; j < nb.length; j++) {   // where a gear meshes with two gears at once (circle intersection)
-      var A = nb[i], B = nb[j], dx = B.x - A.x, dy = B.y - A.y, D = Math.hypot(dx, dy); if (D < 1 || D > 2 * GEAR.D) continue;
+      var A = nb[i], B = nb[j], dx = B.x - A.x, dy = B.y - A.y, D = DETM.hypot(dx, dy); if (D < 1 || D > 2 * GEAR.D) continue;
       var h = Math.sqrt(Math.max(0, GEAR.D * GEAR.D - D * D / 4)), mx = A.x + dx / 2, my = A.y + dy / 2;
       [-1, 1].forEach(function (sd) { cands.push({ x: mx - sd * dy / D * h, y: my + sd * dx / D * h, n: [A, B] }); });
     }
     var bestC = null, bs = 1e9;
     cands.forEach(function (cd) {
-      var d = Math.hypot(cd.x - me.x, cd.y - me.y); if (d > GEAR.SNAP) return;
+      var d = DETM.hypot(cd.x - me.x, cd.y - me.y); if (d > GEAR.SNAP) return;
       var score = d - (cd.n.length > 1 ? 6 : 0);
       var q = put(cd.x - (me.ox || 0), cd.y - (me.oy || 0)); if (score < bs && ok(q.c, q.r)) { bs = score; bestC = { q: q, cd: cd }; }
     });
@@ -2263,7 +2380,7 @@ function hintNext(level, placed) {
     });
     if (best >= 0) { used[best] = true; if (pc.id) idMap[pc.id] = placed[best].id; continue; }
     var wrong = -1, wd = 1e9;
-    placed.forEach(function (q, j) { if (used[j] || q.part !== pc.part || q.c == null) return; var qp = pos(q), d = Math.hypot(qp[0] - sp[0], qp[1] - sp[1]); if (d < wd) { wd = d; wrong = j; } });
+    placed.forEach(function (q, j) { if (used[j] || q.part !== pc.part || q.c == null) return; var qp = pos(q), d = DETM.hypot(qp[0] - sp[0], qp[1] - sp[1]); if (d < wd) { wd = d; wrong = j; } });
     return { i: i, piece: pc, wrong: wrong };
   }
   var extra = []; placed.forEach(function (q, j) { if (!used[j]) extra.push(j); });
@@ -2291,7 +2408,7 @@ function hintMissing(level, placed) {
     });
     if (best >= 0) { used[best] = true; if (pc.id) idMap[pc.id] = placed[best].id; continue; }
     var wrong = -1, wd = 1e9;
-    placed.forEach(function (q, j) { if (used[j] || q.part !== pc.part || q.c == null) return; var qp = pos(q), d = Math.hypot(qp[0] - sp[0], qp[1] - sp[1]); if (d < wd) { wd = d; wrong = j; } });
+    placed.forEach(function (q, j) { if (used[j] || q.part !== pc.part || q.c == null) return; var qp = pos(q), d = DETM.hypot(qp[0] - sp[0], qp[1] - sp[1]); if (d < wd) { wd = d; wrong = j; } });
     miss.push({ i: i, piece: pc, wrong: wrong });
   }
   var extra = []; placed.forEach(function (q, j) { if (!used[j]) extra.push(j); });
@@ -2310,7 +2427,7 @@ function capDist(p, q) {   // distance between two segments
   if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) d = 0;
   return d;
 }
-function rotP(x, y, a) { var c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+function rotP(x, y, a) { var c = DETM.cos(a), s = DETM.sin(a); return [x * c - y * s, x * s + y * c]; }
 function shapesOf(it) {
   var t = it.part || it.t, x = it.c != null ? cx(it.c) + (it.dx || 0) : 0, y = it.r != null ? cy(it.r) + (it.dy || 0) : 0, rot = it.rot || 0, out = [];
   function c2(x0, y0, x1, y1, r) { out.push(cap(x + x0, y + y0, x + x1, y + y1, r)); }
@@ -2334,8 +2451,8 @@ function shapesOf(it) {
     case 'curve': {
       // the band's square ends sit exactly at the arc ends, so the capsules stop one radius short (their round caps reach the end, no further): two curves, or a curve and a plank, can sit flush
       var g = curveGeom(x, y, rot), rm = CURVE.ri + CURVE.t / 2, n = 8, sg2 = g.a1 > g.a0 ? 1 : -1, da = sg2 * (CURVE.t / 2) / rm, b0 = g.a0 + da, b1 = g.a1 - da;
-      for (var i = 0; i < n; i++) { var a0 = b0 + (b1 - b0) * i / n, a1 = b0 + (b1 - b0) * (i + 1) / n; var cb = cap(g.cx + rm * Math.cos(a0), g.cy + rm * Math.sin(a0), g.cx + rm * Math.cos(a1), g.cy + rm * Math.sin(a1), CURVE.t / 2); cb.fl = true; out.push(cb); }
-      [g.a0, g.a1].forEach(function (ae) { var rcp = CURVE.ri + CURVE.hw + 1, rop = CURVE.ri + CURVE.t - CURVE.hw; var ec = cap(g.cx + rcp * Math.cos(ae), g.cy + rcp * Math.sin(ae), g.cx + rop * Math.cos(ae), g.cy + rop * Math.sin(ae), CURVE.hw + 0.5); ec.fl = ec.ec = true; out.push(ec); });   // the real end caps (they stick out ~2.5 px past the square ends): nothing may be placed with a corner inside one
+      for (var i = 0; i < n; i++) { var a0 = b0 + (b1 - b0) * i / n, a1 = b0 + (b1 - b0) * (i + 1) / n; var cb = cap(g.cx + rm * DETM.cos(a0), g.cy + rm * DETM.sin(a0), g.cx + rm * DETM.cos(a1), g.cy + rm * DETM.sin(a1), CURVE.t / 2); cb.fl = true; out.push(cb); }
+      [g.a0, g.a1].forEach(function (ae) { var rcp = CURVE.ri + CURVE.hw + 1, rop = CURVE.ri + CURVE.t - CURVE.hw; var ec = cap(g.cx + rcp * DETM.cos(ae), g.cy + rcp * DETM.sin(ae), g.cx + rop * DETM.cos(ae), g.cy + rop * DETM.sin(ae), CURVE.hw + 0.5); ec.fl = ec.ec = true; out.push(ec); });   // the real end caps (they stick out ~2.5 px past the square ends): nothing may be placed with a corner inside one
       break;
     }
     case 'waterballoon': c2(-6, 0, 6, 0, BODY.waterballoon.r); break;   // sideways: wider than tall (capsule 38 x 26)
@@ -2355,9 +2472,9 @@ function shapesOf(it) {
     case 'square': c2(-3, -3, 3, -3, 4); c2(-3, 3, 3, 3, 4); break;   // 14x14, corners rounded by 4
     case 'pplate': c2(-18, 6, 18, 6, 5); c2(-15, 0, 15, 0, 3); break;
     case 'trapdoor': { var tdc = cap(x - TRAPDOOR.HALF + TRAPDOOR.HW, y, x + TRAPDOOR.HALF - TRAPDOOR.HW, y, TRAPDOOR.HW); tdc.fl = true; out.push(tdc); break; }
-    case 'launcher': { var saL = SPRING_ANG[rot % 8], nxL = Math.sin(saL), nyL = -Math.cos(saL); c2(0, -7, 0, 9, 9.5); c2(-11, 14.5, 11, 14.5, 3.5); c2(0, 0, nxL * 9, nyL * 9, 6);
+    case 'launcher': { var saL = SPRING_ANG[rot % 8], nxL = DETM.sin(saL), nyL = -DETM.cos(saL); c2(0, -7, 0, 9, 9.5); c2(-11, 14.5, 11, 14.5, 3.5); c2(0, 0, nxL * 9, nyL * 9, 6);
       var qxL = nxL * 13, qyL = nyL * 13; c2(qxL + nyL * 14, qyL - nxL * 14, qxL - nyL * 14, qyL + nxL * 14, 3); break; }   // base, coil and trigger plate
-    case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = Math.sin(sa2), ny2 = -Math.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
+    case 'spring': { var sa2 = SPRING_ANG[rot % 8], nx2 = DETM.sin(sa2), ny2 = -DETM.cos(sa2), cs2 = -ny2; c2(8 * nx2, 8 * ny2, -8 * nx2, -8 * ny2, 9.5);
       c2(-10.5 * cs2 - 14.5 * nx2, -10.5 * nx2 + 14.5 * cs2, 10.5 * cs2 - 14.5 * nx2, 10.5 * nx2 + 14.5 * cs2, 3.5);   // coil foot: covers the bottom corners of its rigid box
       var qx = nx2 * 13, qy = ny2 * 13; c2(qx + ny2 * 14, qy - nx2 * 14, qx - ny2 * 14, qy + nx2 * 14, 3); break; }   // coil and pad
     case 'candle': c2(0, -4, 0, 10, 5); c2(-10, 13, 10, 13, 2.5); break;
@@ -2365,7 +2482,7 @@ function shapesOf(it) {
     case 'crossbow': c2(-16, 11, 16, 11, 4.5); c2(-14, -2, 14, -2, 7.5); break;
     case 'bell': c2(0, 3, 0, 3, 13); c2(-9, 14, 9, 14, 3); c2(-9, -11, 9, -11, 3); break;   // dome + the corners of its rigid box
     case 'dominoes': c2(0, -6 - DOM.H + DOM.T / 2, 0, -6 - DOM.T / 2, DOM.T / 2); break;   // proto8: the domino's own 8 x 28 box (was a 39 px wide blob: dominoes could not stand close enough to topple each other)
-    case 'seesaw': { var thS = seeTh(rot), csS = Math.cos(thS), snS = Math.sin(thS), yb = 2; c2(-44 * csS, yb - 44 * snS, 44 * csS, yb + 44 * snS, 4); c2(0, 8, 0, 14, 6);
+    case 'seesaw': { var thS = seeTh(rot), csS = DETM.cos(thS), snS = DETM.sin(thS), yb = 2; c2(-44 * csS, yb - 44 * snS, 44 * csS, yb + 44 * snS, 4); c2(0, 8, 0, 14, 6);
       [-1, 1].forEach(function (sg) { var ex = sg * (SEE.L - SEE.CLX); c2(ex * csS + 3 * snS, yb + ex * snS - 3 * csS, ex * csS + (SEE.CLH - 0.5) * snS, yb + ex * snS - (SEE.CLH - 0.5) * csS, SEE.CLW); }); break; }
     case 'pulley': c2(0, 3, 0, 3, 18.5); c2(0, -13, 0, -13, 6.5); c2(0, -23, 0, -23, 4.5); c2(0, -32, 0, -32, 3.2); c2(-PUL.X - PUL.HW + 3, PUL.mid + 2, -PUL.X + PUL.HW - 3, PUL.mid + 2, 3); c2(PUL.X - PUL.HW + 3, PUL.mid + 2, PUL.X + PUL.HW - 3, PUL.mid + 2, 3); break;
   }
@@ -2501,7 +2618,7 @@ function placeProblem(level, placed, p, skip) {
   if (p.part === 'gear' || p.part === 'conveyor') {
     var meW = p.part === 'gear' ? { x: cx(p.c) + (p.dx || 0), y: cy(p.r) + (p.dy || 0) } : (function () { var g = convGeom(p); return { x: g.dxw, y: g.y }; })();
     var wl = wheelsOf(sceneryCopy(level).concat(placedCopy(placed, skip))).filter(function (w) { return w.mesh && !(p.part === 'conveyor' && w.kind === 'wheel'); });
-    for (var wi = 0; wi < wl.length; wi++) { var dW = Math.hypot(wl[wi].x - meW.x, wl[wi].y - meW.y);
+    for (var wi = 0; wi < wl.length; wi++) { var dW = DETM.hypot(wl[wi].x - meW.x, wl[wi].y - meW.y);
       if (dW < GEAR.D - GEAR.TOL - 0.01) return 'gear teeth would grind into another gear';
       if (dW > GEAR.D + GEAR.TOL + 0.01 && dW < 2 * GEAR.TIP) return 'gear teeth would clash tip to tip'; }
   }
@@ -2634,7 +2751,7 @@ var SW = { LEN: 11, LEAN: 0.52, IMP: 90, VMIN: 60, IMPR: 40, VMINR: 80, RAD: 10,
 function swGeom(o, kind, ex, ey) {
   /* the rocker switch is built into the part: on the fan's foot (top, back end), on the motor's back side face, on the conveyor's back end cap.
      px,py = the centre of the rocker, which is also the hit sensor. */
-  var sx = kind === 'fan' ? (o.dx >= 0 ? -1 : 1) : -(o.face || 1), th = o.th || 0, cs = Math.cos(th), sn = Math.sin(th);
+  var sx = kind === 'fan' ? (o.dx >= 0 ? -1 : 1) : -(o.face || 1), th = o.th || 0, cs = DETM.cos(th), sn = DETM.sin(th);
   var ox = kind === 'fan' ? sx * 9.5 : kind === 'motor' ? sx * 15 : sx * 59, oy = kind === 'fan' ? 28.3 : kind === 'motor' ? 3 : 3;
   ox += ex || 0; oy += ey || 0;
   return { sx: sx, px: o.x + ox * cs - oy * sn, py: o.y + ox * sn + oy * cs, th: th };
@@ -2647,7 +2764,7 @@ function swSeg(o, kind) {
   var a = kind === 'fan' ? swGeom(o, kind, -6, 0) : swGeom(o, kind, 0, -9), b = kind === 'fan' ? swGeom(o, kind, 6, 0) : swGeom(o, kind, 0, 5);
   return { x1: a.px, y1: a.py, x2: b.px, y2: b.py };
 }
-function swDist(sg, x, y) { var dx = sg.x2 - sg.x1, dy = sg.y2 - sg.y1, L2 = dx * dx + dy * dy, t = L2 ? ((x - sg.x1) * dx + (y - sg.y1) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return Math.hypot(x - sg.x1 - t * dx, y - sg.y1 - t * dy); }
+function swDist(sg, x, y) { var dx = sg.x2 - sg.x1, dy = sg.y2 - sg.y1, L2 = dx * dx + dy * dy, t = L2 ? ((x - sg.x1) * dx + (y - sg.y1) * dy) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; return DETM.hypot(x - sg.x1 - t * dx, y - sg.y1 - t * dy); }
 function updateSwitches(s) {
   var groups = [['fan', s.fans], ['motor', s.motors], ['belt', s.belts]], changed = false;
   groups.forEach(function (G) {
@@ -2658,15 +2775,15 @@ function updateSwitches(s) {
       for (i = 0; i < s.bodies.length && !hit; i++) {
         var b = s.bodies[i]; if (!b.alive) continue;
         if (swDist(sg, b.x, b.y) > b.r + SW.RAD) continue;
-        var sp = Math.hypot(b.vx, b.vy); if (sp >= SW.VMIN && sp * b.mass >= SW.IMP) hit = true;
+        var sp = DETM.hypot(b.vx, b.vy); if (sp >= SW.VMIN && sp * b.mass >= SW.IMP) hit = true;
       }
       var rg = s.rigid || [];
       for (i = 0; i < rg.length && !hit; i++) {
         var q = rg[i]; if (!q.alive || (q.kind !== 'domino' && q.kind !== 'candle' && !isBench(q.kind))) continue;
         if (s.bench && s.bench.some(function (e) { return e.rb === q && e.obj === o; })) continue;
-        var dx = tip.x - q.x, dy = tip.y - q.y, c2 = Math.cos(q.th), s2 = Math.sin(q.th), lx = dx * c2 + dy * s2, ly = -dx * s2 + dy * c2;
+        var dx = tip.x - q.x, dy = tip.y - q.y, c2 = DETM.cos(q.th), s2 = DETM.sin(q.th), lx = dx * c2 + dy * s2, ly = -dx * s2 + dy * c2;
         if (Math.abs(lx) > q.hw + SW.RAD || Math.abs(ly) > q.hh + SW.RAD) continue;
-        var sp2 = Math.hypot(q.vx - q.w * dy, q.vy + q.w * dx); if (sp2 >= SW.VMINR && sp2 * q.m >= SW.IMPR) hit = true;
+        var sp2 = DETM.hypot(q.vx - q.w * dy, q.vy + q.w * dx); if (sp2 >= SW.VMINR && sp2 * q.m >= SW.IMPR) hit = true;
       }
       if (hit) { o.on = true; o.powered = true; o.swAt = s.t; changed = true; s.events.push({ type: 'switch', x: tip.x, y: tip.y }); }
     });
@@ -2915,10 +3032,10 @@ function substep(s) {
       var gmx = (gl.a.x + gl.b.x) * 0.5, gmy = (gl.a.y + gl.b.y) * 0.5;
       for (j = 0; j < bs.length; j++) {
         b = bs[j]; if (b.kind !== 'balloon' || !b.alive) continue;
-        var gdM = Math.hypot(b.x - gmx, b.y - gmy);
+        var gdM = DETM.hypot(b.x - gmx, b.y - gmy);
         if (gdM < b.r + 19) {
-          var gdA = Math.hypot(b.x - gl.a.x, b.y - gl.a.y);
-          var gdB = Math.hypot(b.x - gl.b.x, b.y - gl.b.y);
+          var gdA = DETM.hypot(b.x - gl.a.x, b.y - gl.a.y);
+          var gdB = DETM.hypot(b.x - gl.b.x, b.y - gl.b.y);
           if (gdA < b.r + GEAR.TIP + 5 && gdB < b.r + GEAR.TIP + 5) popBalloon(s, b, 'gears');
         }
       }
@@ -2932,24 +3049,24 @@ function substep(s) {
             var gb = bs[gi];
             if (gb.kind !== 'balloon' || !gb.alive || gb.y < gmy) continue;
             if (Math.abs(gb.x - gmx) > 50) continue;
-            var touching = Math.hypot(gb.x-leftG.x,gb.y-leftG.y) <= gb.r+GEAR.TIP+4 || Math.hypot(gb.x-rightG.x,gb.y-rightG.y) <= gb.r+GEAR.TIP+4;
+            var touching = DETM.hypot(gb.x-leftG.x,gb.y-leftG.y) <= gb.r+GEAR.TIP+4 || DETM.hypot(gb.x-rightG.x,gb.y-rightG.y) <= gb.r+GEAR.TIP+4;
             if (!touching) continue;
             if (s.ropes.some(function (r) { return !r.cut && (r.b === gb || r.a2 === gb); })) continue;
             if (s.gropes && s.gropes.some(function (r) { return !r.cut && ((r.A && r.A.b === gb) || (r.B && r.B.b === gb)); })) continue;
-            var gdist = Math.hypot(gb.x-gmx,gb.y-gmy);
+            var gdist = DETM.hypot(gb.x-gmx,gb.y-gmy);
             if (s.gearPull === gb) gdist -= 1000;
             if (gdist < pickD) { pick=gb; pickD=gdist; }
           }
           s.gearPull = pick;
           if (pick) {
             var ptx = gmx, pty = gmy + pick.r + 12;
-            var pdx = ptx-pick.x, pdy=pty-pick.y, pdd=Math.hypot(pdx,pdy), pst=120*DT;
+            var pdx = ptx-pick.x, pdy=pty-pick.y, pdd=DETM.hypot(pdx,pdy), pst=120*DT;
             if (pdd <= pst) { pick.x=ptx; pick.y=pty; }
             else { pick.x += pdx/pdd*pst; pick.y += pdy/pdd*pst; }
             pick.vx=0; pick.vy=0;
-            if (Math.hypot(pick.x-gmx,pick.y-gmy) < pick.r+19 &&
-                Math.hypot(pick.x-gl.a.x,pick.y-gl.a.y) < pick.r+GEAR.TIP+5 &&
-                Math.hypot(pick.x-gl.b.x,pick.y-gl.b.y) < pick.r+GEAR.TIP+5) {
+            if (DETM.hypot(pick.x-gmx,pick.y-gmy) < pick.r+19 &&
+                DETM.hypot(pick.x-gl.a.x,pick.y-gl.a.y) < pick.r+GEAR.TIP+5 &&
+                DETM.hypot(pick.x-gl.b.x,pick.y-gl.b.y) < pick.r+GEAR.TIP+5) {
               popBalloon(s,pick,'gears'); s.gearPull=null;
             }
           }
@@ -3137,7 +3254,7 @@ function fallerBlock(s, f, d) {
   var mine = f.segs.length ? f.segs.map(function (g) { return cap(g.ax, g.ay, g.bx, g.by, g.hw); }) : shapesOf(q), obs = [];   // its real colliders
   if (f.objs.some(function (o) { return o.cx != null && o.cy != null; })) f.objs.forEach(function (o) { if (o.cy != null) mine.push(cap(o.cx, o.cy, o.cx, o.cy, BELL_R)); });
   s.bodies.forEach(function (b) { if (b.alive) obs.push(cap(b.x, b.y, b.x, b.y, b.r)); });
-  s.rigid.forEach(function (rb) { if (rb.alive === false) return; var cs = Math.cos(rb.th), sn = Math.sin(rb.th);   // the box outline
+  s.rigid.forEach(function (rb) { if (rb.alive === false) return; var cs = DETM.cos(rb.th), sn = DETM.sin(rb.th);   // the box outline
     var P = [[-rb.hw, -rb.hh], [rb.hw, -rb.hh], [rb.hw, rb.hh], [-rb.hw, rb.hh]].map(function (p) { return [rb.x + p[0] * cs - p[1] * sn, rb.y + p[0] * sn + p[1] * cs]; });
     for (var e = 0; e < 4; e++) obs.push(cap(P[e][0], P[e][1], P[(e + 1) % 4][0], P[(e + 1) % 4][1], 0.5)); });
   if (!obs.length || !mine.length) return d;
@@ -3235,7 +3352,7 @@ function wbSurfaces(s) {
     out.push({ x1: x1, x2: x2, y1: y1, y2: y2, th: th, kind: kind, slope: Math.abs(y2 - y1) > 1.5 });
   }
   function addLine(ax, ay, bx, by, hw, kind) {   // top face of a capsule (plank, shelf): centre line shifted up by hw, ends extended by hw
-    var dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < 0.01) return;
+    var dx = bx - ax, dy = by - ay, L = DETM.hypot(dx, dy); if (L < 0.01) return;
     var nx = dy / L, ny = -dx / L; if (ny > 0) { nx = -nx; ny = -ny; }
     var ux = dx / L, uy = dy / L;
     addTop(ax + nx * hw - ux * hw, ay + ny * hw - uy * hw, bx + nx * hw + ux * hw, by + ny * hw + uy * hw, 2 * hw, kind);
@@ -3244,7 +3361,7 @@ function wbSurfaces(s) {
   (s.segs || []).forEach(function (g) {
     if (g.broken || !WB_SOLID[g.kind]) return;
     if (g.kind === 'plank') return;   // straight planks come from s.planks (above); curved planks are added below
-    if (Math.hypot(g.bx - g.ax, g.by - g.ay) < 4) return;
+    if (DETM.hypot(g.bx - g.ax, g.by - g.ay) < 4) return;
     addLine(g.ax, g.ay, g.bx, g.by, g.hw || 4, g.kind);
   });
   (s.curves || []).forEach(function (cv) { (cv.segs || []).forEach(function (g) { if (!g.broken) addLine(g.ax, g.ay, g.bx, g.by, g.hw || 2, 'curve'); }); });
@@ -3484,7 +3601,7 @@ function step(s) {
   s.scissors.forEach(function (c) { if (c.snap > 0) c.snap--; });
   s.springs.forEach(function (c) {   // a magnet whose pole is right at the pad holds the (iron) spring compressed: a latch. The spring itself never moves.
     var lat = false, pcx = c.x + c.nx * 13, pcy = c.y + c.ny * 13;
-    for (var mi = 0; mi < s.magnets.length; mi++) { var mgl = s.magnets[mi]; if (Math.hypot(mgl.px - pcx, mgl.py - pcy) < 32) lat = true; }
+    for (var mi = 0; mi < s.magnets.length; mi++) { var mgl = s.magnets[mi]; if (DETM.hypot(mgl.px - pcx, mgl.py - pcy) < 32) lat = true; }
     c.latched = lat; if (lat) c.comp = 6; else if (c.comp > 0) c.comp--;
   });
   s.bells.forEach(function (c) { if (c.ring > 0) c.ring--; });
@@ -3492,9 +3609,9 @@ function step(s) {
     var rb = cd.rb;
     if (rb) {   // follow the rigid body; flame sits 11 above the centre along the candle's axis
       cd.x = rb.x; cd.y = rb.y - 1; cd.th = rb.th;
-      var cs = Math.cos(rb.th), sn = Math.sin(rb.th);
+      var cs = DETM.cos(rb.th), sn = DETM.sin(rb.th);
       cd.fx = rb.x - (-12) * sn; cd.fy = rb.y + (-12) * cs;
-      var tilt = Math.abs(Math.atan2(Math.sin(rb.th), Math.cos(rb.th)));
+      var tilt = Math.abs(DETM.atan2(DETM.sin(rb.th), DETM.cos(rb.th)));
       if (cd.lit && (tilt > 0.9 || !rb.alive)) extinguish(s, cd);
     }
     // fan airflow at the flame
@@ -3568,7 +3685,7 @@ function validPlacement(level, placed) {
         if (!/^(motor|gear|conveyor|belt)$/.test(ta) || !/^(motor|gear|conveyor|belt)$/.test(tb) || p.from === p.to) return 'a drive belt must join two wheels';
         var wv = wheels(level, placed), wa = null, wb = null; wv.forEach(function (w) { if (w.ref === p.from) wa = w; if (w.ref === p.to) wb = w; });
         if (!wa || !wb) return 'drive belt wheel missing';
-        var dl = Math.hypot(wa.x - wb.x, wa.y - wb.y); if (dl > DBELT.MAX + 0.5) return 'drive belt too long (' + Math.round(dl) + ' px > ' + DBELT.MAX + ')'; if (dl < DBELT.MIN) return 'drive belt too short';
+        var dl = DETM.hypot(wa.x - wb.x, wa.y - wb.y); if (dl > DBELT.MAX + 0.5) return 'drive belt too long (' + Math.round(dl) + ' px > ' + DBELT.MAX + ')'; if (dl < DBELT.MIN) return 'drive belt too short';
         continue;
       }
       if (!((ta === 'battery') !== (tb === 'battery')) || !/^(battery|fan|motor)$/.test(ta) || !/^(battery|fan|motor)$/.test(tb)) return 'wire must join a battery to a fan or motor';
@@ -3629,7 +3746,7 @@ var CAT_TRIG = { VMIN: 40, IMP: 45, VMINR: 35, IMPR: 20, RAD: 9 };
 var XBOW_SPEED = 820;
 
 // catapult-v3 geometry (~1.3x scale, flat-bottomed wooden cradle, flush floor seating at y + 22 = BENCH.catapult)
-var CAT2_A0 = Math.atan2(-18, -39);
+var CAT2_A0 = DETM.atan2(-18, -39);
 var CAT2_STOP = -95 * Math.PI / 180;   // catapult-v5: hard stop at -95 deg (just before vertical) so inertia launches payload cleanly
 var CAT2 = { PX: 14, PY: -12, L: 43, LS: 16, A0: CAT2_A0, SWEEP: CAT2_STOP - CAT2_A0, SWING_T: 5, REL: 1.0,
              BASE_HW: 45, BASE_TOP: 12, BASE_BOT: 21.4, TRIG_X: -54, TRIG_Y: 12.8, TRIG_R: 8.5 };
@@ -3659,9 +3776,9 @@ function catSeatedInBasket(items, p) {
     var q = items[i];
     if ((q.part || q.t) !== 'catapult' || q === p) continue;
     var f = (q.rot || 0) % 2 ? -1 : 1;
-    var qx = cx(q.c) + (q.dx || 0) + f * (CAT2.PX + CAT2.L * Math.cos(CAT2.A0));
-    var qy = cy(q.r) + (q.dy || 0) + CAT2.PY + CAT2.L * Math.sin(CAT2.A0) + yoff;
-    if (Math.hypot(px - qx, py - qy) < 12) return true;
+    var qx = cx(q.c) + (q.dx || 0) + f * (CAT2.PX + CAT2.L * DETM.cos(CAT2.A0));
+    var qy = cy(q.r) + (q.dy || 0) + CAT2.PY + CAT2.L * DETM.sin(CAT2.A0) + yoff;
+    if (DETM.hypot(px - qx, py - qy) < 12) return true;
   }
   return false;
 }
@@ -3686,24 +3803,24 @@ function catapultCup(cat, u) {
   var f = cat.face || 1, th = cat.th || 0;
   if (u == null) u = cat.fired ? 1 : 0;
   var a = CAT2.A0 + CAT2.SWEEP * u;
-  var lx = f * (CAT2.PX + CAT2.L * Math.cos(a)), ly = CAT2.PY + CAT2.L * Math.sin(a);
-  var cs = Math.cos(th), sn = Math.sin(th);
+  var lx = f * (CAT2.PX + CAT2.L * DETM.cos(a)), ly = CAT2.PY + CAT2.L * DETM.sin(a);
+  var cs = DETM.cos(th), sn = DETM.sin(th);
   return { x: cat.x + lx * cs - ly * sn, y: cat.y + lx * sn + ly * cs };
 }
 // release point: where the basket is when the payload leaves the arm
 function catapultLaunchOrigin(cat) { return catapultCup(cat, CAT2.REL); }
 // the side trigger: spoked wheel on the basket side, just outside the base
 function catapultLever(cat) {
-  var f = cat.face || 1, th = cat.th || 0, cs = Math.cos(th), sn = Math.sin(th);
+  var f = cat.face || 1, th = cat.th || 0, cs = DETM.cos(th), sn = DETM.sin(th);
   var lx = f * CAT2.TRIG_X, ly = CAT2.TRIG_Y;
   return { x: cat.x + lx * cs - ly * sn, y: cat.y + lx * sn + ly * cs };
 }
 // catapult-v5: compute world endpoints for arm beam + 3 basket cradle walls (top open) at arm angle a
 function catArmSegCoords(cat, a) {
-  var f = cat.face || 1, ca = Math.cos(a), sa = Math.sin(a);
+  var f = cat.face || 1, ca = DETM.cos(a), sa = DETM.sin(a);
   var bx = CAT2.PX + CAT2.L * ca, by = CAT2.PY + CAT2.L * sa;
   var sx = CAT2.PX - CAT2.LS * ca, sy = CAT2.PY - CAT2.LS * sa;
-  var bth = a + Math.PI, cb = Math.cos(bth), sb = Math.sin(bth);
+  var bth = a + Math.PI, cb = DETM.cos(bth), sb = DETM.sin(bth);
   function wp(lx, ly) { return [cat.x + f * lx, cat.y + ly]; }
   function bp(ux, uy) { return wp(bx + ux * cb - uy * sb, by + ux * sb + uy * cb); }
   var a0 = wp(sx - ca * 4, sy - sa * 4), a1 = wp(bx - ca * 15, by - sa * 15);
@@ -3730,7 +3847,7 @@ function updateCatArmSegs(cat, a, broken) {
 function catInCatchZone(cat, b, cup, extra) {
   var f = cat.face || 1;
   var dxw = (b.x - cup.x) * f, dyw = b.y - cup.y;
-  var bth = CAT2.A0 + Math.PI, cb = Math.cos(bth), sb = Math.sin(bth);
+  var bth = CAT2.A0 + Math.PI, cb = DETM.cos(bth), sb = DETM.sin(bth);
   var lx = dxw * cb + dyw * sb;
   var ly = -dxw * sb + dyw * cb;
   extra = extra || 0;
@@ -3741,7 +3858,7 @@ function catInCatchZone(cat, b, cup, extra) {
 }
 function xbowDir(rot) {
   var a = (((rot || 0) % 8) + 8) % 8 * Math.PI / 4;
-  return { ang: a, dx: Math.cos(a), dy: Math.sin(a) };
+  return { ang: a, dx: DETM.cos(a), dy: DETM.sin(a) };
 }
 
 function crossbowTrig(x, y, rot, th) {
@@ -3749,7 +3866,7 @@ function crossbowTrig(x, y, rot, th) {
   var lx = -d.dx * 21, ly = -d.dy * 21;
   if (Math.abs(d.dx) < 0.2 && d.dy < -0.5) { lx = -20; ly = 2; }
   else if (ly > 9) { ly = 9; }
-  var t = th || 0, cs = Math.cos(t), sn = Math.sin(t);
+  var t = th || 0, cs = DETM.cos(t), sn = DETM.sin(t);
   return { x: x + lx * cs - ly * sn, y: y + lx * sn + ly * cs };
 }
 
@@ -3790,9 +3907,9 @@ function checkTriggerHit(s, tx, ty, ownObj, ignoreBall, catFace) {
     if (!b.alive || b.kind === 'balloon' || b === ignoreBall || b._cupHeld) continue;
     // catapult-v3: an object dropping into / resting near the basket from above never trips the side trigger
     if (catFace && ownObj && b.y < ownObj.y - 8) continue;
-    var distB = Math.hypot(b.x - tx, b.y - ty);
+    var distB = DETM.hypot(b.x - tx, b.y - ty);
     if (distB > b.r + ballRad) continue;
-    var sp = Math.hypot(b.vx, b.vy);
+    var sp = DETM.hypot(b.vx, b.vy);
     if (sp >= CAT_TRIG.VMIN && sp * b.mass >= CAT_TRIG.IMP) {
       var ux = distB > 1e-3 ? (tx - b.x) / distB : 0, uy = distB > 1e-3 ? (ty - b.y) / distB : 0;
       var surfX = b.x + ux * Math.min(b.r, distB * 0.5), surfY = b.y + uy * Math.min(b.r, distB * 0.5);
@@ -3806,16 +3923,16 @@ function checkTriggerHit(s, tx, ty, ownObj, ignoreBall, catFace) {
     if (s.bench && s.bench.some(function (e) { return e.rb === q && e.obj === ownObj; })) continue;
     if (catFace && ownObj && q.y < ownObj.y - 16) continue;   // falling toward basket from above never trips side trigger
     if (q.kind === 'domino' && q.y > ty + 20) continue;
-    var dx = tx - q.x, dy = ty - q.y, c2 = Math.cos(q.th), s2 = Math.sin(q.th);
+    var dx = tx - q.x, dy = ty - q.y, c2 = DETM.cos(q.th), s2 = DETM.sin(q.th);
     var lx = dx * c2 + dy * s2, ly = -dx * s2 + dy * c2;
     // true oriented-box-to-circle distance
     var clx = Math.max(-q.hw, Math.min(q.hw, lx));
     var cly = Math.max(-q.hh, Math.min(q.hh, ly));
-    if (Math.hypot(lx - clx, ly - cly) > rigidRad) continue;
+    if (DETM.hypot(lx - clx, ly - cly) > rigidRad) continue;
     // nearest point on box in world space for line-of-sight occlusion check
     var npx = q.x + clx * c2 - cly * s2, npy = q.y + clx * s2 + cly * c2;
     if (triggerBlocked(s, npx, npy, tx, ty)) continue;
-    var sp2 = Math.hypot(q.vx - q.w * (npy - q.y), q.vy + q.w * (npx - q.x));
+    var sp2 = DETM.hypot(q.vx - q.w * (npy - q.y), q.vy + q.w * (npx - q.x));
     if (q.kind === 'domino') {
       if (sp2 >= 20 && (sp2 * q.m >= 5.5 || Math.abs(q.w) >= 1.1)) return true;
     } else if (sp2 >= CAT_TRIG.VMINR && sp2 * q.m >= CAT_TRIG.IMPR) {
@@ -3834,7 +3951,7 @@ function fireCatapult(s, cat) {
   var b = cat.cupBall;
   var cup = catapultCup(cat, 0);
   var br = b ? (b.r != null ? b.r : Math.max(b.hw || 12, b.hh || 12)) : 12;
-  if (b && (!b.alive || Math.hypot(b.x - cup.x, b.y - cup.y) > br + 22)) b = null;
+  if (b && (!b.alive || DETM.hypot(b.x - cup.x, b.y - cup.y) > br + 22)) b = null;
   cat.cupBall = null;
   if (b && b.alive) {
     cat.carry = { b: b };
@@ -3916,7 +4033,7 @@ function fireCrossbow(s, xb) {
   xb.fireAt = s.t;
   var d = xbowDir(xb.rot);
   var a = d.ang + (xb.th || 0);
-  var dx = Math.cos(a), dy = Math.sin(a);
+  var dx = DETM.cos(a), dy = DETM.sin(a);
   var ox = xb.x + dx * 22, oy = xb.y + dy * 22 - xbowRaise(s, xb);   // crossbow-fix: dart leaves along the raised, drawn bolt
   s.darts.push({
     x: ox, y: oy, px: ox, py: oy,
@@ -3939,7 +4056,7 @@ function updateCatapults(s) {
       continue;
     }
     var cup = catapultCup(cat, 0);
-    if (cat.cupBall && (!cat.cupBall.alive || Math.hypot(cat.cupBall.x - cup.x, cat.cupBall.y - cup.y) > 30)) {
+    if (cat.cupBall && (!cat.cupBall.alive || DETM.hypot(cat.cupBall.x - cup.x, cat.cupBall.y - cup.y) > 30)) {
       cat.cupBall._cupHeld = false; cat.cupBall = null;
     }
     if (!cat.cupBall) {
@@ -3951,7 +4068,7 @@ function updateCatapults(s) {
         if (!catInCatchZone(cat, b, cup, 0)) continue;
         // an object still flying upward fast past the basket is not caught
         if (b.vy < -260) continue;
-        var d = Math.hypot(b.x - cup.x, b.y - cup.y);
+        var d = DETM.hypot(b.x - cup.x, b.y - cup.y);
         if (d < bd) { bd = d; best = b; }
       }
       if (best) {
@@ -4062,7 +4179,7 @@ function stepDarts(s) {
         if (kd === 'belt' && !o.placed) continue;
         if (o.on || o.gone) continue;
         var tip = swTip(o, kd);
-        if (Math.hypot(tipX - tip.x, tipY - tip.y) < 18) {
+        if (DETM.hypot(tipX - tip.x, tipY - tip.y) < 18) {
           o.on = true; o.powered = true; o.swAt = s.t; swChanged = true;
           s.events.push({ type: 'switch', x: tip.x, y: tip.y });
           dt.stuck = true; dt.vx = 0; dt.vy = 0;
@@ -4081,7 +4198,7 @@ function stepDarts(s) {
         var lev = catapultLever(cat);
         // catapult-v2: only a dart arriving from the side (from the basket side, moving mostly horizontally) trips the side trigger; a dart from above does not
         var sideHit = Math.abs(dt.vx) > Math.abs(dt.vy) && dt.vx * (cat.face || 1) > 0;
-        if (sideHit && Math.hypot(tipX - lev.x, tipY - lev.y) < 18) {
+        if (sideHit && DETM.hypot(tipX - lev.x, tipY - lev.y) < 18) {
           fireCatapult(s, cat);
           dt.stuck = true; dt.vx = 0; dt.vy = 0;
           break;
@@ -4094,7 +4211,7 @@ function stepDarts(s) {
         var xb2 = s.crossbows[xi];
         if (xb2.fired || xb2 === dt.owner) continue;
         var tr2 = crossbowTrig(xb2.x, xb2.y, xb2.rot, xb2.th);
-        if (Math.hypot(tipX - tr2.x, tipY - tr2.y) < 18) {
+        if (DETM.hypot(tipX - tr2.x, tipY - tr2.y) < 18) {
           fireCrossbow(s, xb2);
           dt.stuck = true; dt.vx = 0; dt.vy = 0;
           break;
@@ -4107,7 +4224,7 @@ function stepDarts(s) {
     if (s.bells) {
       for (var bli = 0; bli < s.bells.length; bli++) {
         var bl = s.bells[bli];
-        if (Math.hypot(tipX - bl.x, tipY - bl.y) < BELL_R + 4) {
+        if (DETM.hypot(tipX - bl.x, tipY - bl.y) < BELL_R + 4) {
           bl.ring = 28; bl.rings = (bl.rings || 0) + 1;
           s.events.push({ type: 'bell', x: bl.x, y: bl.y });
           dt.stuck = true; dt.vx = 0; dt.vy = 0;
@@ -4122,7 +4239,7 @@ function stepDarts(s) {
     for (var di = 0; di < rg.length; di++) {
       var q = rg[di];
       if (!q.alive || q.kind !== 'domino') continue;
-      if (Math.hypot(tipX - q.x, tipY - q.y) < Math.max(q.hw, q.hh) + 6) {
+      if (DETM.hypot(tipX - q.x, tipY - q.y) < Math.max(q.hw, q.hh) + 6) {
         q.vx += dt.dx * 210;
         q.w += (dt.dx >= 0 ? 1 : -1) * 9;
         s.events.push({ type: 'domino', x: q.x, y: q.y });
@@ -4133,7 +4250,7 @@ function stepDarts(s) {
     for (var bi2 = 0; bi2 < s.bodies.length; bi2++) {
       var b2 = s.bodies[bi2];
       if (!b2.alive || b2.kind === 'balloon') continue;
-      if (Math.hypot(tipX - b2.x, tipY - b2.y) < b2.r + 4) {
+      if (DETM.hypot(tipX - b2.x, tipY - b2.y) < b2.r + 4) {
         if (b2.kind === 'bouncy') {
           b2.vx += dt.dx * 260; b2.vy += dt.dy * 180;
         } else {
@@ -4198,7 +4315,7 @@ function rbMake(kind, x, y, hw, hh, mass) {
     e: kind === 'candle' ? RB.E_CANDLE : RB.E_DOM, fr: RB.FRIC, asleep: false, still: 0, alive: true };
 }
 function rbCorners(b) {
-  var c = Math.cos(b.th), s = Math.sin(b.th), out = [];
+  var c = DETM.cos(b.th), s = DETM.sin(b.th), out = [];
   [[-b.hw, -b.hh], [b.hw, -b.hh], [b.hw, b.hh], [-b.hw, b.hh]].forEach(function (p) { out.push([b.x + p[0] * c - p[1] * s, b.y + p[0] * s + p[1] * c]); });
   return out;
 }
@@ -4242,7 +4359,7 @@ function closestOnSeg(px, py, ax, ay, bx, by) {
 function rbSegContacts(b, sg) { var o0 = rbSegContactsRaw(b, sg); for (var z0 = 0; z0 < o0.length; z0++) o0[z0].sg = sg; return o0; }
 function rbSegContactsRaw(b, sg) {
   var out = [], cs = rbCorners(b), i;
-  var sdx = sg.bx - sg.ax, sdy = sg.by - sg.ay, sLen = Math.hypot(sdx, sdy);
+  var sdx = sg.bx - sg.ax, sdy = sg.by - sg.ay, sLen = DETM.hypot(sdx, sdy);
   var snx = 0, sny = -1, cSide = 0;
   if (sLen > 2) {
     snx = -sdy / sLen; sny = sdx / sLen;
@@ -4251,7 +4368,7 @@ function rbSegContactsRaw(b, sg) {
   }
   for (i = 0; i < 4; i++) {
     var q = closestOnSeg(cs[i][0], cs[i][1], sg.ax, sg.ay, sg.bx, sg.by);
-    var dx = cs[i][0] - q[0], dy = cs[i][1] - q[1], d = Math.hypot(dx, dy);
+    var dx = cs[i][0] - q[0], dy = cs[i][1] - q[1], d = DETM.hypot(dx, dy);
     if (d < sg.hw) {
       var nx, ny, pen = sg.hw - d;
       if (d < 1e-6) { nx = snx; ny = sny; d = 0; pen = sg.hw; }
@@ -4267,9 +4384,9 @@ function rbSegContactsRaw(b, sg) {
   }
   // segment endpoints inside the box (expanded by hw): circle vs OBB
   [[sg.ax, sg.ay], [sg.bx, sg.by]].forEach(function (p) {
-    var c = Math.cos(b.th), s = Math.sin(b.th), lx = (p[0] - b.x) * c + (p[1] - b.y) * s, ly = -(p[0] - b.x) * s + (p[1] - b.y) * c;
+    var c = DETM.cos(b.th), s = DETM.sin(b.th), lx = (p[0] - b.x) * c + (p[1] - b.y) * s, ly = -(p[0] - b.x) * s + (p[1] - b.y) * c;
     var qx = Math.max(-b.hw, Math.min(b.hw, lx)), qy = Math.max(-b.hh, Math.min(b.hh, ly));
-    var dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy);
+    var dx = lx - qx, dy = ly - qy, d = DETM.hypot(dx, dy);
     if (d >= sg.hw) return;
     var nx, ny, pen;
     if (d > 1e-6) { nx = -dx / d; ny = -dy / d; pen = sg.hw - d; }
@@ -4286,9 +4403,9 @@ function rbSegContactsRaw(b, sg) {
   return out;
 }
 function rbCircleContacts(b, o) {
-  var c = Math.cos(b.th), s = Math.sin(b.th), lx = (o.x - b.x) * c + (o.y - b.y) * s, ly = -(o.x - b.x) * s + (o.y - b.y) * c;
+  var c = DETM.cos(b.th), s = DETM.sin(b.th), lx = (o.x - b.x) * c + (o.y - b.y) * s, ly = -(o.x - b.x) * s + (o.y - b.y) * c;
   var qx = Math.max(-b.hw, Math.min(b.hw, lx)), qy = Math.max(-b.hh, Math.min(b.hh, ly));
-  var dx = lx - qx, dy = ly - qy, d = Math.hypot(dx, dy), nx, ny, pen;
+  var dx = lx - qx, dy = ly - qy, d = DETM.hypot(dx, dy), nx, ny, pen;
   if (d >= o.r) return [];
   if (d > 1e-6) { nx = -dx / d; ny = -dy / d; pen = o.r - d; }
   else { var ox = b.hw - Math.abs(lx), oy = b.hh - Math.abs(ly); if (ox < oy) { nx = lx > 0 ? 1 : -1; ny = 0; pen = ox + o.r; } else { nx = 0; ny = ly > 0 ? 1 : -1; pen = oy + o.r; } }
@@ -4297,7 +4414,7 @@ function rbCircleContacts(b, o) {
 }
 // OBB vs OBB via SAT, returns contacts with normal from B toward A
 function rbBoxContacts(A, B) {
-  var ca = Math.cos(A.th), sa = Math.sin(A.th), cb = Math.cos(B.th), sb = Math.sin(B.th);
+  var ca = DETM.cos(A.th), sa = DETM.sin(A.th), cb = DETM.cos(B.th), sb = DETM.sin(B.th);
   var axes = [[ca, sa], [-sa, ca], [cb, sb], [-sb, cb]];
   var best = 1e9, bn = null;
   for (var i = 0; i < 4; i++) {
@@ -4312,7 +4429,7 @@ function rbBoxContacts(A, B) {
   // contact points: corners of each inside the other (approx) -> use all corners of both within penetration
   var pts = [], all = rbCorners(A).map(function (p) { return [p, B]; }).concat(rbCorners(B).map(function (p) { return [p, A]; }));
   all.forEach(function (pair) {
-    var p = pair[0], O = pair[1], c = Math.cos(O.th), s = Math.sin(O.th);
+    var p = pair[0], O = pair[1], c = DETM.cos(O.th), s = DETM.sin(O.th);
     var lx = (p[0] - O.x) * c + (p[1] - O.y) * s, ly = -(p[0] - O.x) * s + (p[1] - O.y) * c;
     if (lx >= -O.hw - 0.5 && lx <= O.hw + 0.5 && ly >= -O.hh - 0.5 && ly <= O.hh + 0.5) pts.push(p);
   });
@@ -4379,7 +4496,7 @@ function rbSolve(list, iters, sim) {
   }
 }
 function rbCrossedThin(b, sv, segs) {
-  var c0 = Math.cos(sv.th), s0 = Math.sin(sv.th), c1 = Math.cos(b.th), s1 = Math.sin(b.th);
+  var c0 = DETM.cos(sv.th), s0 = DETM.sin(sv.th), c1 = DETM.cos(b.th), s1 = DETM.sin(b.th);
   var K = [[-b.hw, -b.hh], [b.hw, -b.hh], [b.hw, b.hh], [-b.hw, b.hh]];
   for (var k = 0; k < 4; k++) {
     var px = sv.x + K[k][0] * c0 - K[k][1] * s0, py = sv.y + K[k][0] * s0 + K[k][1] * c0;
@@ -4402,7 +4519,7 @@ function rbCrossedThin(b, sv, segs) {
 // fast boxes take two half steps, so a corner can't skip across a thin collider (blade, bucket wall) in one substep
 function stepRigid(s) {
   var R = s.rigid; if (!R || !R.length) return;
-  var vmax = 0; for (var q = 0; q < R.length; q++) if (R[q].alive) vmax = Math.max(vmax, Math.hypot(R[q].vx, R[q].vy) + Math.abs(R[q].w) * 16);
+  var vmax = 0; for (var q = 0; q < R.length; q++) if (R[q].alive) vmax = Math.max(vmax, DETM.hypot(R[q].vx, R[q].vy) + Math.abs(R[q].w) * 16);
   if (vmax * DT <= 1.2) { stepRigid1(s); return; }
   var DT0 = DT, n = Math.min(4, Math.ceil(vmax * DT0 / 1.2)); DT = DT0 / n;
   for (var k = 0; k < n; k++) stepRigid1(s);
@@ -4438,7 +4555,7 @@ function stepRigid1(s) {
           b.vx = spL.nx * VLp; b.vy = spL.ny * VLp; s.events.push({ type: 'launch', x: spL.x, y: spL.y }); continue; }
       }
       if (sg.belt && ctsL.length && !b.compound) {
-        var bdx = sg.bx - sg.ax, bdy = sg.by - sg.ay, bL = Math.hypot(bdx, bdy) || 1;
+        var bdx = sg.bx - sg.ax, bdy = sg.by - sg.ay, bL = DETM.hypot(bdx, bdy) || 1;
         var bvx = (bdx / bL) * sg.belt, bvy = (bdy / bL) * sg.belt;
         var onTop = false;
         ctsL.forEach(function (ct) {
@@ -17580,6 +17697,17 @@ function smartHints(level, pl, onLater) {
       { part: 'balloon', c: 0.25, r: 6.5 }
     ];
   }
+})();
+/* dec30-det-solutions */
+(function () {
+  var byLab = function (lab) { return (RG.LAB || []).find(function (L) { return L.lab === lab; }); };
+  var near = function (a, b) { return Math.abs(a - b) < 1e-6; };
+  var lv9 = byLab('N4');
+  if (lv9 && lv9.solution) lv9.solution.forEach(function (p) { if (p.part === 'plank' && near(p.c, 10.75) && near(p.r, 2.25)) p.c = 10.5; });
+  var lvR = (RG.LAB || []).find(function (L) { return !!L.rony; });
+  if (lvR && lvR.solution) lvR.solution.forEach(function (p) { if (p.part === 'balloon' && near(p.c, 0.25) && near(p.r, 6.5)) p.c = 0; });
+  var lv40 = byLab('S40');
+  if (lv40 && lv40.solution) lv40.solution.forEach(function (p) { if (p.part === 'curve' && near(p.c, 10) && near(p.r, 3.25)) { p.c = 9.75; p.r = 3; p.rot = 8; } });
 })();
 /* dec30-last-hint: on the last missing piece, if the player already placed another piece, remind them to check earlier steps.
    Skip the sentence when the smart tip already names a specific piece to move. */
