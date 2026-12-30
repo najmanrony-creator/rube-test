@@ -674,7 +674,37 @@ html.tip-showing.tip-land #goalInline{visibility:hidden}
 #tutBubble{box-sizing:border-box;width:max-content;max-width:min(250px,calc(100vw - 16px));}
 #tutBubble.left .tb-arrow{right:-6px;top:var(--ay,50%);margin-top:-5px;transform:rotate(-45deg);}
 #tutBubble.right .tb-arrow{left:-6px;top:var(--ay,50%);margin-top:-5px;transform:rotate(135deg);}
-</style></head>
+</style><style id="dec30-tipstyle-css">
+html body #tipNote#tipNote.tipMoved.tipLit{
+  position:fixed;display:block;width:max-content;max-height:none;box-sizing:border-box;
+  padding:11px 22px;border:2px solid #f5b423;border-radius:14px;
+  background:radial-gradient(ellipse at 50% 0%,rgba(91,65,20,.97) 0%,rgba(39,34,25,.98) 48%,rgba(27,27,28,.98) 100%);
+  color:#fff;font-size:19px;font-weight:700;line-height:1.3;text-align:center;
+  text-wrap:balance;white-space:normal;overflow:visible;pointer-events:none;
+  transform:translate(-50%,-5px);z-index:45;
+  box-shadow:0 0 0 1px rgba(255,224,130,.35),0 0 8px 1px rgba(255,196,40,.9),0 0 18px 3px rgba(255,196,40,.42),inset 0 0 12px rgba(255,208,72,.25),0 6px 16px rgba(0,0,0,.3);
+  text-shadow:0 1px 2px rgba(0,0,0,.8);
+  transition:opacity .2s,transform .2s;
+}
+html body #tipNote#tipNote.tipMoved.tipLit.show{transform:translate(-50%,0)}
+html body #tipNote#tipNote .tipNum{color:#ffdf7d;font-weight:800;white-space:nowrap}
+html body #tipNote#tipNote .tipPrev{display:block;margin-top:3px;color:#ffd048;font-weight:700;text-shadow:0 0 10px rgba(255,196,40,.35)}
+@media (orientation:landscape) and (max-height:500px){
+  html body #tipNote#tipNote.tipMoved.tipLit{
+    padding:5px 14px;border-width:1.5px;border-radius:11px;font-size:14px;line-height:1.2;
+    box-shadow:0 0 7px 1px rgba(255,196,40,.8),0 0 16px 3px rgba(255,196,40,.35),inset 0 0 8px rgba(255,208,72,.2),0 3px 8px rgba(0,0,0,.25);
+  }
+  html body #tipNote#tipNote.tipMoved.tipLit .tipPrev{margin-top:1px;font-size:13px}
+}
+@media (orientation:portrait){
+  html body #tipNote#tipNote.tipMoved.tipLit{padding:8px 12px;border-width:1.5px;border-radius:12px;font-size:15px;line-height:1.25}
+  html body #tipNote#tipNote.tipMoved.tipLit .tipPrev{margin-top:2px;font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){
+  html body #tipNote#tipNote.tipMoved.tipLit{transition:none}
+}
+</style>
+</head>
 <body>
 <div id="app">
   <header><button class="btn" id="back" aria-label="Menu"><span class="iv">☰</span><span class="im"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span></button><h1 class="plaque" id="title">Level</h1><div id="goalInline"><span id="goalInlineText"></span></div><button class="btn" id="bulb" aria-label="Hint"><svg viewBox="0 0 24 24"><path class="glass" d="M12 2.8a6.4 6.4 0 0 0-3.9 11.5c.8.6 1.3 1.5 1.3 2.5v.5h5.2v-.5c0-1 .5-1.9 1.3-2.5A6.4 6.4 0 0 0 12 2.8z"/><path d="M9.6 19.2h4.8M10.3 21.4h3.4"/><path class="fil" d="M10.2 14.3l.9-3.3.9 1.7.9-1.7.9 3.3"/></svg><span class="bn" id="bulbN">5</span></button></header>
@@ -15719,7 +15749,131 @@ function layoutSelButtons() {
 var ropeDrag = null;   // { i, end, sx, sy, moved, x, y, tgt }
 var ropeTipAt = 0, tipTimer = null;
 /* GB-78 tips off the grid: move #tipNote to <body> and place it (landscape: centered in the black top bar between the level name and the bulb, goal hidden meanwhile; portrait: middle of the cement band above the grid). */
+/* dec30-tipstyle */
+var LIT_HINT_SUFFIX = "If it still doesn't work, check your previous steps.";
+function renderTipText(el, txt) {
+  el.textContent = '';
+  var str = txt == null ? '' : String(txt);
+  var lit = str.indexOf('Hint 1/2:') === 0 || str.indexOf('Hint 2/2:') === 0 || str === 'Your machine is ready. Press Play.';
+  el.classList.toggle('tipLit', lit);
+  if (!lit) { el.textContent = txt; return; }
+  var at = str.indexOf(LIT_HINT_SUFFIX);
+  var main = document.createElement('span');
+  main.className = 'tipMain';
+  var body = at >= 0 ? str.slice(0, at) : str;
+  var colon = str.indexOf('Hint ') === 0 ? body.indexOf(':') : -1;
+  if (colon >= 0) {
+    var num = document.createElement('span');
+    num.className = 'tipNum';
+    num.textContent = body.slice(0, colon + 1);
+    main.appendChild(num);
+    main.appendChild(document.createTextNode(body.slice(colon + 1)));
+  } else main.textContent = body;
+  el.appendChild(main);
+  if (at >= 0) {
+    var prev = document.createElement('span');
+    prev.className = 'tipPrev';
+    prev.textContent = str.slice(at);
+    el.appendChild(prev);
+  }
+}
+
+function litHintTarget() {
+  if (typeof hintFx === 'undefined' || !hintFx || !hintFx.res || hintFx.res.done || typeof RG === 'undefined') return null;
+  var res = hintFx.res, x, y, w = 112, h = 88;
+  if (!hintFx.pose || res.from != null) return null;
+  if (hintFx.stage === 1) {
+    var zo = hintFx.zoneOff || [0, 0];
+    x = RG.cx(hintFx.pose.c) + zo[0];
+    y = RG.cy(hintFx.pose.r) + (hintFx.pose.dy || 0) + zo[1];
+    x = Math.max(w / 2 + 4, Math.min(RG.W - w / 2 - 4, x));
+    y = Math.max(RG.TOP + h / 2 + 4, Math.min(RG.H - h / 2 - 4, y));
+  } else {
+    x = RG.cx(hintFx.pose.c); y = RG.cy(hintFx.pose.r) + (hintFx.pose.dy || 0);
+    w = 80; h = 70;
+  }
+  var bd = $('board'); if (!bd) return null;
+  var br = bd.getBoundingClientRect(), scale = br.height / RG.VH;
+  if (!scale) return null;
+  var ox = Math.max(0, (br.width - RG.W * scale) / 2);
+  var cx = br.left + ox + x * scale, cy = br.top + (y - RG.TOP) * scale;
+  return { left: cx - w * scale / 2, right: cx + w * scale / 2, top: cy - (h / 2 + 10) * scale, bottom: cy + h * scale / 2 };
+}
+
+function placeLitTipNote(el) {
+  if (el.parentNode !== document.body) document.body.appendChild(el);
+  var land = window.innerWidth > window.innerHeight;
+  el.classList.add('tipMoved'); el.classList.toggle('tipLand', land); el.classList.toggle('tipPort', !land);
+  document.documentElement.classList.remove('tip-land');   // keep the goal visible in the top bar
+  var hr = document.querySelector('header').getBoundingClientRect();
+  var st = $('stage').getBoundingClientRect(), fr = $('frame').getBoundingClientRect();
+  var rt = $('rotTip'), rtr = rt ? rt.getBoundingClientRect() : null;
+  var left = Math.max(10, st.left + 10), right = Math.min(window.innerWidth - 10, st.right - 10);
+  var available = Math.max(160, right - left);
+  var short = land && window.innerHeight <= 500;
+  var limit = land ? (short ? available : Math.min(available, 1000)) : available;
+  el.style.fontSize = '';
+  el.style.maxWidth = Math.floor(limit) + 'px';
+
+  var mid = (left + right) / 2;
+  var top = hr.bottom + (short ? 6 : 14);
+  if (rtr && rtr.height > 0) top = Math.max(top, rtr.bottom + 8);
+  // Tighten the box around wrapped text instead of leaving wide empty sides.
+  var initial = el.getBoundingClientRect();
+  if (initial.width >= Math.floor(limit) - 1) {
+    var range = document.createRange(); range.selectNodeContents(el);
+    var rects = range.getClientRects(), longest = 0;
+    for (var ri = 0; ri < rects.length; ri++) longest = Math.max(longest, rects[ri].width);
+    var cs = getComputedStyle(el);
+    var extra = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+    var tight = Math.ceil(longest + extra + 8);
+    if (longest > 0 && tight < initial.width) {
+      el.style.maxWidth = tight + 'px';
+      if (el.getBoundingClientRect().height > initial.height + 1) el.style.maxWidth = Math.floor(limit) + 'px';
+    }
+  }
+  var size = el.getBoundingClientRect();
+
+  if (!land) {
+    // Keep portrait hints in the band beside the grid when there is room.
+    var bandTop = Math.max(st.top, rtr && rtr.height > 0 ? rtr.bottom : st.top);
+    var bandBottom = fr.top;
+    if (bandBottom - bandTop < 30) { bandTop = fr.bottom; bandBottom = st.bottom; }
+    if (bandBottom - bandTop >= size.height + 12) top = bandTop + (bandBottom - bandTop - size.height) / 2;
+  }
+
+  var x = mid;
+  // If the default spot would cover the highlighted target, move the hint out of its way.
+  var target = el.textContent.indexOf('Hint ') === 0 ? litHintTarget() : null;
+  if (target) {
+    function overlap(cx, cy) {
+      var l = cx - size.width / 2;
+      return Math.max(0, Math.min(l + size.width, target.right + 4) - Math.max(l, target.left - 4)) *
+             Math.max(0, Math.min(cy + size.height, target.bottom + 4) - Math.max(cy, target.top - 4));
+    }
+    if (overlap(x, top) > 0) {
+      var candidates = [];
+      [target.left - 8 - size.width / 2, target.right + 8 + size.width / 2,
+       left + size.width / 2, right - size.width / 2].forEach(function (cx) {
+        if (cx - size.width / 2 >= left - 1 && cx + size.width / 2 <= right + 1) candidates.push({ x: cx, y: top });
+      });
+      candidates.sort(function (a, b) { return Math.abs(a.x - mid) - Math.abs(b.x - mid); });
+      candidates.push({ x: mid, y: Math.min(fr.bottom, st.bottom) - size.height - (short ? 6 : 12) });
+      var best = { x: x, y: top }, bestArea = overlap(x, top);
+      for (var i = 0; i < candidates.length; i++) {
+        var area = overlap(candidates[i].x, candidates[i].y);
+        if (area < bestArea) { best = candidates[i]; bestArea = area; }
+        if (bestArea === 0) break;
+      }
+      x = best.x; top = best.y;
+    }
+  }
+  el.style.left = x + 'px';
+  el.style.top = top + 'px';
+}
 function placeTipNote() {
+  var litEl = $('tipNote');
+  if (litEl && litEl.classList.contains('tipLit')) { placeLitTipNote(litEl); return; }
   var el = $('tipNote'); if (!el) return;
   if (el.parentNode !== document.body) document.body.appendChild(el);
   var land = window.innerWidth > window.innerHeight;
@@ -15740,7 +15894,7 @@ function placeTipNote() {
     el.style.left = (fr.left + fr.width / 2) + 'px'; el.style.top = ((top + bot) / 2) + 'px'; el.style.maxWidth = '';
   }
 }
-function tip(txt, ms) { if (txt && txt.indexOf('Hint:') === 0) { showHintGoal(txt, ms); return; } var el = $('tipNote'); if (!el) return; el.textContent = txt; placeTipNote(); el.classList.add('show'); document.documentElement.classList.add('tip-showing'); clearTimeout(tipTimer); tipTimer = setTimeout(function () { el.classList.remove('show'); document.documentElement.classList.remove('tip-showing'); }, ms || 3800); }
+function tip(txt, ms) { if (txt && txt.indexOf('Hint:') === 0) { showHintGoal(txt, ms); return; } var el = $('tipNote'); if (!el) return; renderTipText(el, txt); placeTipNote(); el.classList.add('show'); document.documentElement.classList.add('tip-showing'); clearTimeout(tipTimer); tipTimer = setTimeout(function () { el.classList.remove('show'); document.documentElement.classList.remove('tip-showing'); }, ms || 3800); }
 function hideTip() { var el = $('tipNote'); if (el) el.classList.remove('show'); document.documentElement.classList.remove('tip-showing'); clearTimeout(tipTimer); }
 window.addEventListener('resize', function () { var el = $('tipNote'); if (el && el.classList.contains('show')) placeTipNote(); });
 var ROPE_HANDLE_R = 8, ROPE_TIE_TOL = 14;   // proto8: bigger end handles; an end ties to a part within 14 px of its outline (was 8)
@@ -16328,10 +16482,10 @@ function giveHint() {
       if (res.from == null) hintFx.pose = hintPose(res.piece, res.wrong);
       SFX.hint(); updateBulb(); clearSel(); clearTool(); buildTray(); refresh();
       var nm2 = RG.PARTS[res.piece.part].label;
-      if (res.from != null) { var lh2a = lastHintSuffix(hm, res, false); tip('Hint (2/2): connect a ' + nm2 + ' between the two glowing parts.' + lh2a, lastHintMs(4200, lh2a)); }
-      else if (res.wrong >= 0 && res.piece.part === 'catapult' && placed[res.wrong] && !sameTensUI(res.piece, placed[res.wrong]) && Math.abs(RG.cx(placed[res.wrong].c) + (placed[res.wrong].dx || 0) - RG.cx(res.piece.c)) <= 20 && Math.abs(RG.cy(placed[res.wrong].r) + (placed[res.wrong].dy || 0) - RG.cy(res.piece.r)) <= 40) { var lh2c = lastHintSuffix(hm, res, false); tip('Hint (2/2): tap this Catapult and set its power to P' + Math.max(1, Math.min(3, Math.round(res.piece.tension || 2))) + '.' + lh2c, lastHintMs(4200, lh2c)); }
-      else if (res.wrong >= 0) { var lh2b = lastHintSuffix(hm, res, false); tip('Hint (2/2): move this ' + nm2 + ' onto the glowing outline.' + lh2b, lastHintMs(4200, lh2b)); }
-      else { /* dec30-smart-tips */ var ow2 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh2d = lastHintSuffix(hm, res, ow2.length > 0); tip('Hint (2/2): put a ' + nm2 + ' on the glowing outline' + (ow2.length ? ' (also adjust your ' + ow2.join(' and ') + ').' : '.') + lh2d, lastHintMs(ow2.length ? 5200 : 4200, lh2d)); }
+      if (res.from != null) { var lh2a = lastHintSuffix(hm, res, false); tip('Hint 2/2: Connect the ' + nm2 + ' between the two glowing parts.' + lh2a, lastHintMs(4200, lh2a)); }
+      else if (res.wrong >= 0 && res.piece.part === 'catapult' && placed[res.wrong] && !sameTensUI(res.piece, placed[res.wrong]) && Math.abs(RG.cx(placed[res.wrong].c) + (placed[res.wrong].dx || 0) - RG.cx(res.piece.c)) <= 20 && Math.abs(RG.cy(placed[res.wrong].r) + (placed[res.wrong].dy || 0) - RG.cy(res.piece.r)) <= 40) { var lh2c = lastHintSuffix(hm, res, false); tip('Hint 2/2: Tap this Catapult and set its power to P' + Math.max(1, Math.min(3, Math.round(res.piece.tension || 2))) + '.' + lh2c, lastHintMs(4200, lh2c)); }
+      else if (res.wrong >= 0) { var lh2b = lastHintSuffix(hm, res, false); tip('Hint 2/2: Move the ' + nm2 + ' onto the glowing outline.' + lh2b, lastHintMs(4200, lh2b)); }
+      else { /* dec30-smart-tips */ var ow2 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh2d = lastHintSuffix(hm, res, ow2.length > 0); tip('Hint 2/2: Put the ' + nm2 + ' on the glowing outline' + (ow2.length ? ' and adjust your ' + ow2.join(' and ') + '.' : '.') + lh2d, lastHintMs(ow2.length ? 5200 : 4200, lh2d)); }
       return;
     }
   }
@@ -16355,9 +16509,9 @@ function giveHint() {
   hintFx = { res: res, t0: nowT, stage: 1, pose: p1, zoneOff: [zOffX, zOffY] };
   SFX.hint(); updateBulb(); clearSel(); clearTool(); buildTray(); refresh();
   var nm = RG.PARTS[res.piece.part].label;
-  if (res.from != null) { var lh1a = lastHintSuffix(hm, res, false); tip('Hint (1/2): try connecting a ' + nm + ' in the glowing zone. Tap the bulb again for exact spots.' + lh1a, lastHintMs(4600, lh1a)); }
-  else if (res.wrong >= 0) { var lh1b = lastHintSuffix(hm, res, false); tip('Hint (1/2): try moving your ' + nm + ' into the glowing zone. Tap the bulb again for exact placement.' + lh1b, lastHintMs(4600, lh1b)); }
-  else { var ow1 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh1d = lastHintSuffix(hm, res, ow1.length > 0); tip('Hint (1/2): try using a ' + nm + ' in the glowing zone' + (ow1.length ? ' (you will also need to move your ' + ow1.join(' and ') + ')' : '') + '. Tap the bulb again for exact placement.' + lh1d, lastHintMs(ow1.length ? 5600 : 4600, lh1d)); }
+  if (res.from != null) { var lh1a = lastHintSuffix(hm, res, false); tip('Hint 1/2: Connect the ' + nm + ' in the glowing zone. Tap the bulb for the exact spots.' + lh1a, lastHintMs(4600, lh1a)); }
+  else if (res.wrong >= 0) { var lh1b = lastHintSuffix(hm, res, false); tip('Hint 1/2: Move your ' + nm + ' into the glowing zone. Tap the bulb for the exact spot.' + lh1b, lastHintMs(4600, lh1b)); }
+  else { var ow1 = (hm.missing || []).filter(function (m) { return m.wrong >= 0 && m.i !== res.i; }).map(function (m) { return RG.PARTS[m.piece.part].label; }).filter(function (v, idx, a) { return a.indexOf(v) === idx; }); var lh1d = lastHintSuffix(hm, res, ow1.length > 0); tip('Hint 1/2: Put the ' + nm + ' in the glowing zone' + (ow1.length ? ' and move your ' + ow1.join(' and ') : '') + '. Tap the bulb for the exact spot.' + lh1d, lastHintMs(ow1.length ? 5600 : 4600, lh1d)); }
 }
 function checkHint() {   // the ghost goes away once that piece is in place (or on Play / leaving the level)
   if (!hintFx || hintFx.res.done || !level || drag) return;
