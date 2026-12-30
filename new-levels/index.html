@@ -16454,6 +16454,20 @@ function smartHints(level, pl, onLater) {
   }
   return base;
 }
+/* dec30-l24-solution */
+(function () {
+  var lvR = (RG.LAB || []).find(function (L) { return !!L.rony; });
+  if (lvR) {
+    lvR.solution = [
+      { part: 'plank', c: 0.5, r: 0, rot: 7 },
+      { part: 'plank', c: 1.75, r: 5, rot: 2 },
+      { part: 'scissors', c: 5.0, r: 7.0, rot: 0, dy: 3.48 },
+      { part: 'seesaw', c: 8.0, r: 4.75, rot: 2 },
+      { part: 'bouncy', c: 7.0, r: 4.75 },
+      { part: 'balloon', c: 0.25, r: 6.5 }
+    ];
+  }
+})();
 /* dec30-last-hint: on the last missing piece, if the player already placed another piece, remind them to check earlier steps.
    Skip the sentence when the smart tip already names a specific piece to move. */
 function lastHintSuffix(hm, res, named) {
