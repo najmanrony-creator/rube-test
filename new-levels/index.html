@@ -14964,84 +14964,111 @@ RG.LAB = RG.LAB.concat([
       "objective": "Pop the balloon.",
       "hint": "Pop the balloon.",
       "tray": {
-        "steel": 1,
         "conveyor": 1,
-        "crossbow": 1,
         "plank": 1,
+        "curve": 1,
         "catapult": 1
       },
       "scenery": [
         {
+          "part": "steel",
+          "c": 0.75,
+          "r": 2
+        },
+        {
+          "t": "block",
+          "x": 168,
+          "y": -80,
+          "w": 10,
+          "h": 310
+        },
+        {
+          "t": "block",
+          "x": 222,
+          "y": -80,
+          "w": 10,
+          "h": 286
+        },
+        {
           "part": "bowling",
-          "c": 3.5,
-          "r": 3.15
-        },
-        {
-          "t": "seg",
-          "a": [
-            240,
-            240
-          ],
-          "b": [
-            270,
-            260
-          ]
+          "c": 4.5,
+          "r": 3.5
         },
         {
           "t": "block",
-          "x": 270,
-          "y": 260,
-          "w": 120,
+          "x": 234,
+          "y": 256,
+          "w": 30,
+          "h": 104
+        },
+        {
+          "t": "block",
+          "x": 358,
+          "y": 286,
+          "w": 108,
+          "h": 74
+        },
+        {
+          "part": "crossbow",
+          "c": 10.5,
+          "r": 6.25,
+          "rot": 0,
+          "fixed": true
+        },
+        {
+          "t": "block",
+          "x": 358,
+          "y": 226,
+          "w": 108,
           "h": 10
         },
         {
           "t": "block",
-          "x": 430,
-          "y": 40,
-          "w": 100,
-          "h": 10
+          "x": 456,
+          "y": -80,
+          "w": 10,
+          "h": 306
         },
         {
           "part": "balloon",
-          "c": 11.5,
-          "r": 2,
+          "c": 12.75,
+          "r": 6.25,
           "id": "bl96"
         },
         {
           "t": "block",
-          "x": 455,
-          "y": 310,
+          "x": 505,
+          "y": 348,
           "w": 50,
-          "h": 10
+          "h": 12
         },
         {
           "t": "rope",
           "anchor": [
-            480,
-            310
+            530,
+            348
           ],
           "to": "bl96"
         }
       ],
       "solution": [
         {
+          "part": "curve",
+          "c": 0.75,
+          "r": 4.5,
+          "rot": 1
+        },
+        {
           "part": "conveyor",
-          "c": 4,
-          "r": 4,
+          "c": 3.75,
+          "r": 6,
           "rot": 0
         },
         {
-          "part": "steel",
-          "c": 2.5,
-          "r": 1.5,
+          "part": "plank",
+          "c": 7.5,
+          "r": 6.5,
           "rot": 0
-        },
-        {
-          "part": "crossbow",
-          "c": 7.75,
-          "r": 5.75,
-          "rot": 7,
-          "dy": -6
         }
       ]
     },
@@ -15216,7 +15243,6 @@ RG.LAB = RG.LAB.concat([
       "objective": "Put out the candle.",
       "hint": "Put out the candle.",
       "tray": {
-        "bouncy": 1,
         "launcher": 1,
         "plank": 1,
         "scissors": 1,
@@ -15285,6 +15311,18 @@ RG.LAB = RG.LAB.concat([
           "y": 145,
           "w": 85,
           "h": 10
+        },
+        {
+          "part": "bouncy",
+          "c": 1.5,
+          "r": 6
+        },
+        {
+          "t": "block",
+          "x": 196,
+          "y": 230,
+          "w": 10,
+          "h": 130
         }
       ],
       "solution": [
@@ -15294,12 +15332,6 @@ RG.LAB = RG.LAB.concat([
           "r": 8,
           "rot": 0,
           "dy": 0
-        },
-        {
-          "part": "bouncy",
-          "c": 1.5,
-          "r": 6,
-          "rot": 0
         },
         {
           "part": "plank",
@@ -15443,7 +15475,7 @@ RG.LAB = RG.LAB.concat([
       ]
     }
   ];
-  P2.forEach(function (L) { /* dec30-levels-91-99 */ if (!/^S(8[1-9]|9[0-9])$/.test(L.lab || "")) L.pack = 2; RG.LAB.push(L); });   // merge: S81-S90 keep pack 3
+  P2.forEach(function (L) { /* dec30-levels-91-99 */ /* dec30-rework-96-98 */ if (!/^S(8[1-9]|9[0-9])$/.test(L.lab || "")) L.pack = 2; RG.LAB.push(L); });   // merge: S81-S90 keep pack 3
 /* dec30-level-fixes */
 (function () {
   function findLv(id) {
